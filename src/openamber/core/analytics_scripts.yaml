@@ -393,7 +393,8 @@ script:
           root["td"] = id(dhw_demand_active_sensor).state;
 
           root["te"] = id(current_setpoint).state;
-          root["tf"] = id(room_temperature).state;
+          // The room temperature the thermostat uses: Modbus Tr, or the BLE sensor on displays that select one.
+          root["tf"] = id(${room_temperature_source}).state;
           root["tg"] = id(temperature_outside_ta).state;
 
           root["ti"] = id(dhw_temperature_tw_sensor).state;
