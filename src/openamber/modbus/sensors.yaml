@@ -556,8 +556,7 @@ sensor:
     - offset: -3000
     - multiply: 0.01
 
-# Ta - Te: how far the evaporating temperature is below the outside air. Logged to see whether it shows ice growth
-# (Ta - Tp did not in the 27/28 Nov field data). Only meaningful while the compressor runs.
+# Ta - Te: how far the evaporating temperature is below the outside air. Only meaningful while the compressor runs.
 - platform: template
   id: outdoor_ta_minus_te
   name: "Ta - Te"
