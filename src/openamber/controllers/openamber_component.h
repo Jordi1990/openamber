@@ -618,7 +618,6 @@ void OpenAmberComponent::simulate_restart()
   heat_cool_controller_ = new HeatCoolController(pump_controller_, compressor_controller_, mixing_valve_zone1_, mixing_valve_zone2_);
   dhw_controller_->SetCustomDefrostController(custom_defrost_controller_);
   heat_cool_controller_->SetCustomDefrostController(custom_defrost_controller_);
-  id(sync_defrost_control_mode).execute();
   ota_in_progress_ = false;
   modbus_disconnected_since_ms_ = 0;
   modbus_disconnected_error_occurred_ = false;
@@ -663,6 +662,9 @@ bool OpenAmberComponent::AreResumeReadbacksAvailable()
 /// @brief Writes the unit configuration that lives in RAM of the units. Safe to write while the units run.
 void OpenAmberComponent::WriteEEPROMConfiguration()
 {
+  // Defrost control applies to every unit, also with the optimizations off.
+  WriteDefrostControlMode();
+
   if (id(outside_unit_eeprom_version).state == EEPROM_VERSION_HPS)
   {
     ESP_LOGI("amber", "Detected HPS unit based on EEPROM version, not applying outdoor unit optimizations.");

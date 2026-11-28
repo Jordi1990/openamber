@@ -195,12 +195,13 @@ select:
   options:
     - "Buitenunit"
     - "OpenAmber"
-  # Restored after a restart; 3274 is then written once to match (script sync_defrost_control_mode).
+  # Restored after a restart; 3274 is written to match at initialization (WriteEEPROMConfiguration) and on a change.
   initial_option: "Buitenunit"
   restore_value: True
   on_value:
     then:
-      - script.execute: sync_defrost_control_mode
+      - lambda: |-
+          if (id(modbus_outside_online).state) WriteDefrostControlMode();
   icon: "mdi:snowflake-melt"
   entity_category: config
   web_server:

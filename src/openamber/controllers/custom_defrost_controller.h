@@ -69,12 +69,23 @@ inline float CustomDefrostIcingRate(float ta, float rh, float tp)
 ///
 /// Modes (defrost_control_select), switchable at any time:
 ///  - Buitenunit: the outdoor unit decides itself, only statistics are kept here.
-///  - OpenAmber: 3274 is on master control (script sync_defrost_control_mode) and a defrost is started by writing
+///  - OpenAmber: 3274 is on master control (WriteDefrostControlMode) and a defrost is started by writing
 ///    working mode 4 while heating with the compressor running. The heat/cool and DHW controllers keep the compressor
 ///    running while a request is open (IsRequestActive) and react to 2118 as for any defrost.
 /// When the outdoor unit does not start a requested defrost within the confirmation time, working mode 4 is taken back and
 /// error TO10 (error_defrost_start_timeout) stops OpenAmber like the other timeout errors; no new request until it is reset.
 /// A request is cancelled without error when the compressor stops before the defrost starts.
+/// @brief Writes EEPROM parameter 3274 (defrost control) to match defrost_control_select: master for OpenAmber, the
+/// outdoor unit otherwise. Like the frequency tables it is written once, at initialization and on a change of the
+/// select; a Modbus write only changes the outdoor unit's RAM.
+inline void WriteDefrostControlMode()
+{
+  const bool openamber = id(defrost_control_select).active_index().value_or(CUSTOM_DEFROST_MODE_OUTDOOR_UNIT) ==
+                         CUSTOM_DEFROST_MODE_OPENAMBER;
+  ESP_LOGI("amber", "CustomDefrost: writing defrost control mode (3274) = %s", openamber ? "master (OpenAmber)" : "outdoor unit");
+  id(defrost_control_mode_select).make_call().set_index(openamber ? DEFROST_CONTROL_BY_MASTER : DEFROST_CONTROL_BY_OUTDOOR_UNIT).perform();
+}
+
 class CustomDefrostController
 {
 private:

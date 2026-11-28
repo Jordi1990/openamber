@@ -591,7 +591,8 @@ def test_humidity_from_simulated_ble_sensor(clean_system):
 
 
 def test_control_mode_written_once_per_change_and_after_restart(clean_system):
-    """3274 is set once when the mode changes and once after a (simulated) restart, not rewritten periodically."""
+    """3274 is written like the frequency tables: on a mode change and at initialization after a (simulated) restart,
+    not rewritten periodically."""
     openamber = clean_system
     _configure(openamber, "OpenAmber")
     openamber.advance_time(seconds=5, step_s=1)
