@@ -395,8 +395,9 @@ public:
     }
 
     float tp = id(evaporation_temperature_tp).state;
-    if (!IsHeatingWithCompressor(defrost_active) || id(controlled_stop_active) ||
-        id(temperature_outside_ta).state > CUSTOM_DEFROST_MAX_TA_C || std::isnan(tp))
+    float ta = id(temperature_outside_ta).state;
+    if (!IsHeatingWithCompressor(defrost_active) || id(controlled_stop_active) || std::isnan(ta) ||
+        ta > CUSTOM_DEFROST_MAX_TA_C || std::isnan(tp))
     {
       if (manual_request_)
       {
