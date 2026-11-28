@@ -494,8 +494,8 @@ script:
           root["yg"] = id(experimental_flow_high).state;
           root["yh"] = id(experimental_flow_medium_low).state;
 
-          root["yf"] = id(custom_defrost_status).state;
-          root["yh"] = id(custom_defrost_runtime_sensor).state;
+          root["yq"] = id(custom_defrost_status).state;
+          root["yr"] = id(custom_defrost_runtime_sensor).state;
           root["yj"] = id(custom_defrost_last_duration).state;
           root["yl"] = id(custom_defrost_interval_sensor).state;
 

@@ -397,7 +397,8 @@ void TestBridge::process_line(const std::string &line) {
 
     if (cmd == "set_sensor") {
       std::string id = root["id"] | "";
-      float val = root["value"] | 0.0f;
+      // A null value publishes NAN (sensor unavailable).
+      float val = root["value"].isNull() ? NAN : (root["value"] | 0.0f);
       auto it = this->sensors_.find(id);
       if (it != this->sensors_.end() && it->second != nullptr) {
         it->second->publish_state(val);

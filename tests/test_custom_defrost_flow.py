@@ -434,6 +434,25 @@ def test_manual_defrost_refused_in_lock_then_requested(clean_system):
     _confirm_short_forced_defrost(openamber)
 
 
+def test_manual_defrost_not_requested_without_ta(clean_system):
+    """Without an outdoor temperature (Ta unavailable) a manual request does not go out."""
+    openamber = clean_system
+    _configure(openamber, "OpenAmber")
+    _heat_and_reset_runtime(openamber)
+    openamber.advance_time(seconds=31 * 60, step_s=30)
+
+    openamber.set_sensor("temperature_outside_ta", float("nan"))
+    assert openamber.click("custom_defrost_force_modal_ok_button")
+    openamber.advance_time(seconds=10, step_s=1)
+    assert openamber.get_entity("working_mode_switch") == "Verwarmen", "No request without Ta"
+    assert openamber.get_entity("custom_defrost_status") == "Bewaken"
+
+    # The manual request was dropped: Ta coming back does not start it afterwards.
+    openamber.set_sensor("temperature_outside_ta", 0.0)
+    openamber.advance_time(seconds=10, step_s=1)
+    assert openamber.get_entity("working_mode_switch") == "Verwarmen"
+
+
 def test_compressor_stop_during_request_cancels_without_error(clean_system):
     """When the compressor stops before the outdoor unit starts the defrost, the request is taken back without TO10."""
     openamber = clean_system
