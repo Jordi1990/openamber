@@ -137,7 +137,8 @@ def test_unit_defrost_is_measured_on_2118(clean_system):
 
 
 def test_switch_to_outdoor_unit_during_defrost(clean_system):
-    """Switching to 'Buitenunit' during a defrost lets it finish, restores heating and then hands 3274 back."""
+    """Switching to 'Buitenunit' during a defrost hands 3274 back at once (written like the frequency tables), lets the
+    defrost finish and restores heating afterwards."""
     openamber = clean_system
     _configure(openamber, "OpenAmber")
     _heat_and_reset_runtime(openamber)
@@ -155,7 +156,7 @@ def test_switch_to_outdoor_unit_during_defrost(clean_system):
     openamber.set_select("defrost_control_select", "Buitenunit")
     openamber.advance_time(seconds=70, step_s=5)
     openamber.step(ms=50)
-    assert openamber.get_entity("defrost_control_mode_select") == "Master", "3274 must not change during a defrost"
+    assert openamber.get_entity("defrost_control_mode_select") == "Buitenunit", "A mode change writes 3274 at once"
     assert openamber.get_entity("state_machine_state_heat_cool") == "Defrosting"
 
     openamber.set_sensor("evaporation_temperature_tp", 8.0)
@@ -712,3 +713,43 @@ def _run_dhw_unit_defrost(openamber):
     openamber.advance_time(seconds=10, step_s=5)
     assert openamber.get_entity("custom_defrost_runtime_sensor") == 0
     assert advance_until_state(openamber, "state_machine_state_dhw", "Compressor running", max_s=400)
+
+
+def _request_pending(openamber):
+    """Heat past the interval with a cold coil until working mode 4 is written (the outdoor unit has not started yet)."""
+    _configure(openamber, "OpenAmber")
+    _heat_and_reset_runtime(openamber)
+    _request_by_interval(openamber)
+    assert openamber.get_entity("custom_defrost_status") == "Aangevraagd"
+
+
+def _assert_safety_stop_keeps_standby(openamber):
+    openamber.advance_time(seconds=10, step_s=5)
+    openamber.step(ms=50)
+    assert openamber.get_entity("working_mode_switch") == "Standby", "A safety stop writes standby, also in a defrost"
+    # Past the confirm timeout and the end of a defrost: nothing writes heating back and no TO10.
+    openamber.set_binary_sensor("defrost_active_sensor", False)
+    openamber.advance_time(seconds=180, step_s=5)
+    openamber.step(ms=50)
+    assert openamber.get_entity("working_mode_switch") == "Standby"
+    assert openamber.get_entity("error_defrost_start_timeout") is False
+
+
+def test_safety_stop_during_pending_request(clean_system):
+    """A safety stop while working mode 4 is requested writes standby and drops the request without heating or TO10."""
+    openamber = clean_system
+    _request_pending(openamber)
+    openamber.set_binary_sensor("error_compressor_start_timeout", True)
+    _assert_safety_stop_keeps_standby(openamber)
+
+
+def test_safety_stop_during_forced_defrost(clean_system):
+    """A safety stop during a forced defrost (2118 on) writes standby; the end of the defrost does not restore heating."""
+    openamber = clean_system
+    _request_pending(openamber)
+    openamber.set_binary_sensor("defrost_active_sensor", True)
+    openamber.advance_time(seconds=10, step_s=5)
+    openamber.step(ms=50)
+    assert openamber.get_entity("custom_defrost_status") == "Ontdooien"
+    openamber.set_binary_sensor("error_compressor_start_timeout", True)
+    _assert_safety_stop_keeps_standby(openamber)

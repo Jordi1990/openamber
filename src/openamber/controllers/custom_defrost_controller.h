@@ -264,7 +264,12 @@ private:
   {
     request_started_ms_ = 0;
     below_interval_tp_since_ms_ = 0;
-    RestoreHeatingWorkingMode();
+    // The readback can still show heating while the mode 4 write is in flight, so write heating in both cases.
+    if (IsWorkingModeIndex(WORKING_MODE_FORCED_DEFROST) || IsWorkingModeIndex(WORKING_MODE_HEATING))
+    {
+      ESP_LOGI("amber", "CustomDefrost: request cancelled, writing working mode heating.");
+      WriteWorkingMode(WORKING_MODE_HEATING);
+    }
   }
 
   // ── Measurement: the 2118 time and the heat taken from the water (custom_defrost_energy) ──
@@ -278,6 +283,8 @@ private:
     event_ = DefrostEvent{id(temperature_outside_ta).state, id(evaporation_temperature_tp).state,
                           id(outdoor_humidity).state, GetRuntimeSeconds() / 60.0f,
                           id(custom_defrost_ice_load_sensor).state, started_by_openamber_ ? 1 : 0};
+    // Fresh thermal power sample at both ends of the integration.
+    id(thermal_power).update();
     id(custom_defrost_energy).reset();
     ESP_LOGI("amber", "CustomDefrost: defrost started by %s (Tp %.1f°C, Ta %.1f°C).",
              started_by_openamber_ ? "OpenAmber" : "outdoor unit", event_.tp, event_.ta);
@@ -291,6 +298,7 @@ private:
       // defrost adapts the interval.
       float duration_s = (float) ((now - defrost_started_ms_) / 1000);
       // The defrost takes its heat from the water, so the thermal power is negative during it.
+      id(thermal_power).update();
       float energy_kj = roundf(-id(custom_defrost_energy).state);
       id(custom_defrost_last_duration).publish_state(duration_s);
       ESP_LOGI("amber", "CustomDefrost: defrost ended (%s): %.0f s, %.0f kJ.",
@@ -447,6 +455,14 @@ public:
   bool IsRequestActive() const
   {
     return request_started_ms_ != 0;
+  }
+
+  /// @brief Drops an open request without writing a working mode (a safety stop writes standby itself).
+  void AbortRequest()
+  {
+    request_started_ms_ = 0;
+    below_interval_tp_since_ms_ = 0;
+    manual_request_ = false;
   }
 
   void RequestManualDefrost()
