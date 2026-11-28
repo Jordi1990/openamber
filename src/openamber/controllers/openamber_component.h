@@ -674,8 +674,8 @@ void OpenAmberComponent::WriteEEPROMConfiguration()
 /// Part of "Buitenunit optimalisaties": turning those off ends the band at once.
 void OpenAmberComponent::UpdateOutdoorFanFreezeBand()
 {
-  auto *low = id(outdoor_unit_fan_param_3303);
-  auto *mid = id(outdoor_unit_fan_param_3305);
+  auto *low = &id(outdoor_unit_fan_param_3303);
+  auto *mid = &id(outdoor_unit_fan_param_3305);
   if (!low->has_state() || !mid->has_state())
   {
     return;
@@ -693,8 +693,8 @@ void OpenAmberComponent::UpdateOutdoorFanFreezeBand()
     {
       return;
     }
-    auto *low_target = id(outdoor_unit_fan_param_3304);
-    auto *mid_target = id(outdoor_unit_fan_param_3306);
+    auto *low_target = &id(outdoor_unit_fan_param_3304);
+    auto *mid_target = &id(outdoor_unit_fan_param_3306);
     if (!low_target->has_state() || !mid_target->has_state())
     {
       return;
