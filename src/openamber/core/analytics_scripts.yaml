@@ -435,6 +435,9 @@ script:
           root["ui"] = id(current_compressor_frequency).state;
           root["uj"] = id(compressor_setpoint_frequency).state;
 
+          root["uk"] = id(evaporating_temperature_te).state;
+          root["ul"] = id(outdoor_ta_minus_te).state;
+
 - id: send_telemetry_3
   then:
     - tiny_mqtt.publish_json:
