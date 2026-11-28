@@ -13,7 +13,12 @@ sensor:
       if (status < 0 || status > 65535 ||
           (static_cast<uint16_t>(status) & 0x8008U))
         return NAN;
-      return std::min(feedback / 10.0f, 70.0f);
+      // Above 70 % the pump reports a status code (warning, alarm, standby)
+      // or the board lost the signal (1000), not flow. The original controller
+      // caps at 70, which would report maximum flow during a pump fault.
+      if (feedback > 700.0f)
+        return NAN;
+      return feedback / 10.0f;
 
   # The original controller adds int16(outdoor register 3494) / 60 when the
   # result is above 0.1 L/min. That register is 0 on known units; it may be
