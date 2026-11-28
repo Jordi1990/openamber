@@ -419,7 +419,9 @@ public:
     TurnOffBackupHeater();
     StopDhwPump();
     id(dhw_active).publish_state(false);
-    // Safety stop: leave heating/cooling at once, also during a defrost.
+    // Safety stop: leave heating/cooling at once, also during a defrost. Drop an open defrost request first so it
+    // does not write heating back after the standby.
+    custom_defrost_->AbortRequest();
     SetWorkingMode(WORKING_MODE_STANDBY);
     SetNextState(DHWState::IDLE);
   }
@@ -631,6 +633,12 @@ public:
         if (id(defrost_running_sensor).state)
         {
           SetNextState(DHWState::DEFROSTING);
+          break;
+        }
+
+        // Forced defrost requested (custom defrost): keep the compressor running until 2118 rises.
+        if (custom_defrost_->IsRequestActive())
+        {
           break;
         }
 
