@@ -537,10 +537,13 @@ sensor:
     - offset: -3000
     - multiply: 0.01
 
+# Saturation temperature at the suction pressure (Te). With 3245 = 1 (low pressure sensor present) the outdoor unit
+# looks it up from Ps in its refrigerant table (0.1 bar steps; v1.18 interpolates between steps, older firmware
+# takes the step value). With 3245 = 0 the outdoor unit puts Tp here. v1.18 defrost mode 4 starts on Te vs Ta.
 - platform: modbus_controller
   modbus_controller_id: modbus_outside_unit
+  id: evaporating_temperature_te
   name: "Evaporating Temperature"
-  disabled_by_default: True
   register_type: holding
   address: 2132
   unit_of_measurement: "°C"
@@ -552,6 +555,21 @@ sensor:
   filters:
     - offset: -3000
     - multiply: 0.01
+
+# Ta - Te: how far the evaporating temperature is below the outside air. Only meaningful while the compressor runs.
+- platform: template
+  id: outdoor_ta_minus_te
+  name: "Ta - Te"
+  device_class: temperature_delta
+  state_class: measurement
+  unit_of_measurement: °C
+  accuracy_decimals: 1
+  update_interval: 10s
+  lambda: |-
+    if (!id(temperature_outside_ta).has_state() || !id(evaporating_temperature_te).has_state()) return {};
+    return id(temperature_outside_ta).state - id(evaporating_temperature_te).state;
+  web_server: 
+    sorting_group_id: temperature_sensors
 
 - platform: modbus_controller
   id: model_identification_1
