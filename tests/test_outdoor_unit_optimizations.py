@@ -6,9 +6,10 @@ Covers:
    - Toggling the setting updates its state.
 2. Outdoor unit writes during initialization:
    - When outdoor_unit_optimizations_enabled is True, initialization writes OpenAmber's frequency tables
-     and turns off the unit's own ambient temperature limit (3281 = 0).
+     and the fan speeds at low compressor speed (3303 = 620, 3305 = 720 rpm), and turns off the unit's own
+     ambient temperature limit (3281 = 0).
    - When outdoor_unit_optimizations_enabled is False, initialization writes nothing to the outdoor unit,
-     preserving the frequencies and the ambient limit setting on the unit.
+     preserving the frequencies, the fan speeds and the ambient limit setting on the unit.
 3. LVGL UI integration & restart dialog:
    - Widget set_outdoor_unit_optimizations_enabled_switch_ui in Settings -> Geavanceerd -> Compressor.
    - Clicking the UI switch to disable turns outdoor_unit_optimizations_enabled OFF and shows
@@ -66,6 +67,8 @@ def test_outdoor_unit_optimizations_control_outdoor_unit_writes(clean_system):
     openamber.set_number("cooling_frequency_index_1", custom_cool_1)
     openamber.set_number("cooling_frequency_index_2", custom_cool_2)
     openamber.set_number("outdoor_unit_ambient_limit_control", 1)
+    openamber.set_number("outdoor_unit_fan_param_3303", 560)
+    openamber.set_number("outdoor_unit_fan_param_3305", 680)
     openamber.step(ms=50)
 
     # 1. Disable optimizations -> nothing may be written on re-init
@@ -80,6 +83,8 @@ def test_outdoor_unit_optimizations_control_outdoor_unit_writes(clean_system):
     assert int(openamber.get_entity("outdoor_unit_ambient_limit_control")) == 1, (
         "The unit's own ambient limit must stay on when the optimizations are disabled"
     )
+    assert float(openamber.get_entity("outdoor_unit_fan_param_3303")) == 560.0
+    assert float(openamber.get_entity("outdoor_unit_fan_param_3305")) == 680.0
 
     # 2. Enable optimizations -> OpenAmber's tables and 3281 = 0 are written on re-init
     assert openamber.set_switch("outdoor_unit_optimizations_enabled", True) is True
@@ -94,6 +99,9 @@ def test_outdoor_unit_optimizations_control_outdoor_unit_writes(clean_system):
     assert int(openamber.get_entity("outdoor_unit_ambient_limit_control")) == 0, (
         "OpenAmber must turn off the unit's own ambient limit when the optimizations are enabled"
     )
+    # Fan at low compressor speed: the v1.18 speeds around freezing, at every Ta.
+    assert float(openamber.get_entity("outdoor_unit_fan_param_3303")) == 620.0
+    assert float(openamber.get_entity("outdoor_unit_fan_param_3305")) == 720.0
 
 
 def test_outdoor_unit_optimizations_ui_switch_and_dialog(openamber):

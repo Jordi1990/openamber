@@ -107,16 +107,6 @@ static const float OUTDOOR_UNIT_HEATING_LOW_LIMIT_RESTART_C = 4.0f;
 // Moving to a band with a higher limit, and to a band outside the operating range, happen at the stock Ta.
 static const float AMBIENT_LIMIT_TA_OFFSET_C = 1.0f;
 
-// Fan around freezing (emulates outdoor unit firmware v1.18 on older firmware). v1.18 runs the fan faster at
-// 0 <= Ta < 4 °C, where the coil frosts fastest: below F6 at 3304 (620 rpm) instead of 3303/3305, from F6 at 3306
-// (720 rpm). That is code in v1.18, not a parameter, so OpenAmber writes 3303 = 3304 and 3305 = 3306 in this band
-// and puts the previous values back outside it. Entered at 0 <= Ta < 4, left below -0.5 or from 4.5 °C.
-static const float OUTDOOR_FAN_FREEZE_BAND_LOW_C = 0.0f;
-static const float OUTDOOR_FAN_FREEZE_BAND_HIGH_C = 4.0f;
-static const float OUTDOOR_FAN_FREEZE_BAND_HYSTERESIS_C = 0.5f;
-// Program version (2122) from which the outdoor unit does this itself: 0x0118 = v1.18.
-static const int OUTDOOR_FAN_FREEZE_BAND_NATIVE_PROGRAM_VERSION = 0x0118;
-
 // Discharge side limiter: stay below the outdoor unit's own Pd/Td protection instead of running
 // into it. The limits are margins below the unit's "no further frequency increase" thresholds,
 // read from 3269 (Pd) and 3262 (Td); the defaults are used until those are read (EEPROM 114).
