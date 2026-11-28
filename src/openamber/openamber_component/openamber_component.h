@@ -93,6 +93,7 @@ private:
   void CheckModbusConnectionTimeout();
   void StopControllers();
   void WriteEEPROMConfiguration();
+  void UpdateOutdoorFanFreezeBand();
   bool HasSafetyStopCondition();
   bool AreResumeReadbacksAvailable();
   bool CanResumeRunningUnits();

@@ -27,3 +27,25 @@ globals:
     type: int
     restore_value: no
     initial_value: '0'
+  # Fan around freezing (UpdateOutdoorFanFreezeBand): band active, the fan values 3303/3305 from before the band
+  # and the values OpenAmber wrote. Restored over a reboot of the ESP, because the outdoor unit keeps the written values.
+  - id: outdoor_fan_freeze_band_active
+    type: bool
+    restore_value: yes
+    initial_value: 'false'
+  - id: outdoor_fan_freeze_band_saved_low
+    type: float
+    restore_value: yes
+    initial_value: '560'
+  - id: outdoor_fan_freeze_band_saved_mid
+    type: float
+    restore_value: yes
+    initial_value: '680'
+  - id: outdoor_fan_freeze_band_written_low
+    type: float
+    restore_value: yes
+    initial_value: '0'
+  - id: outdoor_fan_freeze_band_written_mid
+    type: float
+    restore_value: yes
+    initial_value: '0'

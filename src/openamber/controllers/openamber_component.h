@@ -120,6 +120,7 @@ void OpenAmberComponent::update()
   else 
   {
     modbus_disconnected_since_ms_ = 0;
+    UpdateOutdoorFanFreezeBand();
   }
 
   if (ota_in_progress_)
@@ -664,6 +665,73 @@ void OpenAmberComponent::WriteEEPROMConfiguration()
   // OpenAmber limits the compressor per outdoor temperature in Hz (CompressorController), including
   // outside the operating range. Turn off the unit's own level-based limit (RAM-only).
   id(outdoor_unit_ambient_limit_control).make_call().set_value(0).perform();
+}
+
+/// @brief Fan around freezing: on outdoor units older than v1.18, run the fan at the v1.18 speeds while
+/// 0 <= Ta < 4 °C (see OUTDOOR_FAN_FREEZE_BAND_*). Writes 3303 and 3305 only when the band is entered or left.
+/// The values from before the band are kept in globals (restored over a reboot of the ESP). When leaving the band
+/// a value is only put back when it still holds what OpenAmber wrote, so a change by the user in the band stays.
+/// Part of "Buitenunit optimalisaties": turning those off ends the band at once.
+void OpenAmberComponent::UpdateOutdoorFanFreezeBand()
+{
+  auto *low = id(outdoor_unit_fan_param_3303);
+  auto *mid = id(outdoor_unit_fan_param_3305);
+  if (!low->has_state() || !mid->has_state())
+  {
+    return;
+  }
+
+  const float ta = id(temperature_outside_ta).state;
+  const bool native = id(outside_unit_program_version).has_state() &&
+                      (int) id(outside_unit_program_version).state >= OUTDOOR_FAN_FREEZE_BAND_NATIVE_PROGRAM_VERSION;
+  const bool allowed = id(outdoor_unit_optimizations_enabled).state && !native &&
+                       id(outside_unit_eeprom_version).state != EEPROM_VERSION_HPS;
+
+  if (!id(outdoor_fan_freeze_band_active))
+  {
+    if (!allowed || std::isnan(ta) || ta < OUTDOOR_FAN_FREEZE_BAND_LOW_C || ta >= OUTDOOR_FAN_FREEZE_BAND_HIGH_C)
+    {
+      return;
+    }
+    auto *low_target = id(outdoor_unit_fan_param_3304);
+    auto *mid_target = id(outdoor_unit_fan_param_3306);
+    if (!low_target->has_state() || !mid_target->has_state())
+    {
+      return;
+    }
+    id(outdoor_fan_freeze_band_saved_low) = low->state;
+    id(outdoor_fan_freeze_band_saved_mid) = mid->state;
+    // Never lower a speed the user set higher.
+    id(outdoor_fan_freeze_band_written_low) = std::max(low->state, low_target->state);
+    id(outdoor_fan_freeze_band_written_mid) = std::max(mid->state, mid_target->state);
+    id(outdoor_fan_freeze_band_active) = true;
+    ESP_LOGI("amber", "Fan around freezing: Ta %.1f °C, fan below F4 %.0f -> %.0f rpm, F4-F7 %.0f -> %.0f rpm.", ta,
+             low->state, id(outdoor_fan_freeze_band_written_low), mid->state, id(outdoor_fan_freeze_band_written_mid));
+    low->make_call().set_value(id(outdoor_fan_freeze_band_written_low)).perform();
+    mid->make_call().set_value(id(outdoor_fan_freeze_band_written_mid)).perform();
+    return;
+  }
+
+  const bool in_band = !std::isnan(ta) &&
+                       ta >= OUTDOOR_FAN_FREEZE_BAND_LOW_C - OUTDOOR_FAN_FREEZE_BAND_HYSTERESIS_C &&
+                       ta < OUTDOOR_FAN_FREEZE_BAND_HIGH_C + OUTDOOR_FAN_FREEZE_BAND_HYSTERESIS_C;
+  // A missing Ta keeps the band as it is.
+  if (allowed && (in_band || std::isnan(ta)))
+  {
+    return;
+  }
+
+  ESP_LOGI("amber", "Fan around freezing ended (Ta %.1f °C, allowed %d): fan below F4 back to %.0f rpm, F4-F7 back to %.0f rpm.",
+           ta, allowed, id(outdoor_fan_freeze_band_saved_low), id(outdoor_fan_freeze_band_saved_mid));
+  if (fabsf(low->state - id(outdoor_fan_freeze_band_written_low)) < 1.0f)
+  {
+    low->make_call().set_value(id(outdoor_fan_freeze_band_saved_low)).perform();
+  }
+  if (fabsf(mid->state - id(outdoor_fan_freeze_band_written_mid)) < 1.0f)
+  {
+    mid->make_call().set_value(id(outdoor_fan_freeze_band_saved_mid)).perform();
+  }
+  id(outdoor_fan_freeze_band_active) = false;
 }
 
 /// @brief After a restart of the ESP (OTA update, crash, manual restart) the units can still run on the last
