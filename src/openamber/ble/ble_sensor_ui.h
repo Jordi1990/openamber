@@ -108,7 +108,10 @@ static void ble_sensor_update_outdoor_humidity()
     float value = ble_sensor_slot_fresh(slot) ? ble_sensor_slots[slot].reading.humidity : NAN;
     ble_outdoor_humidity_published = true;
     float current = target->state;
-    if (std::isnan(value) != std::isnan(current) || (!std::isnan(value) && fabsf(value - current) >= 0.5f))
+    // Also publish a change between a valid (1-100 %) and an invalid reading, even within the 0.5 % tolerance.
+    auto valid = [](float rh) { return !std::isnan(rh) && rh >= 1.0f && rh <= 100.0f; };
+    if (std::isnan(value) != std::isnan(current) || valid(value) != valid(current) ||
+        (!std::isnan(value) && fabsf(value - current) >= 0.5f))
         target->publish_state(value);
 }
 

@@ -44,12 +44,17 @@ inline bool CustomDefrostValidHumidity(float rh)
 }
 
 /// @brief Vapour pressure excess of the outdoor air over ice at the coil temperature, in Pa (sensor "Defrost ijsgroei").
-/// This drives frost growth on the coil: 0 when the coil is above the frost point, NAN without a valid humidity.
+/// This drives frost growth on the coil: 0 when the coil is above the frost point or at/above 0 °C (water condenses
+/// there, no ice), NAN without a valid humidity.
 inline float CustomDefrostIcingRate(float ta, float rh, float tp)
 {
   if (std::isnan(ta) || std::isnan(tp) || !CustomDefrostValidHumidity(rh))
   {
     return NAN;
+  }
+  if (tp >= 0.0f)
+  {
+    return 0.0f;
   }
   return std::max(0.0f, rh / 100.0f * CustomDefrostVapourPressureWater(ta) - CustomDefrostVapourPressureIce(tp));
 }
@@ -227,7 +232,8 @@ private:
 
   uint32_t GetRuntimeSeconds()
   {
-    float minutes = id(custom_defrost_runtime_sensor).state;
+    // raw_state: the published state is rounded to whole minutes for display.
+    float minutes = id(custom_defrost_runtime_sensor).get_raw_state();
     return std::isnan(minutes) || minutes < 0.0f ? 0 : (uint32_t)(minutes * 60.0f);
   }
 

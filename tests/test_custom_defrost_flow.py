@@ -388,6 +388,23 @@ def test_with_humidity_interval_is_only_emergency_limit(clean_system):
     openamber.set_sensor("outdoor_humidity", 0.0)
 
 
+def test_ice_counter_does_not_grow_above_freezing(clean_system):
+    """A coil at or above 0 °C collects water, not ice: the ice counter stays 0 even with saturated air."""
+    openamber = clean_system
+    _configure(openamber, "OpenAmber")
+    openamber.set_sensor("outdoor_humidity", 100.0)
+    _heat_and_reset_runtime(openamber)
+
+    openamber.set_sensor("temperature_outside_ta", 5.0)
+    openamber.set_sensor("evaporation_temperature_tp", 2.0)
+    openamber.advance_time(seconds=60 * 60, step_s=60)
+    openamber.step(ms=50)
+    assert openamber.get_entity("custom_defrost_ice_load_sensor") == 0
+    assert openamber.get_entity("custom_defrost_status") != "Aangevraagd"
+    assert openamber.get_entity("working_mode_switch") == "Verwarmen"
+    openamber.set_sensor("outdoor_humidity", 0.0)
+
+
 def test_ice_counter_resets_when_frost_melts_during_stop(clean_system):
     """With the compressor stopped and the coil above +1 °C for 10 min the frost has melted, so the ice counter goes
     back to 0. A shorter warm stop keeps the counter."""
