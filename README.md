@@ -169,7 +169,7 @@ When using the Waveshare ESP32-S3 Touch LCD 5'' you need to set the RS485 resist
 | 1105       | 3-way valve Heat/Cool                              |
 | 1106       | Mixing valve zone 1 (0–100%)                       |
 | 1107       | Mixing valve zone 2 (0–100%)                       |
-| 1108       | Boiler element relay (original controller, unused) |
+| 1108       | Boiler element relay (unused, cleared at startup)  |
 | 1109       | Backup heater element relay                        |
 | 1110       | CV signal, external backup heating (Hybrid setup)  |
 | 1111       | Relay PD6 (hardware failsafe activates this relay) |

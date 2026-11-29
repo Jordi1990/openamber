@@ -76,6 +76,17 @@ switch:
   register_type: holding
   bitmask: 0x1
 
+# 1108 is the boiler element output of the original controller and is not used by OpenAmber. Older OpenAmber
+# versions drove the CV signal here, so it is only switched off at startup and never switched on.
+- platform: modbus_controller
+  modbus_controller_id: modbus_inside_unit
+  id: unused_relay_1108
+  internal: True
+  address: 1108
+  register_type: holding
+  bitmask: 0x1
+  reuse_previous_range: true
+
 # The backup element is switched by 1109 alone, as in the original controller.
 - platform: modbus_controller
   modbus_controller_id: modbus_inside_unit
