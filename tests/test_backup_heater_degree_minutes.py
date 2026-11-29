@@ -9,7 +9,7 @@ Covers:
    - When supply temperature satisfies setpoint, backup heater turns OFF.
 2. backup_heating_mode selection:
    - "Intern verwarmingselement": activates backup_heater_relay.
-   - "Externe backup verwarming": activates external_backup_heating_relay.
+   - "Externe backup verwarming": activates cv_backup_relay.
 """
 
 import pytest
@@ -102,7 +102,7 @@ def test_backup_heater_mode_external_activates_external_relay(clean_system):
     """
     Verify Mode Selection:
     When backup_heating_mode is set to 'Externe backup verwarming',
-    external_backup_heating_relay turns ON (instead of backup_heater_relay).
+    cv_backup_relay turns ON (instead of backup_heater_relay).
     """
     openamber = clean_system
 
@@ -144,7 +144,7 @@ def test_backup_heater_mode_external_activates_external_relay(clean_system):
     openamber.step(ms=100)
 
     # External relay must turn ON, internal relay must remain OFF
-    assert openamber.get_entity("external_backup_heating_relay") is True, (
+    assert openamber.get_entity("cv_backup_relay") is True, (
         "External backup heating relay should turn ON in 'Externe backup verwarming' mode"
     )
     assert openamber.get_entity("backup_heater_relay") is False, "Internal backup heater relay should remain OFF"
@@ -158,7 +158,7 @@ def test_backup_heater_mode_external_activates_external_relay(clean_system):
     openamber.step(ms=100)
 
     # External relay turns OFF
-    assert openamber.get_entity("external_backup_heating_relay") is False, "External backup heater relay should turn OFF when satisfied"
+    assert openamber.get_entity("cv_backup_relay") is False, "External backup heater relay should turn OFF when satisfied"
 
     # Cleanup
     openamber.set_binary_sensor("external_heat_demand_wired", False)

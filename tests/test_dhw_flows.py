@@ -147,7 +147,7 @@ def test_dhw_backup_heater_turns_on_if_not_heating_properly(clean_system):
 
     # Backup heater must have activated
     assert openamber.get_entity("backup_heater_relay") is True, "Backup heater should activate when heating rate is too low"
-    assert openamber.get_entity("backup_heater_stage_1") is True, "Backup heater stage 1 should be active"
+    assert openamber.get_entity("backup_heater_element_relay") is True, "Backup element relay should be active"
 
 
 def test_dhw_pump_direct_mode(clean_system):
