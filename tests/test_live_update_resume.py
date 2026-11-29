@@ -399,14 +399,14 @@ def test_backup_heater_stages_are_switched_off_on_resume(clean_system):
     assert openamber.get_entity("backup_heater_relay") is False
     openamber.set_switch("backup_heater_stage_1", True)
     openamber.set_switch("cv_backup_relay", True)
-    openamber.set_switch("unused_relay_1108", True)
+    openamber.set_switch("boiler_element_relay", True)
 
     samples = _restart_and_sample(openamber, seconds=30)
 
     _assert_not_initialized(samples)
     assert openamber.get_entity("backup_heater_stage_1") is False
     assert openamber.get_entity("cv_backup_relay") is False
-    assert openamber.get_entity("unused_relay_1108") is False, "The old CV output 1108 must be cleared after an update"
+    assert openamber.get_entity("boiler_element_relay") is False, "The old CV output 1108 must be cleared after an update"
 
 
 # ---------------------------------------------------------------------------

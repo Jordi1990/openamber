@@ -273,7 +273,7 @@ void OpenAmberComponent::update()
       id(backup_heater_stage_1).turn_off();
       id(cv_backup_relay).turn_off();
       // Older versions drove the CV signal on 1108; clear it in case it was left on across the update.
-      id(unused_relay_1108).turn_off();
+      id(boiler_element_relay).turn_off();
       // Close mixing valves during init.
       id(mixing_valve_zone1_output).make_call().set_value(0).perform();
       id(mixing_valve_zone2_output).make_call().set_value(0).perform();
@@ -766,7 +766,7 @@ void OpenAmberComponent::ResumeRunningUnits()
   id(backup_heater_stage_1).turn_off();
   id(cv_backup_relay).turn_off();
   // Older versions drove the CV signal on 1108; clear it in case it was left on across the update.
-  id(unused_relay_1108).turn_off();
+  id(boiler_element_relay).turn_off();
 
   const ThreeWayValvePosition position = GetThreeWayValvePosition();
   valve_target_position_ = position;

@@ -887,8 +887,8 @@ switch:
     name: "Backup heater stage 1"
     optimistic: true
   - platform: template
-    id: unused_relay_1108
-    name: "Unused relay 1108"
+    id: boiler_element_relay
+    name: "Boiler element relay"
     optimistic: true
   - platform: template
     id: cv_backup_relay

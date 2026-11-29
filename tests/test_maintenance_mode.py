@@ -299,7 +299,7 @@ def test_maintenance_cv_hybrid_backup_relay_writes_1110_and_is_cleared_on_exit(c
 
 def test_backup_element_switches_only_1109_and_leaves_cv_relay_off(clean_system):
     """
-    The backup element is switched by 1109 alone, as in the original controller. The CV backup relay (1110)
+    The backup element is switched by 1109 alone. The CV backup relay (1110)
     must not follow the element: in a hybrid setup it would start the CV boiler.
     """
     openamber = clean_system
