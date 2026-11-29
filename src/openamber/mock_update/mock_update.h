@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 
 #include "esphome/core/component.h"
@@ -17,7 +18,23 @@ class MockUpdate : public update::UpdateEntity, public Component {
     this->update_info_.title = "OpenAmber Mock";
     this->set_mock_versions("1.0.0", "1.0.0", "1.0.0");
   }
-  void perform(bool force) override { this->perform_count_++; }
+  // Like the http_request update: INSTALLING while the firmware is downloaded. A real install ends with a reboot,
+  // which the simulator does not do, so it stays INSTALLING unless the install is set to fail.
+  void perform(bool force) override {
+    this->perform_count_++;
+    this->update_info_.has_progress = false;
+    this->update_info_.progress = 0;
+    this->state_ = update::UPDATE_STATE_INSTALLING;
+    this->publish_state();
+    if (this->install_failed_) {
+      // The download fails after a while: the OTA callbacks run and the update is available again.
+      this->set_timeout("mock_install", 2000, [this]() {
+        this->state_ = update::UPDATE_STATE_AVAILABLE;
+        this->publish_state();
+        this->install_failed_();
+      });
+    }
+  }
   void check() override {
     if (this->check_fails_)
       return;
@@ -44,6 +61,14 @@ class MockUpdate : public update::UpdateEntity, public Component {
     this->check();
   }
   void set_mock_check_fails(bool fails) { this->check_fails_ = fails; }
+  // Simulator only: installs fail; the callback stands in for the OTA on_begin/on_error automations.
+  void set_mock_install_fails(std::function<void()> on_failed) { this->install_failed_ = std::move(on_failed); }
+  // Simulator only: the download progress the update entity publishes while installing.
+  void set_mock_progress(float progress) {
+    this->update_info_.has_progress = true;
+    this->update_info_.progress = progress;
+    this->publish_state();
+  }
   int get_perform_count() const { return this->perform_count_; }
 
  protected:
@@ -53,6 +78,7 @@ class MockUpdate : public update::UpdateEntity, public Component {
   std::string beta_latest_;
   int perform_count_{0};
   bool check_fails_{false};
+  std::function<void()> install_failed_;
 };
 
 }  // namespace mock_update

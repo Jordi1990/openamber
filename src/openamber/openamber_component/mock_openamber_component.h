@@ -33,6 +33,7 @@ class OpenAmberComponent : public PollingComponent {
 
   bool is_maintenance_state() const { return false; }
   bool is_standby() const { return false; }
+  uint32_t get_ota_failure_count() const { return 0; }
   void start_deaeration_routine(bool extended) {}
   void stop_deaeration_routine() {}
   bool is_deaeration_running() const { return false; }

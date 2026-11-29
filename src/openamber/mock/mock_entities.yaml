@@ -484,6 +484,17 @@ binary_sensor:
 
 number:
   - platform: template
+    id: mock_update_progress
+    # Simulator only: the download progress (%) the update entity publishes while installing.
+    optimistic: true
+    min_value: 0
+    max_value: 100
+    step: 1
+    initial_value: 0
+    on_value:
+      then:
+        - lambda: 'id(firmware_update).set_mock_progress(x);'
+  - platform: template
     id: mock_compressor_frequency_override
     # Simulator only: forces the reported compressor frequency, -1 = off.
     optimistic: true
@@ -847,6 +858,18 @@ switch:
       - lambda: 'id(firmware_update).set_mock_check_fails(true);'
     turn_off_action:
       - lambda: 'id(firmware_update).set_mock_check_fails(false);'
+  # Simulator only: firmware installs fail (as a download that times out on a weak WiFi signal).
+  - platform: template
+    id: mock_update_install_fails
+    optimistic: true
+    turn_on_action:
+      - lambda: |-
+          id(firmware_update).set_mock_install_fails([]() {
+            id(amber_ctrl).on_ota_started();
+            id(amber_ctrl).on_ota_finished(false);
+          });
+    turn_off_action:
+      - lambda: 'id(firmware_update).set_mock_install_fails(nullptr);'
   - platform: template
     id: mock_reset_outside_temperature_average
     # Simulator only: restarts the averaged Ta, so the next Ta value becomes the new average.

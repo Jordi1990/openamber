@@ -100,6 +100,8 @@ script:
               url: !lambda |-
                 return "http://openamber.nl/api/devices/by-mac/" + id(mac_address).state + "/device-id";
               capture_response: true
+              # Runs on the main loop: keep it short, also with the longer global timeout for firmware downloads.
+              timeout: 5s
               on_response:
                 then:
                   - if:

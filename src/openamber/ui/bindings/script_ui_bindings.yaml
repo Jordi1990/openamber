@@ -1170,7 +1170,7 @@
               }
     - lambda: |-
         if (!lv_obj_has_flag(id(page_system), LV_OBJ_FLAG_HIDDEN)) {
-          if (id(service_update_install_in_progress)) {
+          if (id(service_update_install_in_progress) || id(service_update_failed)) {
             lv_obj_remove_flag(id(service_update_progress_overlay), LV_OBJ_FLAG_HIDDEN);
           } else {
             lv_obj_add_flag(id(service_update_progress_overlay), LV_OBJ_FLAG_HIDDEN);
@@ -1973,16 +1973,100 @@
           - globals.set:
               id: service_update_install_in_progress
               value: 'true'
+          - globals.set:
+              id: service_update_failed
+              value: 'false'
+          - globals.set:
+              id: service_update_attempt
+              value: '0'
+          - lambda: |-
+              // The ESP downloads the firmware itself, blocking the main loop until it is written or fails, so LVGL
+              // does not redraw by itself meanwhile. The update entity publishes the progress about once a second:
+              // draw the bar and the percentage right away from that callback.
+              static bool progress_hooked = false;
+              if (!progress_hooked) {
+                progress_hooked = true;
+                id(firmware_update).add_on_state_callback([]() {
+                  if (!id(service_update_install_in_progress)) return;
+                  const auto &info = id(firmware_update).update_info;
+                  if (id(firmware_update).state != update::UPDATE_STATE_INSTALLING || !info.has_progress) return;
+                  int percent = (int) info.progress;
+                  lv_bar_set_value(id(service_update_progress_bar), percent, LV_ANIM_OFF);
+                  lv_label_set_text(id(service_update_progress_status), str_sprintf(oa_tr("Downloaden... %d%%"), percent).c_str());
+                  lv_obj_send_event(id(service_update_progress_status), lvgl::lv_update_event, nullptr);
+                  lv_refr_now(nullptr);
+                });
+              }
+              lv_label_set_text(id(service_update_progress_title), oa_tr("Update wordt geinstalleerd"));
+              lv_obj_send_event(id(service_update_progress_title), lvgl::lv_update_event, nullptr);
+              lv_obj_add_flag(id(service_update_progress_close_button), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_remove_flag(id(service_update_progress_bar), LV_OBJ_FLAG_HIDDEN);
           - lvgl.widget.show:
               id: service_update_progress_overlay
-          - update.perform:
-              id: firmware_update
-          - delay: 10min
-          - globals.set:
-              id: service_update_install_in_progress
-              value: 'false'
-          - lvgl.widget.hide:
-              id: service_update_progress_overlay
+          # A failed download (e.g. a WiFi dropout) is retried; the update entity is available again after a failure.
+          - while:
+              condition:
+                lambda: 'return id(service_update_install_in_progress) && id(service_update_attempt) < FIRMWARE_UPDATE_ATTEMPTS;'
+              then:
+                - lambda: |-
+                    id(service_update_attempt) += 1;
+                    id(service_update_failures_before) = id(amber_ctrl).get_ota_failure_count();
+                    lv_bar_set_value(id(service_update_progress_bar), 0, LV_ANIM_OFF);
+                    std::string status = id(service_update_attempt) > 1
+                        ? str_sprintf(oa_tr("Download mislukt, opnieuw proberen (%d/%d)..."), id(service_update_attempt), FIRMWARE_UPDATE_ATTEMPTS)
+                        : std::string(oa_tr("Downloaden..."));
+                    lv_label_set_text(id(service_update_progress_status), status.c_str());
+                    lv_obj_send_event(id(service_update_progress_status), lvgl::lv_update_event, nullptr);
+                    // Show the text before the download blocks the main loop.
+                    lv_refr_now(nullptr);
+                - update.perform:
+                    id: firmware_update
+                # On success the ESP reboots. Otherwise the update entity leaves INSTALLING (failed, or nothing to
+                # install) or the OTA failure count goes up; the timeout only guards against a hanging install.
+                - wait_until:
+                    condition:
+                      lambda: |-
+                        return id(firmware_update).state != update::UPDATE_STATE_INSTALLING ||
+                               (int) id(amber_ctrl).get_ota_failure_count() != id(service_update_failures_before);
+                    timeout: 10min
+                - if:
+                    condition:
+                      lambda: 'return (int) id(amber_ctrl).get_ota_failure_count() != id(service_update_failures_before);'
+                    then:
+                      - logger.log:
+                          level: WARN
+                          format: "Firmware update attempt %d of %d failed"
+                          args: ['id(service_update_attempt)', 'FIRMWARE_UPDATE_ATTEMPTS']
+                      - if:
+                          condition:
+                            lambda: 'return id(service_update_attempt) < FIRMWARE_UPDATE_ATTEMPTS;'
+                          then:
+                            - delay: 5s
+                          else:
+                            - globals.set:
+                                id: service_update_failed
+                                value: 'true'
+                            - globals.set:
+                                id: service_update_install_in_progress
+                                value: 'false'
+                    else:
+                      - globals.set:
+                          id: service_update_install_in_progress
+                          value: 'false'
+          - if:
+              condition:
+                lambda: 'return id(service_update_failed);'
+              then:
+                - lambda: |-
+                    lv_label_set_text(id(service_update_progress_title), oa_tr("Update mislukt"));
+                    lv_obj_send_event(id(service_update_progress_title), lvgl::lv_update_event, nullptr);
+                    lv_label_set_text(id(service_update_progress_status), oa_tr("De firmware kon niet worden gedownload. De WiFi-verbinding is waarschijnlijk te zwak. Probeer het later opnieuw."));
+                    lv_obj_send_event(id(service_update_progress_status), lvgl::lv_update_event, nullptr);
+                    lv_obj_add_flag(id(service_update_progress_bar), LV_OBJ_FLAG_HIDDEN);
+                    lv_obj_remove_flag(id(service_update_progress_close_button), LV_OBJ_FLAG_HIDDEN);
+              else:
+                - lvgl.widget.hide:
+                    id: service_update_progress_overlay
 
 # Restore the confirm dialog to its two-button layout.
 - id: service_confirm_reset_layout

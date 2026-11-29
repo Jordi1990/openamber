@@ -120,6 +120,10 @@ ota:
 
 http_request:
   buffer_size_tx: 1024
+  # Seconds without data before a request (and the firmware download of an update) is aborted. The ESPHome default
+  # of 4.5 s aborts a firmware download on any short WiFi dropout, so an update via the display fails on a weak
+  # signal. The http_request watchdog follows this value (3x + 1 s).
+  timeout: 20s
 
 update:
   - platform: http_request

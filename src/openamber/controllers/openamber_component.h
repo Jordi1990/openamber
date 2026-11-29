@@ -589,6 +589,10 @@ void OpenAmberComponent::on_ota_progress()
 
 void OpenAmberComponent::on_ota_finished(bool success)
 {
+  if (!success)
+  {
+    ota_failure_count_++;
+  }
   if (!ota_in_progress_)
   {
     return;
