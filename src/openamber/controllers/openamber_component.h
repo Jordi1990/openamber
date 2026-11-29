@@ -270,7 +270,7 @@ void OpenAmberComponent::update()
       // Also the backup heater switches themselves: the maintenance toggles (internal element 1109 and the CV
       // backup relay 1110) can leave them on when maintenance mode ends, which goes through this state.
       id(backup_heater_relay).turn_off();
-      id(backup_heater_stage_1).turn_off();
+      id(backup_heater_element_relay).turn_off();
       id(cv_backup_relay).turn_off();
       // Older versions drove the CV signal on 1108; clear it in case it was left on across the update.
       id(boiler_element_relay).turn_off();
@@ -763,7 +763,7 @@ void OpenAmberComponent::ResumeRunningUnits()
   id(backup_heater_relay).turn_off();
   // backup_heater_relay only forwards a change to the element output (1109); after a reboot it is already off,
   // so switch the output off directly in case it was left on.
-  id(backup_heater_stage_1).turn_off();
+  id(backup_heater_element_relay).turn_off();
   id(cv_backup_relay).turn_off();
   // Older versions drove the CV signal on 1108; clear it in case it was left on across the update.
   id(boiler_element_relay).turn_off();

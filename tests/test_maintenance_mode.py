@@ -294,7 +294,7 @@ def test_maintenance_cv_hybrid_backup_relay_writes_1110_and_is_cleared_on_exit(c
     openamber.step(ms=100)
     assert openamber.get_entity("cv_backup_relay") is False, "1110 must be off after leaving maintenance mode"
     assert openamber.get_entity("backup_heater_relay") is False, "Backup element must be off after leaving maintenance mode"
-    assert openamber.get_entity("backup_heater_stage_1") is False
+    assert openamber.get_entity("backup_heater_element_relay") is False
 
 
 def test_backup_element_switches_only_1109_and_leaves_cv_relay_off(clean_system):
@@ -310,11 +310,11 @@ def test_backup_element_switches_only_1109_and_leaves_cv_relay_off(clean_system)
     openamber.set_switch("maintenance_backup_heater_relay_proxy", True)
     openamber.step(ms=100)
     assert openamber.get_entity("backup_heater_relay") is True
-    assert openamber.get_entity("backup_heater_stage_1") is True, "The element output 1109 must follow the element"
+    assert openamber.get_entity("backup_heater_element_relay") is True, "The element output 1109 must follow the element"
     assert openamber.get_entity("cv_backup_relay") is False, "The CV relay 1110 must stay off with the internal element"
 
     openamber.set_switch("maintenance_backup_heater_relay_proxy", False)
     openamber.step(ms=100)
-    assert openamber.get_entity("backup_heater_stage_1") is False
+    assert openamber.get_entity("backup_heater_element_relay") is False
 
     leave_maintenance(openamber)

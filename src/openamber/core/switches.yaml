@@ -317,7 +317,7 @@ switch:
   on_state: 
     then:
     - switch.control:
-        id: backup_heater_stage_1
+        id: backup_heater_element_relay
         state: !lambda return x;
 
 # Externe warm-/koudevraag: set by Home Assistant or another external controller. They keep their
