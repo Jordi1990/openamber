@@ -1399,7 +1399,7 @@
           lvgl::LvglComponent::lv_obj_set_state_value(id(service_pump_p2_switch_ui), LV_STATE_CHECKED, (id(pump_p2_relay_switch).state));
           lvgl::LvglComponent::lv_obj_set_state_value(id(service_dhw_pump_switch_ui), LV_STATE_CHECKED, (id(dhw_pump_relay_switch).state));
           lvgl::LvglComponent::lv_obj_set_state_value(id(service_backup_heater_relay_switch_ui), LV_STATE_CHECKED, (id(backup_heater_relay).state));
-          lvgl::LvglComponent::lv_obj_set_state_value(id(service_external_backup_heating_relay_switch_ui), LV_STATE_CHECKED, (id(external_backup_heating_relay).state));
+          lvgl::LvglComponent::lv_obj_set_state_value(id(service_cv_backup_relay_switch_ui), LV_STATE_CHECKED, (id(cv_backup_relay).state));
           lvgl::LvglComponent::lv_obj_set_state_value(id(service_crankcase_heater_switch_ui), LV_STATE_CHECKED, (id(compressor_crankcase_heater_manual_switch).state));
           lvgl::LvglComponent::lv_obj_set_state_value(id(service_bottom_plate_heater_switch_ui), LV_STATE_CHECKED, (id(bottom_plate_heater_manual_switch).state));
           id(update_service_valve_ui).execute();

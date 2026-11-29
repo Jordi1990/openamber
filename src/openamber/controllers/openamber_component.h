@@ -267,12 +267,11 @@ void OpenAmberComponent::update()
       id(dhw_pump_relay_switch).turn_off();
       id(three_way_valve_dhw_switch).turn_off();
       id(three_way_valve_heat_cool_switch).turn_off();
-      // Also the backup heater switches themselves: the maintenance toggles (internal element and the CV hybrid
-      // backup relay 1108) can leave them on when maintenance mode ends, which goes through this state.
+      // Also the backup heater switches themselves: the maintenance toggles (internal element 1109 and the CV
+      // backup relay 1110) can leave them on when maintenance mode ends, which goes through this state.
       id(backup_heater_relay).turn_off();
       id(backup_heater_stage_1).turn_off();
-      id(backup_heater_stage_2).turn_off();
-      id(external_backup_heating_relay).turn_off();
+      id(cv_backup_relay).turn_off();
       // Close mixing valves during init.
       id(mixing_valve_zone1_output).make_call().set_value(0).perform();
       id(mixing_valve_zone2_output).make_call().set_value(0).perform();
@@ -760,11 +759,10 @@ void OpenAmberComponent::ResumeRunningUnits()
   WriteEEPROMConfiguration();
   // The backup heater timing (prediction, settle time) is lost with the restart; the controllers switch it on again when needed.
   id(backup_heater_relay).turn_off();
-  // backup_heater_relay only forwards a change to the stages; after a reboot it is already off, so switch the
-  // stages off directly in case they were left on.
+  // backup_heater_relay only forwards a change to the element output (1109); after a reboot it is already off,
+  // so switch the output off directly in case it was left on.
   id(backup_heater_stage_1).turn_off();
-  id(backup_heater_stage_2).turn_off();
-  id(external_backup_heating_relay).turn_off();
+  id(cv_backup_relay).turn_off();
 
   const ThreeWayValvePosition position = GetThreeWayValvePosition();
   valve_target_position_ = position;

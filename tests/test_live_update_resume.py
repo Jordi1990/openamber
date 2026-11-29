@@ -393,18 +393,18 @@ def test_backup_heater_is_switched_off_on_resume(clean_system):
 
 
 def test_backup_heater_stages_are_switched_off_on_resume(clean_system):
-    """After a reboot backup_heater_relay is already off and does not forward an off: the stages are switched off directly."""
+    """After a reboot backup_heater_relay is already off and does not forward an off: the element output and the CV relay are switched off directly."""
     openamber = clean_system
     start_space_heating(openamber, tc=28.0, target=35.0)
     assert openamber.get_entity("backup_heater_relay") is False
     openamber.set_switch("backup_heater_stage_1", True)
-    openamber.set_switch("backup_heater_stage_2", True)
+    openamber.set_switch("cv_backup_relay", True)
 
     samples = _restart_and_sample(openamber, seconds=30)
 
     _assert_not_initialized(samples)
     assert openamber.get_entity("backup_heater_stage_1") is False
-    assert openamber.get_entity("backup_heater_stage_2") is False
+    assert openamber.get_entity("cv_backup_relay") is False
 
 
 # ---------------------------------------------------------------------------

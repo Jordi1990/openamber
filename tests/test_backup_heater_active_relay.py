@@ -1,7 +1,7 @@
 """Automated tests for IsBackupHeaterActive() with external backup heating.
 
 The function used to return true whenever external backup heating was selected, even with the
-external relay off. It now reports the state of external_backup_heating_relay, which arms the
+external relay off. It now reports the state of cv_backup_relay, which arms the
 safety checks and the transition to BACKUP_HEATER_RUNNING in both controllers:
 - heat/cool: Tuo-Tui difference above 15 K (heating) stops the running unit (PerformSafetyChecks),
 - DHW: Tuo-Tui difference above 15 K stops the running unit,
@@ -20,7 +20,7 @@ def hold_without_element(openamber, state_entity, seconds=75):
     for _ in range(seconds // 5):
         openamber.advance_time(seconds=5, step_s=5)
         openamber.step(ms=50)
-        if openamber.get_entity("external_backup_heating_relay") is True:
+        if openamber.get_entity("cv_backup_relay") is True:
             break
         assert openamber.get_entity(state_entity) != "Idle", (
             "With the external relay off, a Tuo-Tui difference must not stop the system"
@@ -42,7 +42,7 @@ def test_dhw_emergency_external_backup_runs_on_external_relay(clean_system):
     assert advance_until_state(openamber, "state_machine_state_dhw", "Backup heater running", max_s=300, step=5), (
         f"DHW never started the external backup heater (dhw: {openamber.get_entity('state_machine_state_dhw')})"
     )
-    assert openamber.get_entity("external_backup_heating_relay") is True, "External relay must drive DHW backup heating"
+    assert openamber.get_entity("cv_backup_relay") is True, "External relay must drive DHW backup heating"
     assert openamber.get_entity("backup_heater_relay") is False, "Internal element must stay off in external mode"
 
     # Tank reaches its setpoint: the element stops and the relay state follows. The emergency pump-start
@@ -52,7 +52,7 @@ def test_dhw_emergency_external_backup_runs_on_external_relay(clean_system):
     assert advance_until_state(openamber, "state_machine_state_dhw", "Idle", max_s=420, step=10), (
         f"DHW cycle never ended (dhw: {openamber.get_entity('state_machine_state_dhw')})"
     )
-    assert openamber.get_entity("external_backup_heating_relay") is False, "External relay must turn off when DHW is satisfied"
+    assert openamber.get_entity("cv_backup_relay") is False, "External relay must turn off when DHW is satisfied"
 
     assert openamber.set_switch("emergency_mode_enabled", False)
     openamber.step(ms=100)
@@ -76,14 +76,14 @@ def test_heat_cool_delta_t_safety_follows_external_relay(clean_system):
         f"Emergency heating never started the external backup heater "
         f"(heat/cool: {openamber.get_entity('state_machine_state_heat_cool')})"
     )
-    assert openamber.get_entity("external_backup_heating_relay") is True
+    assert openamber.get_entity("cv_backup_relay") is True
 
     # Relay on: a 17 K difference points to missing flow and must trigger the safety stop.
     openamber.set_sensor("outlet_temperature_tuo", 42.0)  # Tui is 25 K from clean_system
     assert advance_until_state(openamber, "state_machine_state_heat_cool", "Idle", max_s=120, step=5), (
         "Safety stop must trigger while the external relay reports the element on"
     )
-    assert openamber.get_entity("external_backup_heating_relay") is False, "Safety stop must switch the external relay off"
+    assert openamber.get_entity("cv_backup_relay") is False, "Safety stop must switch the external relay off"
     assert openamber.get_entity("error_water_delta_t_too_high") is True, "The safety stop must raise TO08"
     openamber.set_switch("reset_start_timeout_errors_switch", True)
     openamber.step(ms=50)
@@ -103,7 +103,7 @@ def test_heat_cool_delta_t_safety_follows_external_relay(clean_system):
         f"Backup heater never restarted after the safety stop "
         f"(heat/cool: {openamber.get_entity('state_machine_state_heat_cool')})"
     )
-    assert openamber.get_entity("external_backup_heating_relay") is True
+    assert openamber.get_entity("cv_backup_relay") is True
 
     assert openamber.set_binary_sensor("external_heat_demand_wired", False)
     assert openamber.set_switch("emergency_mode_enabled", False)
@@ -122,14 +122,14 @@ def test_dhw_delta_t_safety_follows_external_relay(clean_system):
     assert advance_until_state(openamber, "state_machine_state_dhw", "Backup heater running", max_s=300, step=5), (
         f"DHW never started the external backup heater (dhw: {openamber.get_entity('state_machine_state_dhw')})"
     )
-    assert openamber.get_entity("external_backup_heating_relay") is True
+    assert openamber.get_entity("cv_backup_relay") is True
 
     # Relay on: a 16 K difference exceeds the DHW limit and must stop the unit.
     openamber.set_sensor("outlet_temperature_tuo", 46.0)  # Tui is 25.0 from clean_system, difference 21 K
     assert advance_until_state(openamber, "state_machine_state_dhw", "Idle", max_s=120, step=5), (
         "Safety stop must trigger while the external relay reports the element on"
     )
-    assert openamber.get_entity("external_backup_heating_relay") is False
+    assert openamber.get_entity("cv_backup_relay") is False
     assert openamber.get_entity("error_water_delta_t_too_high") is True, "The safety stop must raise TO08"
     openamber.set_switch("reset_start_timeout_errors_switch", True)
     openamber.step(ms=50)
@@ -144,14 +144,14 @@ def test_dhw_delta_t_safety_follows_external_relay(clean_system):
     assert advance_until_state(openamber, "state_machine_state_dhw", "Backup heater running", max_s=300, step=5), (
         f"Backup heater never restarted for DHW (dhw: {openamber.get_entity('state_machine_state_dhw')})"
     )
-    assert openamber.get_entity("external_backup_heating_relay") is True
+    assert openamber.get_entity("cv_backup_relay") is True
 
     # Finish the DHW cycle normally.
     assert openamber.set_sensor("dhw_temperature_tw_sensor", 51.0)
     assert advance_until_state(openamber, "state_machine_state_dhw", "Idle", max_s=420, step=10), (
         f"DHW cycle never ended (dhw: {openamber.get_entity('state_machine_state_dhw')})"
     )
-    assert openamber.get_entity("external_backup_heating_relay") is False
+    assert openamber.get_entity("cv_backup_relay") is False
 
     assert openamber.set_switch("emergency_mode_enabled", False)
     openamber.step(ms=100)

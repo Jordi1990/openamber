@@ -887,12 +887,8 @@ switch:
     name: "Backup heater stage 1"
     optimistic: true
   - platform: template
-    id: backup_heater_stage_2
-    name: "Backup heater stage 2"
-    optimistic: true
-  - platform: template
-    id: external_backup_heating_relay
-    name: "Externe bijverwarming relais"
+    id: cv_backup_relay
+    name: "CV backup relais"
     optimistic: true
     turn_on_action: []
     turn_off_action: []

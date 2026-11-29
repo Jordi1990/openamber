@@ -116,7 +116,7 @@ def test_external_backup_mode_uses_compressor_delta_while_element_off(clean_syst
     openamber.advance_time(seconds=190, step_s=10)
     openamber.step(ms=100)
     assert openamber.get_entity("state_machine_state_heat_cool") == "Compressor running"
-    assert openamber.get_entity("external_backup_heating_relay") is False
+    assert openamber.get_entity("cv_backup_relay") is False
 
     # 36.1°C is above target + compressor stop delta (36.0) but far below target + backup
     # delta (45.0): with the element off, the compressor must still stop on its own delta.
@@ -134,7 +134,7 @@ def test_external_backup_mode_uses_compressor_delta_while_element_off(clean_syst
             break
 
     assert stopped, "Compressor must stop at target + compressor delta while the external element is off"
-    assert openamber.get_entity("external_backup_heating_relay") is False
+    assert openamber.get_entity("cv_backup_relay") is False
 
     assert openamber.set_binary_sensor("external_heat_demand_wired", False)
     openamber.step(ms=100)
