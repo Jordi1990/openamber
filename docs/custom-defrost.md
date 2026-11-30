@@ -84,7 +84,8 @@ boven het rijppunt of op/boven 0 °C (dan condenseert er water, geen ijs), dan t
 er na het minimale interval ontdooid. 0 zet de ijsteller uit; met een vochtigheidssensor blijft dan alleen de
 noodgrens van 4 uur over.
 
-Staat de compressor stil en ligt Tp 10 min boven +1 °C, dan is de rijp gesmolten en gaat de teller terug naar 0.
+Ligt Tp 10 min boven +1 °C (met draaiende of stilstaande compressor, buiten een defrost), dan is de rijp gesmolten en
+gaat de teller terug naar 0.
 
 De sensor **Defrost ijsgroei** (Pa) toont het dampdrukverschil van dit moment (0 als er niet verwarmd wordt met de
 compressor); **Defrost ijsteller** is daar de integraal van, en **Defrost draaitijd sinds defrost** de integraal van de

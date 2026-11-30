@@ -224,7 +224,7 @@ static const uint32_t CUSTOM_DEFROST_INTERVAL_MAX_MIN = 120;
 // With a valid humidity the ice counter decides; this long compressor time is only an emergency limit, for a sensor
 // that gives a valid but wrong value.
 static const uint32_t CUSTOM_DEFROST_HUMIDITY_EMERGENCY_MIN = 4 * 60;
-// Compressor stopped and the coil 10 min above this temperature: the frost has melted, the ice counter goes to 0
+// The coil 10 min above this temperature (compressor running or stopped): the frost has melted, the ice counter goes to 0
 // (binary sensor custom_defrost_frost_melted).
 static const float CUSTOM_DEFROST_ICE_MELT_TP_C = 1.0f;
 static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_UP_MIN = 20;
