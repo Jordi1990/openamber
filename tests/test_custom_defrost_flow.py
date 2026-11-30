@@ -437,6 +437,32 @@ def test_ice_counter_resets_when_frost_melts_during_stop(clean_system):
     openamber.set_sensor("outdoor_humidity", 0.0)
 
 
+def test_ice_counter_resets_when_frost_melts_while_running(clean_system):
+    """With the compressor running and the coil above +1 °C for 10 min the frost melts too, so the ice counter goes
+    back to 0 (a mild night with the coil around 0..+2 °C must not keep a stale ice load)."""
+    openamber = clean_system
+    _configure(openamber, "OpenAmber")
+    openamber.set_sensor("outdoor_humidity", 100.0)
+    _heat_and_reset_runtime(openamber)
+
+    openamber.set_sensor("evaporation_temperature_tp", -1.5)
+    openamber.advance_time(seconds=40 * 60, step_s=30)
+    openamber.set_sensor("evaporation_temperature_tp", 2.0)
+    openamber.advance_time(seconds=60, step_s=30)
+    openamber.step(ms=50)
+    ice_load = openamber.get_entity("custom_defrost_ice_load_sensor")
+    assert ice_load > 30
+    assert openamber.get_entity("current_compressor_frequency") > 0
+    openamber.advance_time(seconds=8 * 60, step_s=30)
+    openamber.step(ms=50)
+    assert openamber.get_entity("custom_defrost_ice_load_sensor") == ice_load
+    openamber.advance_time(seconds=2 * 60, step_s=30)
+    openamber.step(ms=50)
+    assert openamber.get_entity("custom_defrost_ice_load_sensor") == 0
+    assert openamber.get_entity("current_compressor_frequency") > 0
+    openamber.set_sensor("outdoor_humidity", 0.0)
+
+
 def test_defrost_settings_menu(clean_system):
     """The 'Defrost' menu opens the sub-pages; the tiles follow the defrost control mode."""
     openamber = clean_system
