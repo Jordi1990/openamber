@@ -75,6 +75,8 @@ substitutions:
   t_eerst_stoppen: "Erst stoppen"
   t_herstarten: "Neu starten"
   t_update_wordt_geinstalleerd: "Update wird installiert"
+  t_downloaden: "Herunterladen..."
+  t_sluiten: "Schließen"
   t_uit_2: "Aus"
   t_kamertemperatuur: "Raumtemperatur"
   t_ingestelde_temperatuur: "Eingestellte Temperatur"

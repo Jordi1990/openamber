@@ -730,6 +730,26 @@
   nl: "Update wordt geinstalleerd"
   de: "Update wird installiert"
   en: "Installing update"
+- key: t_downloaden
+  nl: "Downloaden..."
+  de: "Herunterladen..."
+  en: "Downloading..."
+- nl: "Downloaden... %d%%"
+  de: "Herunterladen... %d%%"
+  en: "Downloading... %d%%"
+- nl: "Download mislukt, opnieuw proberen (%d/%d)..."
+  de: "Download fehlgeschlagen, neuer Versuch (%d/%d)..."
+  en: "Download failed, retrying (%d/%d)..."
+- nl: "Update mislukt"
+  de: "Update fehlgeschlagen"
+  en: "Update failed"
+- nl: "De firmware kon niet worden gedownload. De WiFi-verbinding is waarschijnlijk te zwak. Probeer het later opnieuw."
+  de: "Die Firmware konnte nicht heruntergeladen werden. Die WLAN-Verbindung ist wahrscheinlich zu schwach. Bitte später erneut versuchen."
+  en: "The firmware could not be downloaded. The WiFi connection is probably too weak. Please try again later."
+- key: t_sluiten
+  nl: "Sluiten"
+  de: "Schließen"
+  en: "Close"
 - key: t_uit_2
   use: state
   nl: "Uit"

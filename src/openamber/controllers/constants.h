@@ -36,6 +36,8 @@ static const uint32_t MODBUS_CONNECTION_TIMEOUT_S = 2 * 60;
 static const uint32_t OTA_HOLD_TIMEOUT_S = 2 * 60;
 // After a restart, wait at most this long for the Modbus readbacks before deciding to take over the running units.
 static const uint32_t RESUME_READBACK_TIMEOUT_S = 30;
+// Firmware update via the display: download attempts before the update is reported as failed.
+static const int FIRMWARE_UPDATE_ATTEMPTS = 3;
 
 // Three-way valve
 static const uint32_t THREE_WAY_VALVE_SWITCH_TIME_S = 1 * 60;

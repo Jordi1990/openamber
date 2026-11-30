@@ -168,6 +168,8 @@ def test_hardware_mocks_correspond_to_physical_modbus_or_subsystems():
         "firmware_update",
         "mock_firmware_versions",
         "mock_update_check_fails",
+        "mock_update_install_fails",
+        "mock_update_progress",
         "dump_eeprom_parameters",
         "dump_eeprom_parameters_ui_disable",
         "dump_eeprom_parameters_ui_enable",

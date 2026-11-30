@@ -38,6 +38,20 @@ globals:
     type: bool
     restore_value: no
     initial_value: 'false'
+  # The last firmware update via the display failed: the overlay shows the error until it is closed.
+  - id: service_update_failed
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  - id: service_update_attempt
+    type: int
+    restore_value: no
+    initial_value: '0'
+  # OTA failure count (amber_ctrl) when the current attempt started; a higher count means the attempt failed.
+  - id: service_update_failures_before
+    type: int
+    restore_value: no
+    initial_value: '0'
   - id: service_confirm_action
     type: int
     restore_value: no
