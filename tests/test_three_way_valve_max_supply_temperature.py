@@ -28,14 +28,20 @@ def _start_dhw_run(openamber, tc=30.0):
     assert advance_until_state(openamber, "state_machine_state_main", "DHW", max_s=300), (
         f"Never switched to DHW (main: {openamber.get_entity('state_machine_state_main')})"
     )
+    # Wait for the compressor to really run (measured frequency): only then the valve check takes its Tc start
+    # value, so a Tc set by the test afterwards is never taken as the start value.
     for _ in range(60):
-        if int(openamber.get_entity("compressor_control_select") or 0) > 0:
+        if int(openamber.get_entity("compressor_control_select") or 0) > 0 and \
+                float(openamber.get_entity("current_compressor_frequency") or 0) > 0:
             break
         openamber.advance_time(seconds=5, step_s=5)
         openamber.step(ms=50)
-    assert int(openamber.get_entity("compressor_control_select") or 0) > 0, (
+    assert float(openamber.get_entity("current_compressor_frequency") or 0) > 0, (
         f"Compressor never started for DHW (DHW state: {openamber.get_entity('state_machine_state_dhw')})"
     )
+    # A few controller updates with the compressor running, so the check has its start value.
+    openamber.advance_time(seconds=10, step_s=5)
+    openamber.step(ms=50)
     assert openamber.get_entity("three_way_valve_dhw_switch") is True
 
 
@@ -250,3 +256,22 @@ def test_to04_reset_allows_a_new_run(clean_system):
     _advance(openamber, 600)
     assert _to04(openamber) is False
     assert openamber.get_entity("state_machine_state_main") == "DHW"
+
+
+def test_start_just_below_or_at_the_maximum_uses_the_maximum(clean_system):
+    """The start margin only applies when Tc starts above the maximum: a run starting just below or exactly at
+    it trips at the configured maximum."""
+    openamber = clean_system
+    for start_tc in (49.0, 50.0):
+        _start_dhw_run(openamber, tc=start_tc)
+        _set_temperatures(openamber, tc=51.0, tuo=53.0, tui=48.0)
+        _advance(openamber, VALVE_CHECK_TIME_S + 20)
+        _assert_stopped_by_to04(openamber)
+
+        # Reset and let the system come back to idle for the next start value.
+        _set_temperatures(openamber, tc=30.0, tuo=35.0, tui=32.0)
+        openamber.set_sensor("dhw_temperature_tw_sensor", 55.0)
+        openamber.set_switch("reset_start_timeout_errors_switch", True)
+        openamber.step(ms=50)
+        assert _to04(openamber) is False
+        _advance(openamber, 400, step_s=10)

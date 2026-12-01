@@ -19,7 +19,6 @@
 
 #pragma once
 
-#include <algorithm>
 #include <cmath>
 #include "base_controller.h"
 
@@ -72,9 +71,9 @@ private:
   float GetThreeWayValveCheckLimit() const
   {
     const float configured = id(max_supply_temperature_zone1).state;
-    if (std::isnan(valve_check_start_tc_))
+    if (std::isnan(valve_check_start_tc_) || valve_check_start_tc_ <= configured)
       return configured;
-    return std::max(configured, valve_check_start_tc_ + THREE_WAY_VALVE_PROTECTION_START_MARGIN_C);
+    return valve_check_start_tc_ + THREE_WAY_VALVE_PROTECTION_START_MARGIN_C;
   }
 
   const char* StateToString(DHWState state) const override
