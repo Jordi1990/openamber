@@ -191,6 +191,8 @@ def test_hot_switch_with_tc_above_the_maximum_needs_a_rise(clean_system):
     openamber.step(ms=50)
     assert advance_until_state(openamber, "state_machine_state_main", "DHW", max_s=300)
     assert int(openamber.get_entity("compressor_control_select") or 0) > 0
+    # Let the DHW controller run with the hot heating water at Tc, so the check takes 43 °C as its start value.
+    _advance(openamber, 10)
 
     # The heating water at Tc cools down slowly; 3 °C above the start value is still allowed.
     _set_temperatures(openamber, tc=46.0, tuo=48.0, tui=43.0)
@@ -219,6 +221,7 @@ def test_next_run_starts_from_the_configured_maximum(clean_system):
     openamber.set_sensor("dhw_temperature_tw_sensor", 38.0)
     openamber.step(ms=50)
     assert advance_until_state(openamber, "state_machine_state_main", "DHW", max_s=300)
+    _advance(openamber, 10)
     _set_temperatures(openamber, tc=45.0, tuo=48.0, tui=43.0)
     _advance(openamber, 300)
     assert _to04(openamber) is False
