@@ -50,9 +50,11 @@ def test_zone1_above_maximum_stops_the_compressor_without_error(clean_system):
     _advance(openamber, 400, step_s=10)
     assert _compressor_level(openamber) == 0, "No restart until 2 °C below the maximum"
 
-    # Below the release point: heating starts again.
+    # Below the release point: heating starts again with the next pump interval cycle (15 min) and the start sequence.
     _set_supply(openamber, 37.0)
-    assert advance_until_state(openamber, "state_machine_state_heat_cool", "Compressor running", max_s=900)
+    assert advance_until_state(openamber, "state_machine_state_heat_cool", "Compressor running", max_s=1800, step=5), (
+        f"No restart below the release point (state: {openamber.get_entity('state_machine_state_heat_cool')})"
+    )
     assert _compressor_level(openamber) > 0
 
 
