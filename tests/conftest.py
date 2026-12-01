@@ -191,6 +191,7 @@ def clean_system(openamber):
     openamber.set_climate("pid_heat_temperature_control", target_temperature=30.0)
     openamber.set_number("compressor_stop_delta_heating", 2.0)
     openamber.set_number("max_supply_temperature_zone1", 50.0)
+    openamber.set_number("max_supply_temperature_zone2", 50.0)
     openamber.set_number("cooling_setpoint_number", 18.0)
     openamber.set_select("sg_ready_mode_select", "Normaal")
     openamber.set_select("dhw_compressor_mode", "Maximaal")

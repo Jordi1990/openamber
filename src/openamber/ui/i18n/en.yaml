@@ -504,4 +504,7 @@ substitutions:
   t_buitenvochtigheid: "Outdoor humidity"
   t_huidige_meting_van_de_ble_sensor: "Current reading of the BLE sensor"
   t_max_aanvoertemperatuur_zone_1: "Max. supply zone 1"
-  t_tc_hoger_tijdens_tapwater_geeft_to04: "Tc higher during hot water gives TO04 (3-way valve)"
+  t_harde_grens_aanvoer_zone_1: "Hard limit, e.g. to protect floor heating"
+  t_max_aanvoertemperatuur_zone_2: "Max. supply zone 2"
+  t_harde_grens_aanvoer_zone_2: "Hard limit for the supply of zone 2"
+  t_beveiliging: "Protection"

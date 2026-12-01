@@ -504,4 +504,7 @@ substitutions:
   t_buitenvochtigheid: "Buitenvochtigheid"
   t_huidige_meting_van_de_ble_sensor: "Huidige meting van de BLE-sensor"
   t_max_aanvoertemperatuur_zone_1: "Max. aanvoer zone 1"
-  t_tc_hoger_tijdens_tapwater_geeft_to04: "Tc hoger tijdens tapwater geeft TO04 (3-wegklep)"
+  t_harde_grens_aanvoer_zone_1: "Harde grens, bijv. om vloerverwarming te beschermen"
+  t_max_aanvoertemperatuur_zone_2: "Max. aanvoer zone 2"
+  t_harde_grens_aanvoer_zone_2: "Harde grens voor de aanvoer van zone 2"
+  t_beveiliging: "Beveiliging"

@@ -504,4 +504,7 @@ substitutions:
   t_buitenvochtigheid: "Außenfeuchte"
   t_huidige_meting_van_de_ble_sensor: "Aktueller Messwert des BLE-Sensors"
   t_max_aanvoertemperatuur_zone_1: "Max. Vorlauf Zone 1"
-  t_tc_hoger_tijdens_tapwater_geeft_to04: "Tc höher bei Warmwasser ergibt TO04 (3-Wege-Ventil)"
+  t_harde_grens_aanvoer_zone_1: "Harte Grenze, z. B. zum Schutz der Fußbodenheizung"
+  t_max_aanvoertemperatuur_zone_2: "Max. Vorlauf Zone 2"
+  t_harde_grens_aanvoer_zone_2: "Harte Grenze für den Vorlauf von Zone 2"
+  t_beveiliging: "Schutz"
