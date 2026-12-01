@@ -47,7 +47,8 @@ static const uint32_t THREE_WAY_VALVE_PROTECTION_HIGH_TEMPERATURE_TIME_S = 2 * 6
 // Maximum supply temperature per zone during heating: the protection ends once the zone supply is this much below
 // the maximum again.
 static const float MAX_SUPPLY_TEMPERATURE_HYSTERESIS_C = 2.0f;
-// When Tc is already above the maximum as the DHW run starts, it must rise this much above its start value.
+// When Tc is already above the maximum as the DHW run starts, it must rise this much above its lowest value of the
+// run (the heating water cools down with the valve on DHW).
 static const float THREE_WAY_VALVE_PROTECTION_START_MARGIN_C = 3.0f;
 
 // Water delta-T safety check: the difference across the plate heat exchanger, in the direction the unit heats or

@@ -55,7 +55,7 @@ private:
   float return_temperature_rate_ = NAN;
   uint32_t dhw_pump_settled_time_ = 0;
   uint32_t valve_safety_condition_since_ms_ = 0;
-  // Tc when the 3-way valve check started for this DHW run (NAN between runs).
+  // Lowest Tc since the 3-way valve check started for this DHW run (NAN between runs).
   float valve_check_start_tc_ = NAN;
 
   /// @brief A new DHW run: the 3-way valve check takes a new Tc start value.
@@ -68,7 +68,7 @@ private:
   /// @brief Tc limit of the 3-way valve check: the configured maximum supply temperature of zone 1. When Tc was
   /// already above it as the run started (water left from heating at a higher supply temperature, e.g. after a hot
   /// switch), that water only cools down with the valve on DHW, so Tc must then rise
-  /// THREE_WAY_VALVE_PROTECTION_START_MARGIN_C above its start value, until Tc has cooled to the maximum.
+  /// THREE_WAY_VALVE_PROTECTION_START_MARGIN_C above its lowest value of the run, until Tc has cooled to the maximum.
   float GetThreeWayValveCheckLimit() const
   {
     const float configured = id(max_supply_temperature_zone1).state;
@@ -368,9 +368,9 @@ private:
       const float tc = id(heat_cool_temperature_tc).state;
       if (std::isnan(valve_check_start_tc_) && !std::isnan(tc))
         valve_check_start_tc_ = tc;
-      // Once the heating water has cooled to the maximum, the start margin has done its job: from then on the
-      // configured maximum applies for the rest of the run.
-      if (!std::isnan(tc) && tc <= id(max_supply_temperature_zone1).state)
+      // The reference follows Tc down while the heating water cools: a rise of more than the margin above the
+      // lowest Tc of the run trips, and once Tc has cooled to the maximum the configured maximum applies again.
+      if (!std::isnan(tc))
         valve_check_start_tc_ = std::min(valve_check_start_tc_, tc);
 
       const float limit = GetThreeWayValveCheckLimit();

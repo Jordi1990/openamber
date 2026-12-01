@@ -8,7 +8,7 @@ maximum zone supply temperature of the original controller:
 - Tc at the limit, or above it for a shorter time, does nothing;
 - the heating setpoint and Tuo play no part, so a warm Tc near the valve during a hot water draw does not trip it;
 - when Tc is already above the limit as the run starts (water left from heating at a higher supply temperature),
-  Tc must rise 3 °C above that start value; the next run starts from the configured limit again;
+  Tc must rise 3 °C above its lowest value of the run; the next run starts from the configured limit again;
 - once Tc has cooled to the maximum during such a run, the configured maximum applies again;
 - space heating is handled by the heating limit, without TO04 (test_max_supply_temperature_heating.py).
 """
@@ -200,8 +200,8 @@ def _hot_switch_with_tc_above_the_maximum(openamber):
 
 
 def test_hot_switch_with_tc_above_the_maximum_needs_a_rise(clean_system):
-    """The heating water at Tc only cools down with the valve on DHW: no TO04 within 3 °C of the start value. A rise
-    of more than 3 °C still shows a valve that lets the DHW water through."""
+    """The heating water at Tc only cools down with the valve on DHW: no TO04 within 3 °C of its lowest value. A
+    rise of more than 3 °C still shows a valve that lets the DHW water through."""
     openamber = clean_system
     _hot_switch_with_tc_above_the_maximum(openamber)
 
@@ -232,6 +232,24 @@ def test_start_margin_ends_once_tc_has_cooled_to_the_maximum(clean_system):
     _advance(openamber, VALVE_CHECK_TIME_S - 20)
     assert _to04(openamber) is False, "TO04 must wait 2 minutes"
     _advance(openamber, 40)
+    _assert_stopped_by_to04(openamber)
+
+
+def test_rise_after_cooling_above_the_maximum_trips(clean_system):
+    """The margin counts from the lowest Tc of the run: the heating water cools to 41 °C (still above the maximum of
+    40 °C). A rise to 44 °C stays within the margin, a rise to 45 °C does not: TO04, although the start value of
+    43 °C plus the margin would allow 46 °C."""
+    openamber = clean_system
+    _hot_switch_with_tc_above_the_maximum(openamber)
+
+    _set_temperatures(openamber, tc=41.0, tuo=48.0, tui=43.0)
+    _advance(openamber, 60)
+    _set_temperatures(openamber, tc=44.0, tuo=48.0, tui=43.0)
+    _advance(openamber, VALVE_CHECK_TIME_S + 20)
+    assert _to04(openamber) is False, "44 °C is within 3 °C of the lowest Tc of 41 °C"
+
+    _set_temperatures(openamber, tc=45.0, tuo=50.0, tui=45.0)
+    _advance(openamber, VALVE_CHECK_TIME_S + 20)
     _assert_stopped_by_to04(openamber)
 
 
