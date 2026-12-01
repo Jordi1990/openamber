@@ -1,6 +1,6 @@
 """Maximum supply temperature per zone during space heating (hard limit, e.g. to protect floor heating).
 
-"Max. aanvoertemperatuur zone 1/2" (max_supply_temperature_zone1/2, default 50 °C), like the original controller:
+"Maximale aanvoertemperatuur zone 1/2" (max_supply_temperature_zone1/2, default 50 °C), like the original controller:
 
 - zone 1 without mixing valve (supply Tc): above the maximum the compressor stops, also within its minimum on time,
   without an error. It does not start again until Tc is 2 °C below the maximum;

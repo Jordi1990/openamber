@@ -422,7 +422,7 @@ number:
 # circuit: TO04 and stop (see DHWController).
 - platform: template
   id: max_supply_temperature_zone1
-  name: "Max. aanvoertemperatuur zone 1"
+  name: "Maximale aanvoertemperatuur zone 1"
   optimistic: True
   unit_of_measurement: "°C"
   device_class: "temperature"
@@ -438,7 +438,7 @@ number:
 
 - platform: template
   id: max_supply_temperature_zone2
-  name: "Max. aanvoertemperatuur zone 2"
+  name: "Maximale aanvoertemperatuur zone 2"
   optimistic: True
   unit_of_measurement: "°C"
   device_class: "temperature"

@@ -1,7 +1,7 @@
 """3-way valve check during DHW: maximum supply temperature of zone 1 (TO04).
 
 While DHW heats, the 3-way valve must keep the hot DHW water out of the heating circuit. The check compares Tc with
-an absolute limit, "Max. aanvoertemperatuur zone 1" (max_supply_temperature_zone1, default 50 °C), like the
+an absolute limit, "Maximale aanvoertemperatuur zone 1" (max_supply_temperature_zone1, default 50 °C), like the
 maximum zone supply temperature of the original controller:
 
 - Tc above the limit for 2 minutes during a DHW run (compressor or backup heater on) raises TO04 and stops;

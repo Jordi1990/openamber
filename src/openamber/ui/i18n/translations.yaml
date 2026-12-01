@@ -2624,17 +2624,17 @@
   de: "Aktueller Messwert des BLE-Sensors"
   en: "Current reading of the BLE sensor"
 - key: t_max_aanvoertemperatuur_zone_1
-  nl: "Max. aanvoer zone 1"
-  de: "Max. Vorlauf Zone 1"
-  en: "Max. supply zone 1"
+  nl: "Maximale aanvoertemperatuur zone 1"
+  de: "Maximale Vorlauftemperatur Zone 1"
+  en: "Maximum supply temperature zone 1"
 - key: t_harde_grens_aanvoer_zone_1
   nl: "Harde grens, bijv. om vloerverwarming te beschermen"
   de: "Harte Grenze, z. B. zum Schutz der Fußbodenheizung"
   en: "Hard limit, e.g. to protect floor heating"
 - key: t_max_aanvoertemperatuur_zone_2
-  nl: "Max. aanvoer zone 2"
-  de: "Max. Vorlauf Zone 2"
-  en: "Max. supply zone 2"
+  nl: "Maximale aanvoertemperatuur zone 2"
+  de: "Maximale Vorlauftemperatur Zone 2"
+  en: "Maximum supply temperature zone 2"
 - key: t_harde_grens_aanvoer_zone_2
   nl: "Harde grens voor de aanvoer van zone 2"
   de: "Harte Grenze für den Vorlauf von Zone 2"
