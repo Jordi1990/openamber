@@ -65,13 +65,25 @@ private:
     valve_check_start_tc_ = NAN;
   }
 
-  /// @brief Tc limit of the 3-way valve check: the configured maximum supply temperature of zone 1. When Tc was
-  /// already above it as the run started (water left from heating at a higher supply temperature, e.g. after a hot
-  /// switch), that water only cools down with the valve on DHW, so Tc must then rise
+  /// @brief Highest Tc that space heating may reach. Without a mixing valve on zone 1, Tc is the zone 1 supply and
+  /// the heating limit holds it at the zone 1 maximum, also when zone 2 has a mixing valve. With mixing valves on
+  /// both zones, Tc heats for the hottest zone and each valve mixes down to its own maximum, so Tc may reach the
+  /// higher of the two maximums.
+  static float GetHeatingCircuitMaximum()
+  {
+    const float zone1 = id(max_supply_temperature_zone1).state;
+    if (id(mixing_valve_zone1_enabled).state && id(mixing_valve_zone2_enabled).state)
+      return std::max(zone1, id(max_supply_temperature_zone2).state);
+    return zone1;
+  }
+
+  /// @brief Tc limit of the 3-way valve check: the highest Tc of space heating (GetHeatingCircuitMaximum). When Tc
+  /// was already above it as the run started (water left from heating at a higher supply temperature, e.g. after a
+  /// hot switch), that water only cools down with the valve on DHW, so Tc must then rise
   /// THREE_WAY_VALVE_PROTECTION_START_MARGIN_C above its lowest value of the run, until Tc has cooled to the maximum.
   float GetThreeWayValveCheckLimit() const
   {
-    const float configured = id(max_supply_temperature_zone1).state;
+    const float configured = GetHeatingCircuitMaximum();
     if (std::isnan(valve_check_start_tc_) || valve_check_start_tc_ <= configured)
       return configured;
     return valve_check_start_tc_ + THREE_WAY_VALVE_PROTECTION_START_MARGIN_C;
@@ -359,7 +371,7 @@ private:
     }
 
     // 3-way valve check: while DHW heats, the heating circuit must not get the hot DHW water. Tc may not stay above
-    // the configured maximum supply temperature of zone 1 for THREE_WAY_VALVE_PROTECTION_HIGH_TEMPERATURE_TIME_S.
+    // the highest Tc of space heating (GetHeatingCircuitMaximum) for THREE_WAY_VALVE_PROTECTION_HIGH_TEMPERATURE_TIME_S.
     // The limit is an absolute value, like the original controller's maximum zone supply temperature, so heat that
     // reaches Tc by conduction or gravity circulation near the valve does not trip it at a low heating setpoint.
     if ((compressor_controller_->IsRunning() || IsBackupHeaterActive()) && state_ != DHWState::IDLE)

@@ -10,6 +10,8 @@ maximum zone supply temperature of the original controller:
 - when Tc is already above the limit as the run starts (water left from heating at a higher supply temperature),
   Tc must rise 3 °C above its lowest value of the run; the next run starts from the configured limit again;
 - once Tc has cooled to the maximum during such a run, the configured maximum applies again;
+- with mixing valves on both zones the limit is the higher of the two zone maximums; otherwise it is the zone 1
+  maximum (Tc is the zone 1 supply, held at that maximum while heating);
 - space heating is handled by the heating limit, without TO04 (test_max_supply_temperature_heating.py).
 """
 
@@ -315,3 +317,79 @@ def test_start_just_below_or_at_the_maximum_uses_the_maximum(clean_system):
         openamber.step(ms=50)
         assert _to04(openamber) is False
         _advance(openamber, 400, step_s=10)
+
+
+def _set_mixing_valves(openamber, zone1, zone2):
+    openamber.set_switch("mixing_valve_zone1_enabled", zone1)
+    openamber.set_switch("mixing_valve_zone2_enabled", zone2)
+    openamber.set_sensor("heat_cool_temperature_tv1", 28.0)
+    openamber.set_sensor("heat_cool_temperature_tv2", 28.0)
+    openamber.step(ms=50)
+
+
+def test_both_zones_mixed_use_the_higher_maximum(clean_system):
+    """Mixing valves on both zones: Tc heats for the hottest zone and each valve mixes down, so Tc may reach the
+    higher maximum (zone 2 radiators) although zone 1 (floor heating) has a low maximum."""
+    openamber = clean_system
+    _set_mixing_valves(openamber, zone1=True, zone2=True)
+    assert openamber.set_number("max_supply_temperature_zone1", 35.0)
+    assert openamber.set_number("max_supply_temperature_zone2", 55.0)
+    _start_dhw_run(openamber, tc=30.0)
+
+    _set_temperatures(openamber, tc=50.0, tuo=56.0, tui=51.0)
+    _advance(openamber, 600)
+    assert _to04(openamber) is False, "50 °C is below the zone 2 maximum of 55 °C"
+
+    _set_temperatures(openamber, tc=57.0, tuo=58.0, tui=53.0)
+    _advance(openamber, VALVE_CHECK_TIME_S + 20)
+    _assert_stopped_by_to04(openamber)
+
+
+def test_both_zones_mixed_with_zone1_the_higher_maximum(clean_system):
+    """Mixing valves on both zones with the higher maximum on zone 1: that one is the limit."""
+    openamber = clean_system
+    _set_mixing_valves(openamber, zone1=True, zone2=True)
+    assert openamber.set_number("max_supply_temperature_zone1", 45.0)
+    assert openamber.set_number("max_supply_temperature_zone2", 35.0)
+    _start_dhw_run(openamber, tc=30.0)
+
+    _set_temperatures(openamber, tc=42.0, tuo=50.0, tui=45.0)
+    _advance(openamber, 600)
+    assert _to04(openamber) is False, "42 °C is below the zone 1 maximum of 45 °C"
+
+    _set_temperatures(openamber, tc=47.0, tuo=50.0, tui=45.0)
+    _advance(openamber, VALVE_CHECK_TIME_S + 20)
+    _assert_stopped_by_to04(openamber)
+
+
+def test_only_zone2_mixed_uses_the_zone1_maximum(clean_system):
+    """Only zone 2 has a mixing valve: Tc is the zone 1 supply, held at the zone 1 maximum while heating, so the
+    zone 1 maximum is the limit. A lower or higher zone 2 maximum does not change it."""
+    openamber = clean_system
+    _set_mixing_valves(openamber, zone1=False, zone2=True)
+    assert openamber.set_number("max_supply_temperature_zone1", 50.0)
+    assert openamber.set_number("max_supply_temperature_zone2", 35.0)
+    _start_dhw_run(openamber, tc=30.0)
+
+    _set_temperatures(openamber, tc=45.0, tuo=52.0, tui=47.0)
+    _advance(openamber, 600)
+    assert _to04(openamber) is False, "45 °C is above the zone 2 maximum but below the zone 1 maximum"
+
+    # A higher zone 2 maximum does not raise the limit either.
+    assert openamber.set_number("max_supply_temperature_zone2", 65.0)
+    _set_temperatures(openamber, tc=53.0, tuo=56.0, tui=51.0)
+    _advance(openamber, VALVE_CHECK_TIME_S + 20)
+    _assert_stopped_by_to04(openamber)
+
+
+def test_only_zone1_mixed_uses_the_zone1_maximum(clean_system):
+    """Only zone 1 has a mixing valve: the zone 1 maximum is the limit, the zone 2 maximum plays no part."""
+    openamber = clean_system
+    _set_mixing_valves(openamber, zone1=True, zone2=False)
+    assert openamber.set_number("max_supply_temperature_zone1", 40.0)
+    assert openamber.set_number("max_supply_temperature_zone2", 60.0)
+    _start_dhw_run(openamber, tc=30.0)
+
+    _set_temperatures(openamber, tc=43.0, tuo=50.0, tui=45.0)
+    _advance(openamber, VALVE_CHECK_TIME_S + 20)
+    _assert_stopped_by_to04(openamber)
