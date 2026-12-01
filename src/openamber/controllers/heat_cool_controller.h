@@ -94,7 +94,8 @@ private:
   /// reaches it, and during DHW the DHW controller checks Tc (3-way valve check, TO04).
   void UpdateMaxSupplyProtection()
   {
-    if (IsWorkingMode(WORKING_MODE_COOLING) || IsCoolingDemand())
+    // A cooling demand that is still set while heating demand is active is stale: keep protecting then.
+    if (IsWorkingMode(WORKING_MODE_COOLING) || (IsCoolingDemand() && !id(heat_demand_active_sensor).state))
     {
       zone1_above_max_supply_ = false;
       zone2_above_max_supply_ = false;
@@ -1101,9 +1102,10 @@ public:
         }
 
         // A controlled stop does not wait for the soft start or the minimum on time.
-        if (IsControlledStopRequested() && ShouldStopCompressor())
+        // The maximum supply temperature is a hard limit: it also ends the soft start.
+        if ((IsControlledStopRequested() || IsCompressorBlockedByMaxSupply()) && ShouldStopCompressor())
         {
-          ESP_LOGI("amber", "Controlled stop: stopping compressor during soft start.");
+          ESP_LOGI("amber", "Controlled stop or maximum supply temperature: stopping compressor during soft start.");
           Stop();
           break;
         }
@@ -1328,7 +1330,8 @@ public:
             compressor_controller_->Stop();
             SetNextState(HeatCoolState::PUMP_RUNNING);
           }
-          else if (!compressor_controller_->HasPassedMinOnTime() && !IsControlledStopRequested())
+          else if (!compressor_controller_->HasPassedMinOnTime() && !IsControlledStopRequested() &&
+                   !IsCompressorBlockedByMaxSupply())
           {
             // Backup heater is off; COMPRESSOR_RUNNING stops the compressor once the minimum on time has passed.
             ESP_LOGI("amber", "Minimum compressor on time not reached, keeping compressor running until it has passed.");

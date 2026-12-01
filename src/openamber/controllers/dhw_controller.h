@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include "base_controller.h"
 
@@ -67,7 +68,7 @@ private:
   /// @brief Tc limit of the 3-way valve check: the configured maximum supply temperature of zone 1. When Tc was
   /// already above it as the run started (water left from heating at a higher supply temperature, e.g. after a hot
   /// switch), that water only cools down with the valve on DHW, so Tc must then rise
-  /// THREE_WAY_VALVE_PROTECTION_START_MARGIN_C above its start value.
+  /// THREE_WAY_VALVE_PROTECTION_START_MARGIN_C above its start value, until Tc has cooled to the maximum.
   float GetThreeWayValveCheckLimit() const
   {
     const float configured = id(max_supply_temperature_zone1).state;
@@ -367,6 +368,10 @@ private:
       const float tc = id(heat_cool_temperature_tc).state;
       if (std::isnan(valve_check_start_tc_) && !std::isnan(tc))
         valve_check_start_tc_ = tc;
+      // Once the heating water has cooled to the maximum, the start margin has done its job: from then on the
+      // configured maximum applies for the rest of the run.
+      if (!std::isnan(tc) && tc <= id(max_supply_temperature_zone1).state)
+        valve_check_start_tc_ = std::min(valve_check_start_tc_, tc);
 
       const float limit = GetThreeWayValveCheckLimit();
       if (!std::isnan(tc) && tc > limit)

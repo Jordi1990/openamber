@@ -31,26 +31,52 @@ def _compressor_level(openamber):
 
 
 def test_zone1_above_maximum_stops_the_compressor_without_error(clean_system):
+    """The maximum (40 °C) is below the regular start temperature (target 44 - start delta 2 = 42 °C), so only the
+    2 °C hysteresis of the maximum can hold the restart between 38 and 40 °C."""
     openamber = clean_system
-    start_space_heating(openamber, tc=38.0, target=44.0)
+    assert openamber.set_number("max_supply_temperature_zone1", 40.0)
+    start_space_heating(openamber, tc=35.0, target=44.0)
     assert _compressor_level(openamber) > 0
 
     # Above the maximum well within the minimum on time: the compressor stops anyway.
-    _set_supply(openamber, 51.0)
+    _set_supply(openamber, 41.0)
     _advance(openamber, 30)
     assert _compressor_level(openamber) == 0, "Compressor must stop above the maximum supply temperature"
     assert openamber.get_entity("state_machine_state_heat_cool") != "Compressor running"
     assert openamber.get_entity("error_active") is False, "The maximum is a limit, not an error"
 
-    # Still within 2 °C of the maximum: no restart, also after the minimum off time.
-    _set_supply(openamber, 49.0)
+    # Within 2 °C of the maximum: no restart, also after the minimum off time, although Tc is below 42 °C.
+    _set_supply(openamber, 39.0)
     _advance(openamber, 400, step_s=10)
     assert _compressor_level(openamber) == 0, "No restart until 2 °C below the maximum"
 
-    # Cooled down below the start temperature: heating starts again.
-    _set_supply(openamber, 40.0)
+    # Below the release point: heating starts again.
+    _set_supply(openamber, 37.0)
     assert advance_until_state(openamber, "state_machine_state_heat_cool", "Compressor running", max_s=900)
     assert _compressor_level(openamber) > 0
+
+
+def test_zone1_above_maximum_ends_the_soft_start(clean_system):
+    """The maximum also stops the compressor during its soft start."""
+    openamber = clean_system
+    assert openamber.set_number("max_supply_temperature_zone1", 40.0)
+    openamber.set_select("thermostat_mode_select", "Extern")
+    openamber.set_select("heat_mode_select", "Extern setpoint")
+    openamber.set_number("manual_setpoint", 44.0)
+    openamber.set_climate("pid_heat_temperature_control", target_temperature=44.0)
+    openamber.set_number("compressor_start_delta_heating", 2.0)
+    openamber.set_number("backup_heater_degmin_threshold", 9999.0)
+    _set_supply(openamber, 35.0)
+    openamber.set_switch("heat_demand_switch", True)
+    openamber.step(ms=50)
+    assert advance_until_state(openamber, "state_machine_state_heat_cool", "Compressor softstart", max_s=1800, step=5), (
+        f"Never reached the soft start (state: {openamber.get_entity('state_machine_state_heat_cool')})"
+    )
+
+    _set_supply(openamber, 41.0)
+    _advance(openamber, 20)
+    assert _compressor_level(openamber) == 0, "Compressor must stop during the soft start above the maximum"
+    assert openamber.get_entity("error_active") is False
 
 
 def test_zone1_exactly_at_maximum_keeps_running(clean_system):

@@ -9,7 +9,8 @@ maximum zone supply temperature of the original controller:
 - the heating setpoint and Tuo play no part, so a warm Tc near the valve during a hot water draw does not trip it;
 - when Tc is already above the limit as the run starts (water left from heating at a higher supply temperature),
   Tc must rise 3 °C above that start value; the next run starts from the configured limit again;
-- space heating is not checked.
+- once Tc has cooled to the maximum during such a run, the configured maximum applies again;
+- space heating is handled by the heating limit, without TO04 (test_max_supply_temperature_heating.py).
 """
 
 from helpers import advance_until_state, start_space_heating
@@ -164,27 +165,30 @@ def test_configured_maximum_is_used(clean_system):
     _assert_stopped_by_to04(openamber)
 
 
-def test_space_heating_above_the_maximum_is_not_checked(clean_system):
-    """The check belongs to DHW: space heating with Tc above the DHW valve limit runs on."""
+def test_space_heating_above_the_maximum_gives_no_to04(clean_system):
+    """The 3-way valve check belongs to DHW: space heating above the maximum is handled by the heating limit
+    (test_max_supply_temperature_heating.py), without TO04."""
     openamber = clean_system
     assert openamber.set_number("max_supply_temperature_zone1", 40.0)
     start_space_heating(openamber, tc=38.0, target=44.0)
     _set_temperatures(openamber, tc=43.0, tuo=45.0, tui=41.0)
     _advance(openamber, 300, step_s=10)
     assert _to04(openamber) is False
-    assert openamber.get_entity("state_machine_state_heat_cool") == "Compressor running"
+    assert openamber.get_entity("error_active") is False
 
 
-def test_hot_switch_with_tc_above_the_maximum_needs_a_rise(clean_system):
-    """Heating ran at a supply temperature above the maximum when DHW takes the running compressor over. That water
-    stays at Tc and only cools down with the valve on DHW: no TO04. A rise of more than 3 °C above the start value
-    still shows a valve that lets the DHW water through."""
-    openamber = clean_system
+def _hot_switch_with_tc_above_the_maximum(openamber):
+    """Heating with a mixing valve in zone 1 (Tv1 at 35 °C) while Tc is 43 °C, above the zone 1 maximum of 40 °C:
+    the zone is protected by its mixing valve, so the compressor keeps running. Then DHW takes it over (hot switch)
+    and the check takes Tc 43 °C as its start value: limit 46 °C."""
     assert openamber.set_number("max_supply_temperature_zone1", 40.0)
+    openamber.set_switch("mixing_valve_zone1_enabled", True)
+    openamber.set_sensor("heat_cool_temperature_tv1", 35.0)
     openamber.set_sensor("dhw_temperature_tw_sensor", 51.0)
     start_space_heating(openamber, tc=38.0, target=44.0)
     _set_temperatures(openamber, tc=43.0, tuo=45.0, tui=41.0)
     _advance(openamber, 60, step_s=10)
+    assert openamber.get_entity("state_machine_state_heat_cool") == "Compressor running"
 
     # DHW demand: hot switch, the compressor keeps running.
     openamber.set_sensor("dhw_temperature_tw_sensor", 38.0)
@@ -194,7 +198,13 @@ def test_hot_switch_with_tc_above_the_maximum_needs_a_rise(clean_system):
     # Let the DHW controller run with the hot heating water at Tc, so the check takes 43 °C as its start value.
     _advance(openamber, 10)
 
-    # The heating water at Tc cools down slowly; 3 °C above the start value is still allowed.
+
+def test_hot_switch_with_tc_above_the_maximum_needs_a_rise(clean_system):
+    """The heating water at Tc only cools down with the valve on DHW: no TO04 within 3 °C of the start value. A rise
+    of more than 3 °C still shows a valve that lets the DHW water through."""
+    openamber = clean_system
+    _hot_switch_with_tc_above_the_maximum(openamber)
+
     _set_temperatures(openamber, tc=46.0, tuo=48.0, tui=43.0)
     _advance(openamber, 300)
     assert _to04(openamber) is False
@@ -208,20 +218,29 @@ def test_hot_switch_with_tc_above_the_maximum_needs_a_rise(clean_system):
     _assert_stopped_by_to04(openamber)
 
 
+def test_start_margin_ends_once_tc_has_cooled_to_the_maximum(clean_system):
+    """Once the heating water has cooled to the maximum, the configured maximum applies again for the rest of the
+    run: a later rise above it trips, also within 3 °C of the start value."""
+    openamber = clean_system
+    _hot_switch_with_tc_above_the_maximum(openamber)
+
+    _set_temperatures(openamber, tc=39.0, tuo=48.0, tui=43.0)
+    _advance(openamber, 30)
+    assert _to04(openamber) is False
+
+    _set_temperatures(openamber, tc=42.0, tuo=48.0, tui=43.0)
+    _advance(openamber, VALVE_CHECK_TIME_S - 20)
+    assert _to04(openamber) is False, "TO04 must wait 2 minutes"
+    _advance(openamber, 40)
+    _assert_stopped_by_to04(openamber)
+
+
 def test_next_run_starts_from_the_configured_maximum(clean_system):
     """The Tc start value of a run does not carry over: a later run from idle trips at the configured maximum."""
     openamber = clean_system
-    assert openamber.set_number("max_supply_temperature_zone1", 40.0)
-    openamber.set_sensor("dhw_temperature_tw_sensor", 51.0)
-    start_space_heating(openamber, tc=38.0, target=44.0)
-    _set_temperatures(openamber, tc=43.0, tuo=45.0, tui=41.0)
-    _advance(openamber, 60, step_s=10)
+    _hot_switch_with_tc_above_the_maximum(openamber)
 
     # First run: hot switch with Tc 43 °C, the limit is 46 °C. The run ends normally.
-    openamber.set_sensor("dhw_temperature_tw_sensor", 38.0)
-    openamber.step(ms=50)
-    assert advance_until_state(openamber, "state_machine_state_main", "DHW", max_s=300)
-    _advance(openamber, 10)
     _set_temperatures(openamber, tc=45.0, tuo=48.0, tui=43.0)
     _advance(openamber, 300)
     assert _to04(openamber) is False
