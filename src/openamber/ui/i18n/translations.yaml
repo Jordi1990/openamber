@@ -2623,3 +2623,11 @@
   nl: "Huidige meting van de BLE-sensor"
   de: "Aktueller Messwert des BLE-Sensors"
   en: "Current reading of the BLE sensor"
+- key: t_max_aanvoertemperatuur_zone_1
+  nl: "Max. aanvoer zone 1"
+  de: "Max. Vorlauf Zone 1"
+  en: "Max. supply zone 1"
+- key: t_tc_hoger_tijdens_tapwater_geeft_to04
+  nl: "Tc hoger tijdens tapwater geeft TO04 (3-wegklep)"
+  de: "Tc höher bei Warmwasser ergibt TO04 (3-Wege-Ventil)"
+  en: "Tc higher during hot water gives TO04 (3-way valve)"

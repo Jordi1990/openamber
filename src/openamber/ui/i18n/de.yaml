@@ -503,3 +503,5 @@ substitutions:
   t_geen_sensor_beschikbaar: "Kein Sensor verfügbar"
   t_buitenvochtigheid: "Außenfeuchte"
   t_huidige_meting_van_de_ble_sensor: "Aktueller Messwert des BLE-Sensors"
+  t_max_aanvoertemperatuur_zone_1: "Max. Vorlauf Zone 1"
+  t_tc_hoger_tijdens_tapwater_geeft_to04: "Tc höher bei Warmwasser ergibt TO04 (3-Wege-Ventil)"

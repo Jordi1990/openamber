@@ -118,6 +118,36 @@
                   auto val = lv_dropdown_get_selected(id(set_heat_power_dd)->obj);
                   if (val < 7) id(heat_compressor_mode).make_call().set_option(opts[val]).perform();
 
-
-
-
+- obj:
+    styles: setting_row_style
+    widgets:
+      - label: { text: "${t_max_aanvoertemperatuur_zone_1}", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
+      - label: { text: "${t_tc_hoger_tijdens_tapwater_geeft_to04}", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
+      - obj:
+          width: SIZE_CONTENT
+          height: SIZE_CONTENT
+          align: TOP_RIGHT
+          bg_opa: 0%
+          border_opa: 0%
+          pad_all: 0
+          layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, pad_column: 8 }
+          widgets:
+            - obj:
+                styles: setting_step_btn_style
+                pressed:
+                  styles: setting_step_btn_pressed_style
+                scrollable: false
+                on_click:
+                  - number.decrement: max_supply_temperature_zone1
+                widgets:
+                  - label: { text: "\U000F0374", styles: setting_step_icon_style }
+            - label: { id: set_max_supply_z1_val, text: "50°C", text_color: 0x1F2933, text_font: font_text_24 }
+            - obj:
+                styles: setting_step_btn_style
+                pressed:
+                  styles: setting_step_btn_pressed_style
+                scrollable: false
+                on_click:
+                  - number.increment: max_supply_temperature_zone1
+                widgets:
+                  - label: { text: "\U000F0415", styles: setting_step_icon_style }

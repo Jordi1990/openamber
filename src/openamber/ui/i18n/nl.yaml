@@ -503,3 +503,5 @@ substitutions:
   t_geen_sensor_beschikbaar: "Geen sensor beschikbaar"
   t_buitenvochtigheid: "Buitenvochtigheid"
   t_huidige_meting_van_de_ble_sensor: "Huidige meting van de BLE-sensor"
+  t_max_aanvoertemperatuur_zone_1: "Max. aanvoer zone 1"
+  t_tc_hoger_tijdens_tapwater_geeft_to04: "Tc hoger tijdens tapwater geeft TO04 (3-wegklep)"
