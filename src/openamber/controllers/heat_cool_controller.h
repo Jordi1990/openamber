@@ -83,7 +83,7 @@ private:
 
   /// @brief Zone 1 without mixing valve gets Tc directly: above its maximum the compressor (and backup heater)
   /// stop. With a mixing valve, the valve closes instead (ApplyMixingValvePositions).
-  bool IsCompressorBlockedByMaxSupply()
+  bool IsZone1SupplyAboveMax()
   {
     return !id(mixing_valve_zone1_enabled).state && IsZoneAboveMaxSupply(1);
   }
@@ -801,7 +801,7 @@ public:
       return false;
     }
 
-    if (!IsWorkingMode(WORKING_MODE_COOLING) && IsCompressorBlockedByMaxSupply())
+    if (!IsWorkingMode(WORKING_MODE_COOLING) && IsZone1SupplyAboveMax())
     {
       ESP_LOGI("amber", "Stopping because the supply temperature of zone 1 is above its maximum.");
       return true;
@@ -1076,7 +1076,7 @@ public:
 
         // A controlled stop does not wait for the soft start or the minimum on time.
         // The maximum supply temperature is a hard limit: it also ends the soft start.
-        if ((IsControlledStopRequested() || IsCompressorBlockedByMaxSupply()) && ShouldStopCompressor())
+        if ((IsControlledStopRequested() || IsZone1SupplyAboveMax()) && ShouldStopCompressor())
         {
           ESP_LOGI("amber", "Controlled stop or maximum supply temperature: stopping compressor during soft start.");
           Stop();
@@ -1120,7 +1120,7 @@ public:
 
         // The maximum supply temperature is a hard limit: it does not wait for the minimum on time.
         if (compressor_controller_->HasPassedMinOnTime() || IsControlledStopRequested() ||
-            (IsCompressorBlockedByMaxSupply() && hand_over_started_ms_ == 0))
+            (IsZone1SupplyAboveMax() && hand_over_started_ms_ == 0))
         {
           if(ShouldStopCompressor())
           {
@@ -1250,7 +1250,7 @@ public:
         }
 
         // Zone 1 above its maximum: no settle wait, COMPRESSOR_RUNNING stops the compressor at once.
-        if (IsCompressorBlockedByMaxSupply())
+        if (IsZone1SupplyAboveMax())
         {
           ESP_LOGI("amber", "Stopping backup heater because the supply temperature of zone 1 is above its maximum.");
           TurnOffBackupHeater();
@@ -1313,7 +1313,7 @@ public:
             SetNextState(HeatCoolState::PUMP_RUNNING);
           }
           else if (!compressor_controller_->HasPassedMinOnTime() && !IsControlledStopRequested() &&
-                   !IsCompressorBlockedByMaxSupply())
+                   !IsZone1SupplyAboveMax())
           {
             // Backup heater is off; COMPRESSOR_RUNNING stops the compressor once the minimum on time has passed.
             ESP_LOGI("amber", "Minimum compressor on time not reached, keeping compressor running until it has passed.");
