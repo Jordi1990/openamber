@@ -59,7 +59,7 @@ private:
   // True between StartSecondaryPumpsIfNeeded() and StopSecondaryPumpsIfNeeded(): P1 runs and P2 follows the zone 2
   // heat demand, which can change while the controller stays in the same state.
   bool secondary_pumps_running_ = false;
-  // Since when Tc is above the zone 1 maximum while heating (0: not above), for error TO11.
+  // Since when a zone supply is above its maximum while heating (0: not above), for error TO11.
   uint32_t max_supply_exceeded_since_ms_ = 0;
 
   /// @brief Supply temperature of a zone: the mixed supply (Tv1/Tv2) with a mixing valve, otherwise Tc for zone 1.
@@ -149,18 +149,6 @@ private:
         mixing_valve_zone2_->OpenValve();
         id(pid_mixing_valve_zone2).reset_integral_term();
       }
-    }
-
-    // Maximum supply temperature: a zone with a mixed supply above its maximum gets its mixing valve closed.
-    if (mixing_z1_enabled && IsZoneAboveMaxSupply(1))
-    {
-      mixing_valve_zone1_->CloseValve();
-      id(pid_mixing_valve_zone1).reset_integral_term();
-    }
-    if (mixing_z2_enabled && IsZoneAboveMaxSupply(2))
-    {
-      mixing_valve_zone2_->CloseValve();
-      id(pid_mixing_valve_zone2).reset_integral_term();
     }
   }
 
@@ -502,26 +490,26 @@ private:
       pump_flow_missing_since_ms_ = 0;
     }
 
-    // Zone 1 without mixing valve gets Tc directly: Tc above its maximum supply temperature for
-    // MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S while the compressor or backup heater heats raises TO11 and stops. With
-    // a mixing valve the valve closes instead (ApplyMixingValvePositions). Not during the hand-over after a hot
-    // switch from DHW: the hot DHW water is flushed out of the unit then.
-    if (!id(mixing_valve_zone1_enabled).state && IsZoneAboveMaxSupply(1) && state_ != HeatCoolState::IDLE &&
+    // Maximum supply temperature per zone: a zone supply (Tc, or Tv1/Tv2 with a mixing valve) above its maximum for
+    // MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S while the compressor or backup heater heats raises TO11 and stops. Not
+    // during the hand-over after a hot switch from DHW: the hot DHW water is flushed out of the unit then.
+    const int zone_above_max = IsZoneAboveMaxSupply(1) ? 1 : (IsZoneAboveMaxSupply(2) ? 2 : 0);
+    if (zone_above_max != 0 && state_ != HeatCoolState::IDLE &&
         (compressor_controller_->IsRunning() || IsBackupHeaterActive()) && hand_over_started_ms_ == 0)
     {
       const uint32_t now = App.get_loop_component_start_time();
-      const float tc = id(heat_cool_temperature_tc).state;
-      const float maximum = id(max_supply_temperature_zone1).state;
+      const float supply = GetZoneSupplyTemperature(zone_above_max);
+      const float maximum = zone_above_max == 1 ? id(max_supply_temperature_zone1).state : id(max_supply_temperature_zone2).state;
       if (max_supply_exceeded_since_ms_ == 0)
       {
         max_supply_exceeded_since_ms_ = now;
-        ESP_LOGW("amber", "Safety check: supply temperature Tc %.2f°C above the zone 1 maximum %.2f°C, waiting %u s before shutdown.",
-                 tc, maximum, (unsigned) MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S);
+        ESP_LOGW("amber", "Safety check: zone %d supply temperature %.2f°C above its maximum %.2f°C, waiting %u s before shutdown.",
+                 zone_above_max, supply, maximum, (unsigned) MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S);
       }
       if ((now - max_supply_exceeded_since_ms_) >= MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S * 1000UL)
       {
-        ESP_LOGE("amber", "Safety check: supply temperature Tc %.2f°C above the zone 1 maximum %.2f°C for %u s, stopping.",
-                 tc, maximum, (unsigned) MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S);
+        ESP_LOGE("amber", "Safety check: zone %d supply temperature %.2f°C above its maximum %.2f°C for %u s, stopping.",
+                 zone_above_max, supply, maximum, (unsigned) MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S);
         id(error_supply_temperature_too_high).publish_state(true);
         return true;
       }

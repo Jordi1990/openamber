@@ -1066,11 +1066,11 @@ binary_sensor:
   web_server:
     sorting_group_id: error_codes
 
-# TO11: Tc of zone 1 (without mixing valve) stayed above its maximum supply temperature while heating. Latched like
-# TO01-TO10.
+# TO11: a zone supply (Tc, or Tv1/Tv2 with a mixing valve) stayed above its maximum supply temperature while heating.
+# Latched like TO01-TO10.
 - platform: template
   id: error_supply_temperature_too_high
-  name: "Aanvoertemperatuur zone 1 te hoog"
+  name: "Aanvoertemperatuur zone te hoog"
   device_class: problem
   entity_category: diagnostic
   web_server:

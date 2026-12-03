@@ -44,7 +44,7 @@ static const uint32_t THREE_WAY_VALVE_SWITCH_TIME_S = 1 * 60;
 // During DHW, Tc above the maximum supply temperature of zone 1 for this time means the valve does not keep the
 // DHW water out of the heating circuit: TO04.
 static const uint32_t THREE_WAY_VALVE_PROTECTION_HIGH_TEMPERATURE_TIME_S = 2 * 60;
-// Zone 1 without mixing valve: Tc above its maximum supply temperature for this time while heating raises TO11.
+// A zone supply above its maximum supply temperature for this time while heating raises TO11.
 static const uint32_t MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S = 60;
 // When Tc is already above the maximum as the DHW run starts, it must rise this much above its lowest value of the
 // run (the heating water cools down with the valve on DHW).

@@ -2,11 +2,9 @@
 
 "Maximale aanvoertemperatuur zone 1/2" (max_supply_temperature_zone1/2, default 50 °C), like the original controller:
 
-- zone 1 without mixing valve (supply Tc): Tc above the maximum for 60 s while the compressor or the backup heater
-  heats raises error TO11 (error_supply_temperature_too_high) and stops; a reset clears it;
-- a zone with a mixing valve (supply Tv1/Tv2): above the maximum its mixing valve closes to its minimum position,
-  while the zone supply is above the maximum, then the regular control returns; the compressor keeps running for the
-  other zone;
+- a zone supply above its maximum for 60 s while the compressor or the backup heater heats raises error TO11
+  (error_supply_temperature_too_high) and stops; a reset clears it. The zone supply is Tc for zone 1 without mixing
+  valve, Tv1/Tv2 for a zone with a mixing valve;
 - exactly at the maximum, or above it for less than 60 s, nothing happens.
 
 The same zone 1 maximum is used during DHW for the 3-way valve check (test_three_way_valve_max_supply_temperature.py).
@@ -137,34 +135,35 @@ def _setup_two_mixed_zones(openamber):
     _advance(openamber, 10, step_s=1)
 
 
-def test_zone2_mixing_valve_closes_above_its_maximum(clean_system):
+def test_zone2_mixed_supply_above_its_maximum_raises_to11(clean_system):
+    """Zone 2 with a mixing valve: Tv2 above the zone 2 maximum for 60 s raises TO11, like zone 1."""
     openamber = clean_system
     assert openamber.set_number("max_supply_temperature_zone2", 40.0)
     _setup_two_mixed_zones(openamber)
-    assert int(openamber.get_entity("mixing_valve_zone2_output")) == 85, "Zone 2 has the highest setpoint: open"
 
     openamber.set_sensor("heat_cool_temperature_tv2", 41.0)
-    _advance(openamber, 10, step_s=1)
-    assert int(openamber.get_entity("mixing_valve_zone2_output")) == 15, "Zone 2 above its maximum: valve closed"
-    assert openamber.get_entity("state_machine_state_heat_cool") == "Compressor running", "Zone 1 keeps heating"
-    assert openamber.get_entity("error_active") is False
-
-    # Back at or below the maximum: the regular control returns.
-    openamber.set_sensor("heat_cool_temperature_tv2", 39.0)
-    _advance(openamber, 10, step_s=1)
-    assert int(openamber.get_entity("mixing_valve_zone2_output")) == 85
+    _advance(openamber, ERROR_DELAY_S - 20, step_s=1)
+    assert _to11(openamber) is False, "No error before the delay"
+    _advance(openamber, 30, step_s=1)
+    assert _to11(openamber) is True
+    assert _compressor_level(openamber) == 0
 
 
-def test_zone1_mixing_valve_closes_and_compressor_keeps_running(clean_system):
-    """With a mixing valve in zone 1 its maximum applies to Tv1: the valve closes, Tc may be hotter for zone 2."""
+def test_zone1_mixed_supply_above_its_maximum_raises_to11(clean_system):
+    """With a mixing valve in zone 1 its maximum applies to Tv1, not to Tc."""
     openamber = clean_system
     assert openamber.set_number("max_supply_temperature_zone1", 40.0)
     _setup_two_mixed_zones(openamber)
+    # Tc above the zone 1 maximum is fine with a mixing valve as long as Tv1 is below it. Large stop delta, so the
+    # regular overshoot stop does not end the run.
+    openamber.set_number("compressor_stop_delta_heating", 10.0)
+    openamber.set_sensor("heat_cool_temperature_tc", 42.0)
+    _advance(openamber, ERROR_DELAY_S + 30, step_s=1)
+    assert _to11(openamber) is False, "Tc may be hotter than the zone 1 maximum with a mixing valve"
+
     openamber.set_sensor("heat_cool_temperature_tv1", 41.0)
-    _advance(openamber, 10, step_s=1)
-    assert int(openamber.get_entity("mixing_valve_zone1_output")) == 20, "Zone 1 above its maximum: valve closed"
-    assert openamber.get_entity("state_machine_state_heat_cool") == "Compressor running"
-    assert _compressor_level(openamber) > 0
+    _advance(openamber, ERROR_DELAY_S + 10, step_s=1)
+    assert _to11(openamber) is True
 
 
 def test_zone1_above_maximum_with_the_backup_heater_raises_to11(clean_system):
