@@ -150,3 +150,33 @@ def test_zone1_mixing_valve_closes_and_compressor_keeps_running(clean_system):
     assert int(openamber.get_entity("mixing_valve_zone1_output")) == 20, "Zone 1 above its maximum: valve closed"
     assert openamber.get_entity("state_machine_state_heat_cool") == "Compressor running"
     assert _compressor_level(openamber) > 0
+
+
+def test_zone1_above_maximum_stops_the_backup_heater(clean_system):
+    """Emergency mode heats with the backup heater alone: above the zone 1 maximum it switches off without waiting
+    for the regular backup heater stop temperature, and does not start again above the maximum."""
+    openamber = clean_system
+    assert openamber.set_number("max_supply_temperature_zone1", 40.0)
+    assert openamber.set_switch("emergency_mode_enabled", True)
+    openamber.set_select("thermostat_mode_select", "Extern")
+    openamber.set_select("heat_mode_select", "Extern setpoint")
+    openamber.set_number("manual_setpoint", 45.0)
+    openamber.set_climate("pid_heat_temperature_control", target_temperature=45.0)
+    openamber.set_number("compressor_start_delta_heating", 2.0)
+    openamber.set_sensor("temperature_outside_ta", -5.0)
+    _set_supply(openamber, 30.0)
+    openamber.set_switch("heat_demand_switch", True)
+    openamber.step(ms=50)
+    assert advance_until_state(openamber, "state_machine_state_heat_cool", "Backup heater running", max_s=1800, step=5), (
+        f"Backup heater never started (state: {openamber.get_entity('state_machine_state_heat_cool')})"
+    )
+    assert openamber.get_entity("backup_heater_relay") is True
+
+    # Above the maximum, well below the backup heater stop temperature (target 45 °C + stop delta).
+    _set_supply(openamber, 41.0)
+    _advance(openamber, 10, step_s=1)
+    assert openamber.get_entity("backup_heater_relay") is False, "Backup heater must stop above the maximum"
+    assert openamber.get_entity("error_active") is False
+
+    _advance(openamber, 300, step_s=10)
+    assert openamber.get_entity("backup_heater_relay") is False, "No restart above the maximum"

@@ -393,3 +393,14 @@ def test_only_zone1_mixed_uses_the_zone1_maximum(clean_system):
     _set_temperatures(openamber, tc=43.0, tuo=50.0, tui=45.0)
     _advance(openamber, VALVE_CHECK_TIME_S + 20)
     _assert_stopped_by_to04(openamber)
+
+
+def test_lowering_the_maximum_during_a_run_adds_no_start_margin(clean_system):
+    """The start margin is decided at the run start: a run that started below the maximum keeps the plain maximum
+    when the maximum is lowered below Tc during the run."""
+    openamber = clean_system
+    _start_dhw_run(openamber, tc=45.0)
+    assert openamber.set_number("max_supply_temperature_zone1", 40.0)
+    _set_temperatures(openamber, tc=45.0, tuo=52.0, tui=47.0)
+    _advance(openamber, VALVE_CHECK_TIME_S + 20)
+    _assert_stopped_by_to04(openamber)

@@ -1249,6 +1249,15 @@ public:
           break;
         }
 
+        // Zone 1 above its maximum: no settle wait, COMPRESSOR_RUNNING stops the compressor at once.
+        if (IsCompressorBlockedByMaxSupply())
+        {
+          ESP_LOGI("amber", "Stopping backup heater because the supply temperature of zone 1 is above its maximum.");
+          TurnOffBackupHeater();
+          SetNextState(compressor_controller_->IsCommanded() ? HeatCoolState::COMPRESSOR_RUNNING : HeatCoolState::PUMP_RUNNING);
+          break;
+        }
+
         float current_temperature = GetControlTemperature();
         float target_temperature = id(pid_heat_temperature_control).target_temperature;
 
