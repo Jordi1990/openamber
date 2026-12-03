@@ -72,12 +72,10 @@ private:
   }
 
   /// @brief Maximum supply temperature per zone (hard protection, e.g. of floor heating): true while heating with
-  /// the zone supply above the zone maximum. Cooling never reaches it, and during DHW the DHW controller checks Tc
-  /// (3-way valve check, TO04). A cooling demand that is still set while heating demand is active is stale: the
-  /// protection stays on then.
+  /// the zone supply above the zone maximum. Not while cooling; during DHW the DHW controller checks Tc (TO04).
   bool IsZoneAboveMaxSupply(int zone)
   {
-    if (IsWorkingMode(WORKING_MODE_COOLING) || (IsCoolingDemand() && !id(heat_demand_active_sensor).state))
+    if (IsWorkingMode(WORKING_MODE_COOLING))
       return false;
     const float supply = GetZoneSupplyTemperature(zone);
     const float maximum = zone == 1 ? id(max_supply_temperature_zone1).state : id(max_supply_temperature_zone2).state;

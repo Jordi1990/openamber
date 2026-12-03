@@ -55,17 +55,16 @@ private:
   float return_temperature_rate_ = NAN;
   uint32_t dhw_pump_settled_time_ = 0;
   uint32_t valve_safety_condition_since_ms_ = 0;
-  // Lowest Tc since the 3-way valve check started for this DHW run (NAN between runs).
-  float valve_check_start_tc_ = NAN;
-  // True while the run that started with Tc above the maximum has not cooled to it yet (start margin applies).
-  bool valve_check_start_margin_ = false;
+  // 3-way valve check limit for a run that started with Tc above the maximum (start Tc + margin), NAN otherwise.
+  float valve_check_start_limit_ = NAN;
+  bool valve_check_started_ = false;
 
   /// @brief A new DHW run: the 3-way valve check takes a new Tc start value.
   void ResetThreeWayValveCheck()
   {
     valve_safety_condition_since_ms_ = 0;
-    valve_check_start_tc_ = NAN;
-    valve_check_start_margin_ = false;
+    valve_check_start_limit_ = NAN;
+    valve_check_started_ = false;
   }
 
   /// @brief Highest Tc that space heating may reach. Without a mixing valve on zone 1, Tc is the zone 1 supply and
@@ -82,14 +81,11 @@ private:
 
   /// @brief Tc limit of the 3-way valve check: the highest Tc of space heating (GetHeatingCircuitMaximum). When Tc
   /// was already above it as the run started (water left from heating at a higher supply temperature, e.g. after a
-  /// hot switch), that water only cools down with the valve on DHW, so Tc must then rise
-  /// THREE_WAY_VALVE_PROTECTION_START_MARGIN_C above its lowest value of the run, until Tc has cooled to the maximum.
-  /// Whether the margin applies is decided at the run start, so lowering the maximum during a run never adds it.
+  /// hot switch), that water only cools down with the valve on DHW, so for that run Tc must rise
+  /// THREE_WAY_VALVE_PROTECTION_START_MARGIN_C above its start value.
   float GetThreeWayValveCheckLimit() const
   {
-    if (valve_check_start_margin_)
-      return valve_check_start_tc_ + THREE_WAY_VALVE_PROTECTION_START_MARGIN_C;
-    return GetHeatingCircuitMaximum();
+    return std::isnan(valve_check_start_limit_) ? GetHeatingCircuitMaximum() : valve_check_start_limit_;
   }
 
   const char* StateToString(DHWState state) const override
@@ -381,17 +377,12 @@ private:
     {
       const uint32_t now = App.get_loop_component_start_time();
       const float tc = id(heat_cool_temperature_tc).state;
-      if (std::isnan(valve_check_start_tc_) && !std::isnan(tc))
+      if (!valve_check_started_ && !std::isnan(tc))
       {
-        valve_check_start_tc_ = tc;
-        valve_check_start_margin_ = tc > GetHeatingCircuitMaximum();
+        valve_check_started_ = true;
+        if (tc > GetHeatingCircuitMaximum())
+          valve_check_start_limit_ = tc + THREE_WAY_VALVE_PROTECTION_START_MARGIN_C;
       }
-      // The reference follows Tc down while the heating water cools: a rise of more than the margin above the
-      // lowest Tc of the run trips, and once Tc has cooled to the maximum the configured maximum applies again.
-      if (!std::isnan(tc))
-        valve_check_start_tc_ = std::min(valve_check_start_tc_, tc);
-      if (valve_check_start_margin_ && valve_check_start_tc_ <= GetHeatingCircuitMaximum())
-        valve_check_start_margin_ = false;
 
       const float limit = GetThreeWayValveCheckLimit();
       if (!std::isnan(tc) && tc > limit)
