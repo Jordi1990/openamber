@@ -992,7 +992,8 @@ binary_sensor:
            id(error_inside_unit_failsafe).state ||
            id(error_water_delta_t_too_high).state ||
            id(error_pump_flow_missing).state ||
-           id(error_defrost_start_timeout).state;
+           id(error_defrost_start_timeout).state ||
+           id(error_supply_temperature_too_high).state;
 
 - platform: template
   id: defrost_running_sensor
@@ -1060,6 +1061,16 @@ binary_sensor:
 - platform: template
   id: error_defrost_start_timeout
   name: "Defrost start timeout"
+  device_class: problem
+  entity_category: diagnostic
+  web_server:
+    sorting_group_id: error_codes
+
+# TO11: Tc of zone 1 (without mixing valve) stayed above its maximum supply temperature while heating. Latched like
+# TO01-TO10.
+- platform: template
+  id: error_supply_temperature_too_high
+  name: "Aanvoertemperatuur zone 1 te hoog"
   device_class: problem
   entity_category: diagnostic
   web_server:

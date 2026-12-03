@@ -1245,6 +1245,7 @@
           {oa_tr("TO08 - Temperatuurverschil Tuo-Tui te groot"), oa_tr("Het temperatuurverschil over de platenwisselaar (Tuo-Tui) bleef 60 seconden boven de grens (15 °C bij verwarmen en tapwater, 8 °C bij koelen). De regeling is gestopt. Controleer de flow (pomp, filter, lucht, kranen) en reset daarna de fout."), id(error_water_delta_t_too_high).state},
           {oa_tr("TO09 - Geen flow bij draaiende compressor"), oa_tr("De flowschakelaar meldde geen flow terwijl de compressor draaide, langer dan de ingestelde vertraging. De regeling is gestopt. Controleer pomp P0, filter, lucht en de flowschakelaar en reset daarna de fout."), id(error_pump_flow_missing).state},
           {oa_tr("TO10 - Defrost start timeout"), oa_tr("De buitenunit startte geen defrost binnen 120 seconden nadat OpenAmber erom vroeg. De regeling is gestopt. Controleer de Modbus-verbinding met de buitenunit, of zet de defrost controle op Buitenunit, en reset daarna de fout."), id(error_defrost_start_timeout).state},
+          {oa_tr("TO11 - Aanvoertemperatuur zone 1 te hoog"), oa_tr("De aanvoertemperatuur Tc bleef tijdens verwarmen 60 seconden boven de maximale aanvoertemperatuur van zone 1. De regeling is gestopt om bijvoorbeeld de vloerverwarming te beschermen. Controleer de stooklijn of het setpoint en de instelling Maximale aanvoertemperatuur zone 1, en reset daarna de fout."), id(error_supply_temperature_too_high).state},
           {oa_tr("F13 - Storing sensor ruimtetemperatuur"), oa_tr("Storing sensor ruimtetemperatuur."), id(error_flag_f13).state},
           {oa_tr("B01 - Geen meting BLE-ruimtesensor"), oa_tr("De gekozen BLE-ruimtesensor heeft 10 minuten geen meting gestuurd. Controleer de batterij en het bereik van de sensor."), id(error_flag_b01).state},
           {oa_tr("F14 - Storing sensor tapwatertemperatuur"), oa_tr("Storing sensor tapwatertemperatuur."), id(error_flag_f14).state},
@@ -1266,7 +1267,8 @@
             id(error_inside_unit_failsafe).state ||
             id(error_water_delta_t_too_high).state ||
             id(error_pump_flow_missing).state ||
-            id(error_defrost_start_timeout).state;
+            id(error_defrost_start_timeout).state ||
+            id(error_supply_temperature_too_high).state;
 
         if (id(service_errors_reset_timeout_btn) != nullptr) {
           if (timeout_error_active) lv_obj_clear_flag(id(service_errors_reset_timeout_btn), LV_OBJ_FLAG_HIDDEN);

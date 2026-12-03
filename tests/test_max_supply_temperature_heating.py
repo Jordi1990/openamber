@@ -2,12 +2,12 @@
 
 "Maximale aanvoertemperatuur zone 1/2" (max_supply_temperature_zone1/2, default 50 °C), like the original controller:
 
-- zone 1 without mixing valve (supply Tc): above the maximum the compressor stops, also within its minimum on time,
-  without an error. It does not start again until Tc is 2 °C below the maximum;
+- zone 1 without mixing valve (supply Tc): Tc above the maximum for 60 s while the compressor or the backup heater
+  heats raises error TO11 (error_supply_temperature_too_high) and stops; a reset clears it;
 - a zone with a mixing valve (supply Tv1/Tv2): above the maximum its mixing valve closes to its minimum position,
   while the zone supply is above the maximum, then the regular control returns; the compressor keeps running for the
   other zone;
-- exactly at the maximum nothing happens.
+- exactly at the maximum, or above it for less than 60 s, nothing happens.
 
 The same zone 1 maximum is used during DHW for the 3-way valve check (test_three_way_valve_max_supply_temperature.py).
 """
@@ -31,36 +31,51 @@ def _compressor_level(openamber):
     return int(openamber.get_entity("compressor_control_select") or 0)
 
 
-def test_zone1_above_maximum_stops_the_compressor_without_error(clean_system):
-    """The maximum (40 °C) is below the regular start temperature (target 44 - start delta 2 = 42 °C), so only the
-    2 °C hysteresis of the maximum can hold the restart between 38 and 40 °C."""
+ERROR_DELAY_S = 60
+
+
+def _to11(openamber):
+    return openamber.get_entity("error_supply_temperature_too_high")
+
+
+def test_zone1_above_maximum_raises_to11(clean_system):
     openamber = clean_system
     assert openamber.set_number("max_supply_temperature_zone1", 40.0)
     start_space_heating(openamber, tc=35.0, target=44.0)
     assert _compressor_level(openamber) > 0
 
-    # Above the maximum well within the minimum on time: the compressor stops anyway.
     _set_supply(openamber, 41.0)
+    _advance(openamber, ERROR_DELAY_S - 20)
+    assert _to11(openamber) is False, "No error before the delay"
+    assert _compressor_level(openamber) > 0
+
     _advance(openamber, 30)
-    assert _compressor_level(openamber) == 0, "Compressor must stop above the maximum supply temperature"
-    assert openamber.get_entity("state_machine_state_heat_cool") != "Compressor running"
-    assert openamber.get_entity("error_active") is False, "The maximum is a limit, not an error"
+    assert _to11(openamber) is True, "Tc above the maximum for 60 s: TO11"
+    assert openamber.get_entity("error_active") is True
+    assert _compressor_level(openamber) == 0, "The error stops the compressor"
 
-    # Within 2 °C of the maximum: no restart, also after the minimum off time, although Tc is below 42 °C.
-    _set_supply(openamber, 39.0)
-    _advance(openamber, 400, step_s=10)
-    assert _compressor_level(openamber) == 0, "No restart until 2 °C below the maximum"
+    # Reset: the error clears.
+    _set_supply(openamber, 35.0)
+    openamber.set_switch("reset_start_timeout_errors_switch", True)
+    openamber.step(ms=50)
+    assert _to11(openamber) is False
+    assert openamber.get_entity("error_active") is False
 
-    # Below the release point: heating starts again with the next pump interval cycle (15 min) and the start sequence.
-    _set_supply(openamber, 37.0)
-    assert advance_until_state(openamber, "state_machine_state_heat_cool", "Compressor running", max_s=1800, step=5), (
-        f"No restart below the release point (state: {openamber.get_entity('state_machine_state_heat_cool')})"
-    )
+
+def test_zone1_short_excursion_above_maximum_gives_no_error(clean_system):
+    openamber = clean_system
+    assert openamber.set_number("max_supply_temperature_zone1", 40.0)
+    start_space_heating(openamber, tc=35.0, target=44.0)
+    for _ in range(3):
+        _set_supply(openamber, 41.0)
+        _advance(openamber, ERROR_DELAY_S - 20)
+        _set_supply(openamber, 39.0)
+        _advance(openamber, 20)
+    assert _to11(openamber) is False
     assert _compressor_level(openamber) > 0
 
 
-def test_zone1_above_maximum_ends_the_soft_start(clean_system):
-    """The maximum also stops the compressor during its soft start."""
+def test_zone1_above_maximum_during_the_soft_start_raises_to11(clean_system):
     openamber = clean_system
     assert openamber.set_number("max_supply_temperature_zone1", 40.0)
     openamber.set_select("thermostat_mode_select", "Extern")
@@ -77,9 +92,9 @@ def test_zone1_above_maximum_ends_the_soft_start(clean_system):
     )
 
     _set_supply(openamber, 41.0)
-    _advance(openamber, 20)
-    assert _compressor_level(openamber) == 0, "Compressor must stop during the soft start above the maximum"
-    assert openamber.get_entity("error_active") is False
+    _advance(openamber, ERROR_DELAY_S + 10)
+    assert _to11(openamber) is True
+    assert _compressor_level(openamber) == 0
 
 
 def test_zone1_exactly_at_maximum_keeps_running(clean_system):
@@ -152,9 +167,9 @@ def test_zone1_mixing_valve_closes_and_compressor_keeps_running(clean_system):
     assert _compressor_level(openamber) > 0
 
 
-def test_zone1_above_maximum_stops_the_backup_heater(clean_system):
-    """Emergency mode heats with the backup heater alone: above the zone 1 maximum it switches off without waiting
-    for the regular backup heater stop temperature, and does not start again above the maximum."""
+def test_zone1_above_maximum_with_the_backup_heater_raises_to11(clean_system):
+    """Emergency mode heats with the backup heater alone: above the zone 1 maximum TO11 switches it off, also below
+    the regular backup heater stop temperature."""
     openamber = clean_system
     assert openamber.set_number("max_supply_temperature_zone1", 40.0)
     assert openamber.set_switch("emergency_mode_enabled", True)
@@ -172,11 +187,7 @@ def test_zone1_above_maximum_stops_the_backup_heater(clean_system):
     )
     assert openamber.get_entity("backup_heater_relay") is True
 
-    # Above the maximum, well below the backup heater stop temperature (target 45 °C + stop delta).
     _set_supply(openamber, 41.0)
-    _advance(openamber, 10, step_s=1)
-    assert openamber.get_entity("backup_heater_relay") is False, "Backup heater must stop above the maximum"
-    assert openamber.get_entity("error_active") is False
-
-    _advance(openamber, 300, step_s=10)
-    assert openamber.get_entity("backup_heater_relay") is False, "No restart above the maximum"
+    _advance(openamber, ERROR_DELAY_S + 10)
+    assert _to11(openamber) is True
+    assert openamber.get_entity("backup_heater_relay") is False, "TO11 must switch the backup heater off"

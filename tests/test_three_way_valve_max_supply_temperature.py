@@ -12,7 +12,7 @@ maximum zone supply temperature of the original controller:
 - once Tc has cooled to the maximum during such a run, the configured maximum applies again;
 - with mixing valves on both zones the limit is the higher of the two zone maximums; otherwise it is the zone 1
   maximum (Tc is the zone 1 supply, held at that maximum while heating);
-- space heating is handled by the heating limit, without TO04 (test_max_supply_temperature_heating.py).
+- space heating above the maximum raises TO11, not TO04 (test_max_supply_temperature_heating.py).
 """
 
 from helpers import advance_until_state, start_space_heating
@@ -168,15 +168,15 @@ def test_configured_maximum_is_used(clean_system):
 
 
 def test_space_heating_above_the_maximum_gives_no_to04(clean_system):
-    """The 3-way valve check belongs to DHW: space heating above the maximum is handled by the heating limit
-    (test_max_supply_temperature_heating.py), without TO04."""
+    """The 3-way valve check belongs to DHW: space heating above the maximum raises the heating error TO11
+    (test_max_supply_temperature_heating.py), not TO04."""
     openamber = clean_system
     assert openamber.set_number("max_supply_temperature_zone1", 40.0)
     start_space_heating(openamber, tc=38.0, target=44.0)
     _set_temperatures(openamber, tc=43.0, tuo=45.0, tui=41.0)
     _advance(openamber, 300, step_s=10)
     assert _to04(openamber) is False
-    assert openamber.get_entity("error_active") is False
+    assert openamber.get_entity("error_supply_temperature_too_high") is True
 
 
 def _hot_switch_with_tc_above_the_maximum(openamber):
