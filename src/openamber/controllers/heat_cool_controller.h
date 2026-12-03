@@ -59,11 +59,6 @@ private:
   // True between StartSecondaryPumpsIfNeeded() and StopSecondaryPumpsIfNeeded(): P1 runs and P2 follows the zone 2
   // heat demand, which can change while the controller stays in the same state.
   bool secondary_pumps_running_ = false;
-  // Maximum supply temperature per zone (hard protection, e.g. of floor heating): set when the zone supply rises
-  // above its maximum, cleared once it is MAX_SUPPLY_TEMPERATURE_HYSTERESIS_C below it again.
-  bool zone1_above_max_supply_ = false;
-  bool zone2_above_max_supply_ = false;
-
   /// @brief Supply temperature of a zone: the mixed supply (Tv1/Tv2) with a mixing valve, otherwise Tc for zone 1.
   /// Zone 2 only has its own supply with a mixing valve (zone 2 heat demand needs one): NAN without.
   float GetZoneSupplyTemperature(int zone)
@@ -73,45 +68,24 @@ private:
     return id(mixing_valve_zone2_enabled).state ? id(heat_cool_temperature_tv2).state : NAN;
   }
 
-  static bool UpdateMaxSupplyLatch(bool active, float supply, float maximum, int zone)
+  /// @brief Maximum supply temperature per zone (hard protection, e.g. of floor heating): true while heating with
+  /// the zone supply more than `margin` above the zone maximum. Cooling never reaches it, and during DHW the DHW
+  /// controller checks Tc (3-way valve check, TO04). A cooling demand that is still set while heating demand is
+  /// active is stale: the protection stays on then.
+  bool IsZoneAboveMaxSupply(int zone, float margin = 0.0f)
   {
-    if (std::isnan(supply))
-      return false;
-    if (!active && supply > maximum)
-    {
-      ESP_LOGW("amber", "Zone %d supply temperature %.2f°C above its maximum %.2f°C, protecting the zone.", zone, supply, maximum);
-      return true;
-    }
-    if (active && supply <= maximum - MAX_SUPPLY_TEMPERATURE_HYSTERESIS_C)
-    {
-      ESP_LOGI("amber", "Zone %d supply temperature %.2f°C back below its maximum %.2f°C.", zone, supply, maximum);
-      return false;
-    }
-    return active;
-  }
-
-  /// @brief Updates the maximum supply temperature protection of both zones. Only while heating: cooling never
-  /// reaches it, and during DHW the DHW controller checks Tc (3-way valve check, TO04).
-  void UpdateMaxSupplyProtection()
-  {
-    // A cooling demand that is still set while heating demand is active is stale: keep protecting then.
     if (IsWorkingMode(WORKING_MODE_COOLING) || (IsCoolingDemand() && !id(heat_demand_active_sensor).state))
-    {
-      zone1_above_max_supply_ = false;
-      zone2_above_max_supply_ = false;
-      return;
-    }
-    zone1_above_max_supply_ = UpdateMaxSupplyLatch(zone1_above_max_supply_, GetZoneSupplyTemperature(1),
-                                                   id(max_supply_temperature_zone1).state, 1);
-    zone2_above_max_supply_ = UpdateMaxSupplyLatch(zone2_above_max_supply_, GetZoneSupplyTemperature(2),
-                                                   id(max_supply_temperature_zone2).state, 2);
+      return false;
+    const float supply = GetZoneSupplyTemperature(zone);
+    const float maximum = zone == 1 ? id(max_supply_temperature_zone1).state : id(max_supply_temperature_zone2).state;
+    return !std::isnan(supply) && supply > maximum + margin;
   }
 
   /// @brief Zone 1 without mixing valve gets Tc directly: above its maximum the compressor (and backup heater)
-  /// stop and do not start. With a mixing valve, the valve closes instead (ApplyMixingValvePositions).
+  /// stop. With a mixing valve, the valve closes instead (ApplyMixingValvePositions).
   bool IsCompressorBlockedByMaxSupply()
   {
-    return zone1_above_max_supply_ && !id(mixing_valve_zone1_enabled).state;
+    return !id(mixing_valve_zone1_enabled).state && IsZoneAboveMaxSupply(1);
   }
 
   void ApplyMixingValvePositions()
@@ -182,12 +156,12 @@ private:
     }
 
     // Maximum supply temperature: a zone with a mixed supply above its maximum gets its mixing valve closed.
-    if (mixing_z1_enabled && zone1_above_max_supply_)
+    if (mixing_z1_enabled && IsZoneAboveMaxSupply(1))
     {
       mixing_valve_zone1_->CloseValve();
       id(pid_mixing_valve_zone1).reset_integral_term();
     }
-    if (mixing_z2_enabled && zone2_above_max_supply_)
+    if (mixing_z2_enabled && IsZoneAboveMaxSupply(2))
     {
       mixing_valve_zone2_->CloseValve();
       id(pid_mixing_valve_zone2).reset_integral_term();
@@ -489,9 +463,10 @@ private:
           ESP_LOGI("amber", "Not starting compressor because supply temperature (%.2f) is above heating start temperature (%.2f)", current_temperature, start_temperature);
           return false;
         }
-        if (IsCompressorBlockedByMaxSupply())
+        // After a stop on the maximum supply temperature, start again only once Tc is the hysteresis below it.
+        if (!id(mixing_valve_zone1_enabled).state && IsZoneAboveMaxSupply(1, -MAX_SUPPLY_TEMPERATURE_HYSTERESIS_C))
         {
-          ESP_LOGI("amber", "Not starting compressor because the supply temperature of zone 1 is above its maximum.");
+          ESP_LOGI("amber", "Not starting compressor because the supply temperature of zone 1 is not below its maximum minus the hysteresis.");
           return false;
         }
       }
@@ -914,8 +889,6 @@ public:
       StopAndSetIdleState();
       return;
     }
-
-    UpdateMaxSupplyProtection();
 
     if (secondary_pumps_running_)
     {

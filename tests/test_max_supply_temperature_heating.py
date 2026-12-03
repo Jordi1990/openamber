@@ -5,7 +5,8 @@
 - zone 1 without mixing valve (supply Tc): above the maximum the compressor stops, also within its minimum on time,
   without an error. It does not start again until Tc is 2 °C below the maximum;
 - a zone with a mixing valve (supply Tv1/Tv2): above the maximum its mixing valve closes to its minimum position,
-  until the zone supply is 2 °C below the maximum; the compressor keeps running for the other zone;
+  while the zone supply is above the maximum, then the regular control returns; the compressor keeps running for the
+  other zone;
 - exactly at the maximum nothing happens.
 
 The same zone 1 maximum is used during DHW for the 3-way valve check (test_three_way_valve_max_supply_temperature.py).
@@ -133,11 +134,8 @@ def test_zone2_mixing_valve_closes_above_its_maximum(clean_system):
     assert openamber.get_entity("state_machine_state_heat_cool") == "Compressor running", "Zone 1 keeps heating"
     assert openamber.get_entity("error_active") is False
 
-    # Within 2 °C of the maximum the valve stays closed, below it the regular control returns.
+    # Back at or below the maximum: the regular control returns.
     openamber.set_sensor("heat_cool_temperature_tv2", 39.0)
-    _advance(openamber, 10, step_s=1)
-    assert int(openamber.get_entity("mixing_valve_zone2_output")) == 15
-    openamber.set_sensor("heat_cool_temperature_tv2", 37.0)
     _advance(openamber, 10, step_s=1)
     assert int(openamber.get_entity("mixing_valve_zone2_output")) == 85
 
