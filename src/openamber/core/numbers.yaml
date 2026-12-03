@@ -415,6 +415,44 @@ number:
   web_server: 
       sorting_group_id: manual_control
 
+# Maximum supply temperature per zone, as on the original controller: a hard limit, e.g. to protect floor heating.
+# The zone supply is Tv1/Tv2 with a mixing valve, otherwise Tc (zone 1 only). While heating, a zone supply above
+# its maximum for 60 s raises TO11 and stops (see HeatCoolController).
+# While DHW heats, Tc above the highest Tc of space heating for 2 minutes means the 3-way valve lets DHW water into
+# the heating circuit: TO04 and stop (see DHWController). That is the zone 1 maximum, or with mixing valves on both
+# zones the higher of the two maximums.
+- platform: template
+  id: max_supply_temperature_zone1
+  name: "Maximale aanvoertemperatuur zone 1"
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: 30
+  max_value: 75
+  step: 1
+  mode: box
+  initial_value: 50
+  restore_value: True
+  entity_category: config
+  web_server:
+      sorting_group_id: heating_settings
+
+- platform: template
+  id: max_supply_temperature_zone2
+  name: "Maximale aanvoertemperatuur zone 2"
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: 30
+  max_value: 75
+  step: 1
+  mode: box
+  initial_value: 50
+  restore_value: True
+  entity_category: config
+  web_server:
+      sorting_group_id: heating_settings
+
 - platform: template
   id: dhw_setpoint_temperature
   name: "Tapwater temperatuur setpoint"

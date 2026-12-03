@@ -606,6 +606,24 @@
             format: "%.0f°C"
             args: ['x']
 
+- id: !extend max_supply_temperature_zone1
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_max_supply_z1_val
+          text:
+            format: "%.0f°C"
+            args: ['x']
+
+- id: !extend max_supply_temperature_zone2
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_max_supply_z2_val
+          text:
+            format: "%.0f°C"
+            args: ['x']
+
 - id: !extend dhw_restart_dhw_delta
   on_value:
     then:

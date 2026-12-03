@@ -72,6 +72,7 @@ obj:
           - !include settings/page_settings_tab_heating_stooklijn.yaml
           - !include settings/page_settings_tab_heating_stooklijn_z2.yaml
           - !include settings/page_settings_tab_heating_start_stop.yaml
+          - !include settings/page_settings_tab_heating_beveiliging.yaml
           - !include settings/page_settings_tab_heating_noodbedrijf.yaml
           - !include settings/page_settings_tab_cooling.yaml
           - !include settings/page_settings_tab_cooling_algemeen.yaml

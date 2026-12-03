@@ -59,6 +59,28 @@ private:
   // True between StartSecondaryPumpsIfNeeded() and StopSecondaryPumpsIfNeeded(): P1 runs and P2 follows the zone 2
   // heat demand, which can change while the controller stays in the same state.
   bool secondary_pumps_running_ = false;
+  // Since when a zone supply is above its maximum while heating (0: not above), for error TO11.
+  uint32_t max_supply_exceeded_since_ms_ = 0;
+
+  /// @brief Supply temperature of a zone: the mixed supply (Tv1/Tv2) with a mixing valve, otherwise Tc for zone 1.
+  /// Zone 2 only has its own supply with a mixing valve (zone 2 heat demand needs one): NAN without.
+  float GetZoneSupplyTemperature(int zone)
+  {
+    if (zone == 1)
+      return id(mixing_valve_zone1_enabled).state ? id(heat_cool_temperature_tv1).state : id(heat_cool_temperature_tc).state;
+    return id(mixing_valve_zone2_enabled).state ? id(heat_cool_temperature_tv2).state : NAN;
+  }
+
+  /// @brief Maximum supply temperature per zone (hard protection, e.g. of floor heating): true while heating with
+  /// the zone supply above the zone maximum. Not while cooling; during DHW the DHW controller checks Tc (TO04).
+  bool IsZoneAboveMaxSupply(int zone)
+  {
+    if (IsWorkingMode(WORKING_MODE_COOLING))
+      return false;
+    const float supply = GetZoneSupplyTemperature(zone);
+    const float maximum = zone == 1 ? id(max_supply_temperature_zone1).state : id(max_supply_temperature_zone2).state;
+    return !std::isnan(supply) && supply > maximum;
+  }
 
   void ApplyMixingValvePositions()
   {
@@ -466,6 +488,35 @@ private:
       pump_flow_missing_since_ms_ = 0;
     }
 
+    // Maximum supply temperature per zone: a zone supply (Tc, or Tv1/Tv2 with a mixing valve) above its maximum for
+    // MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S while the compressor or backup heater heats raises TO11 and stops. Not
+    // during the hand-over after a hot switch from DHW: the hot DHW water is flushed out of the unit then.
+    const int zone_above_max = IsZoneAboveMaxSupply(1) ? 1 : (IsZoneAboveMaxSupply(2) ? 2 : 0);
+    if (zone_above_max != 0 && state_ != HeatCoolState::IDLE &&
+        (compressor_controller_->IsRunning() || IsBackupHeaterActive()) && hand_over_started_ms_ == 0)
+    {
+      const uint32_t now = App.get_loop_component_start_time();
+      const float supply = GetZoneSupplyTemperature(zone_above_max);
+      const float maximum = zone_above_max == 1 ? id(max_supply_temperature_zone1).state : id(max_supply_temperature_zone2).state;
+      if (max_supply_exceeded_since_ms_ == 0)
+      {
+        max_supply_exceeded_since_ms_ = now;
+        ESP_LOGW("amber", "Safety check: zone %d supply temperature %.2f°C above its maximum %.2f°C, waiting %u s before shutdown.",
+                 zone_above_max, supply, maximum, (unsigned) MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S);
+      }
+      if ((now - max_supply_exceeded_since_ms_) >= MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S * 1000UL)
+      {
+        ESP_LOGE("amber", "Safety check: zone %d supply temperature %.2f°C above its maximum %.2f°C for %u s, stopping.",
+                 zone_above_max, supply, maximum, (unsigned) MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S);
+        id(error_supply_temperature_too_high).publish_state(true);
+        return true;
+      }
+    }
+    else
+    {
+      max_supply_exceeded_since_ms_ = 0;
+    }
+
     // Tuo-Tui difference in the direction the unit heats or cools the water. While heating, Tuo below Tui is the
     // defrost itself (the plate heat exchanger briefly acts as evaporator), and its dip can last a few readings
     // after the defrost ends: that is no reason to stop.
@@ -588,6 +639,7 @@ public:
     start_current_temperature_ = 0.0f;
     pump_flow_missing_since_ms_ = 0;
     water_delta_t_exceeded_since_ms_ = 0;
+    max_supply_exceeded_since_ms_ = 0;
     pump_controller_->AdoptRunningPump();
     const bool cooling = IsWorkingMode(WORKING_MODE_COOLING);
 

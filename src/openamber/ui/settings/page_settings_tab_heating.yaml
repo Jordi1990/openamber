@@ -87,6 +87,22 @@ widgets:
               - label: { id: heating_stab_start_stop_lbl, text: "${t_start_stop}", long_mode: WRAP, styles: menu_tile_label_style }
 
         - obj:
+            id: heating_stab_beveiliging
+            styles: menu_tile_style
+            scrollable: false
+            pressed:
+              styles: menu_tile_pressed_style
+            disabled:
+              styles: menu_tile_disabled_style
+            on_click:
+              - lvgl.menu.set_page:
+                  id: settings_menu
+                  page: panel_heating_page_beveiliging
+            widgets:
+              - label: { text: "\U000F04DB", styles: menu_tile_icon_style }
+              - label: { id: heating_stab_beveiliging_lbl, text: "${t_beveiliging}", long_mode: WRAP, styles: menu_tile_label_style }
+
+        - obj:
             id: heating_stab_noodbedrijf
             styles: menu_tile_style
             scrollable: false
