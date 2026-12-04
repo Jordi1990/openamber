@@ -7,6 +7,9 @@ substitutions:
 esp32:
   board: esp32dev
   framework:
+    # ESPHome 2026.12 defaults to ESP-IDF 6.1 (mbedtls 4 / PSA crypto). The EEBUS
+    # certificate and TLS code still uses the legacy mbedtls API, so stay on 5.5.
+    version: 5.5.6
     advanced:
       minimum_chip_revision: "3.1"
 

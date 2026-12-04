@@ -18,6 +18,9 @@ esp32:
   flash_size: 16MB
   cpu_frequency: 240MHZ
   framework:
+    # ESPHome 2026.12 defaults to ESP-IDF 6.1 (mbedtls 4 / PSA crypto). The EEBUS
+    # certificate and TLS code still uses the legacy mbedtls API, so stay on 5.5.
+    version: 5.5.6
     sdkconfig_options:
       CONFIG_ESP32S3_DATA_CACHE_64KB: y
       CONFIG_SPIRAM_USE_MALLOC: y
