@@ -18,7 +18,10 @@
 #include "mbedtls/ssl.h"
 #include "mbedtls/x509_crt.h"
 #include "mbedtls/pk.h"
+#include "crypto_compat.h"
+#if !EEBUS_MBEDTLS_PSA
 #include "mbedtls/ctr_drbg.h"
+#endif
 #include "esp_random.h"
 
 namespace esphome {
@@ -71,7 +74,10 @@ class EEBusShipListener {
   mbedtls_ssl_config ssl_conf_;
   mbedtls_x509_crt own_cert_;
   mbedtls_pk_context own_key_;
+#if !EEBUS_MBEDTLS_PSA
+  // mbedTLS 4 (ESP-IDF 6+) draws randomness from PSA; no DRBG needed there.
   mbedtls_ctr_drbg_context ctr_drbg_;
+#endif
   // Single, reused TLS session (one connection at a time); mbedtls_ssl_setup
   // is done once so per-connection heap churn can't cause intermittent
   // MBEDTLS_ERR_SSL_BAD_CONFIG.

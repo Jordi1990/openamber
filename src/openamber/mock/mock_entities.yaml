@@ -991,7 +991,7 @@ switch:
     turn_off_action: []
   - platform: template
     id: three_way_valve_heat_cool_switch
-    name: "Driewegklep verwarmen/koelen"
+    name: "3-weg klep Koelen & Verwarmen"
     optimistic: true
     turn_on_action: []
     turn_off_action: []
