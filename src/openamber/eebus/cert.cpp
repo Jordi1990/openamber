@@ -20,19 +20,86 @@
 #include <vector>
 
 #include "esp_random.h"
+#include "crypto_compat.h"
 #include "mbedtls/pk.h"
-#include "mbedtls/ecp.h"
 #include "mbedtls/x509_crt.h"
-#include "mbedtls/sha1.h"
+#if !EEBUS_MBEDTLS_PSA
+#include "mbedtls/ecp.h"
+#endif
 
 namespace esphome {
 namespace eebus {
 
 static const char *const TAG = "eebus_cert";
 
+#if !EEBUS_MBEDTLS_PSA
 static int cert_mbedtls_rng(void *, unsigned char *buf, size_t len) {
   esp_fill_random(buf, len);
   return 0;
+}
+#endif
+
+// Generates an EC P-256 keypair into `key` (initialised, not yet set up).
+static bool generate_p256_key(mbedtls_pk_context *key) {
+#if EEBUS_MBEDTLS_PSA
+  psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
+  psa_set_key_type(&attr, PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1));
+  psa_set_key_bits(&attr, 256);
+  psa_set_key_usage_flags(&attr, PSA_KEY_USAGE_SIGN_HASH | PSA_KEY_USAGE_SIGN_MESSAGE |
+                                     PSA_KEY_USAGE_EXPORT);
+  psa_set_key_algorithm(&attr, PSA_ALG_ECDSA(PSA_ALG_ANY_HASH));
+
+  mbedtls_svc_key_id_t key_id = MBEDTLS_SVC_KEY_ID_INIT;
+  psa_status_t status = psa_generate_key(&attr, &key_id);
+  psa_reset_key_attributes(&attr);
+  if (status != PSA_SUCCESS) {
+    ESP_LOGE(TAG, "psa_generate_key failed: %d", static_cast<int>(status));
+    return false;
+  }
+  // Copy into a self-contained PK context so the PSA key can be destroyed.
+  int ret = mbedtls_pk_copy_from_psa(key_id, key);
+  psa_destroy_key(key_id);
+  if (ret != 0) {
+    ESP_LOGE(TAG, "mbedtls_pk_copy_from_psa failed: -0x%04x", -ret);
+    return false;
+  }
+  return true;
+#else
+  int ret = mbedtls_pk_setup(key, mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY));
+  if (ret != 0) {
+    ESP_LOGE(TAG, "mbedtls_pk_setup failed: -0x%04x", -ret);
+    return false;
+  }
+  ret = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, mbedtls_pk_ec(*key), cert_mbedtls_rng, nullptr);
+  if (ret != 0) {
+    ESP_LOGE(TAG, "mbedtls_ecp_gen_key failed: -0x%04x", -ret);
+    return false;
+  }
+  return true;
+#endif
+}
+
+// Writes the raw public key (uncompressed EC point) used for the SKI.
+// Returns a pointer into `buf` and its length via `out_len`, or nullptr.
+static const unsigned char *write_raw_pubkey(mbedtls_pk_context *key, std::vector<unsigned char> &buf,
+                                             size_t *out_len) {
+#if EEBUS_MBEDTLS_PSA
+  int ret = mbedtls_pk_write_pubkey_psa(key, buf.data(), buf.size(), out_len);
+  if (ret != 0) {
+    ESP_LOGE(TAG, "mbedtls_pk_write_pubkey_psa failed: -0x%04x", -ret);
+    return nullptr;
+  }
+  return buf.data();
+#else
+  unsigned char *p = buf.data() + buf.size();
+  int len = mbedtls_pk_write_pubkey(&p, buf.data(), key);
+  if (len <= 0) {
+    ESP_LOGE(TAG, "mbedtls_pk_write_pubkey failed: -0x%04x", -len);
+    return nullptr;
+  }
+  *out_len = static_cast<size_t>(len);
+  return p;
+#endif
 }
 
 bool EEBusCertificateStore::load_or_create() {
@@ -59,24 +126,13 @@ bool EEBusCertificateStore::generate_and_save() {
   mbedtls_pk_context key;
   mbedtls_pk_init(&key);
 
-  const mbedtls_pk_info_t *pk_info = mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY);
-  int ret = mbedtls_pk_setup(&key, pk_info);
-  if (ret != 0) {
-    ESP_LOGE(TAG, "mbedtls_pk_setup failed: -0x%04x", -ret);
-    mbedtls_pk_free(&key);
-    return false;
-  }
-
-  ret = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, mbedtls_pk_ec(key),
-                            cert_mbedtls_rng, nullptr);
-  if (ret != 0) {
-    ESP_LOGE(TAG, "mbedtls_ecp_gen_key failed: -0x%04x", -ret);
+  if (!generate_p256_key(&key)) {
     mbedtls_pk_free(&key);
     return false;
   }
 
   std::vector<unsigned char> key_buf(1024, 0);
-  ret = mbedtls_pk_write_key_pem(&key, key_buf.data(), key_buf.size());
+  int ret = mbedtls_pk_write_key_pem(&key, key_buf.data(), key_buf.size());
   if (ret != 0) {
     ESP_LOGE(TAG, "mbedtls_pk_write_key_pem failed: -0x%04x", -ret);
     mbedtls_pk_free(&key);
@@ -86,18 +142,16 @@ bool EEBusCertificateStore::generate_and_save() {
 
   // Compute Subject Key Identifier (SKI) = SHA-1(uncompressed public key point)
   std::vector<unsigned char> pubkey_buf(128, 0);
-  unsigned char *pub_ptr = pubkey_buf.data() + pubkey_buf.size();
-  int pub_len = mbedtls_pk_write_pubkey(&pub_ptr, pubkey_buf.data(), &key);
-  if (pub_len <= 0) {
-    ESP_LOGE(TAG, "mbedtls_pk_write_pubkey failed: -0x%04x", -pub_len);
+  size_t pub_len = 0;
+  const unsigned char *pub_ptr = write_raw_pubkey(&key, pubkey_buf, &pub_len);
+  if (pub_ptr == nullptr) {
     mbedtls_pk_free(&key);
     return false;
   }
 
   unsigned char sha1_out[20];
-  ret = mbedtls_sha1(pub_ptr, static_cast<size_t>(pub_len), sha1_out);
-  if (ret != 0) {
-    ESP_LOGE(TAG, "mbedtls_sha1 failed: -0x%04x", -ret);
+  if (!eebus_sha1(pub_ptr, pub_len, sha1_out)) {
+    ESP_LOGE(TAG, "SHA-1 of public key failed");
     mbedtls_pk_free(&key);
     return false;
   }
@@ -172,8 +226,12 @@ bool EEBusCertificateStore::generate_and_save() {
   }
 
   std::vector<unsigned char> cert_buf(2048, 0);
+#if EEBUS_MBEDTLS_PSA
+  ret = mbedtls_x509write_crt_pem(&crt, cert_buf.data(), cert_buf.size());
+#else
   ret = mbedtls_x509write_crt_pem(&crt, cert_buf.data(), cert_buf.size(),
                                  cert_mbedtls_rng, nullptr);
+#endif
   mbedtls_x509write_crt_free(&crt);
   mbedtls_pk_free(&key);
 
