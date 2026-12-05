@@ -393,11 +393,13 @@ script:
           root["td"] = id(dhw_demand_active_sensor).state;
 
           root["te"] = id(current_setpoint).state;
-          root["tf"] = id(room_temperature).state;
+          // The room temperature the thermostat uses: Modbus Tr, or the BLE sensor on displays that select one.
+          root["tf"] = id(${room_temperature_source}).state;
           root["tg"] = id(temperature_outside_ta).state;
 
           root["ti"] = id(dhw_temperature_tw_sensor).state;
           root["tj"] = id(heat_cool_temperature_tc).state;
+          root["tm"] = id(heat_cool_temperature_tv1).state;
 
           root["tk"] = id(outlet_temperature_tuo).state;
           root["tl"] = id(inlet_temperature_tui).state;
@@ -477,6 +479,10 @@ script:
           root["yc"] = id(system_heap_fragmentation).state;
           root["yd"] = id(system_heap_max_block).state;
           root["ye"] = id(water_flow_rate).state;
+          // Experimental diagnostic readings; unavailable values encode as null.
+          root["yf"] = id(pump_feedback_1221_raw).state;
+          root["yg"] = id(experimental_flow_high).state;
+          root["yh"] = id(experimental_flow_medium_low).state;
 
 - id: schedule_send_errors_realtime
   mode: restart
