@@ -168,8 +168,6 @@ void OpenAmberComponent::update()
     else
     {
       id(dhw_pump_relay_switch).turn_off();
-      // The valve travel time (zone pumps, flushing the tank water) counts from this command.
-      heat_cool_controller_->OnDhwTankValveReturned();
     }
   }
 

@@ -102,6 +102,9 @@ static const float DEFROST_DHW_TANK_MAX_TEMPERATURE_C = 60.0f;
 // reached the unit, Tui must be above its value at the start of the defrost. If not, the defrost goes back to the
 // heating circuit and the tank is not used again until after a DHW run.
 static const uint32_t DEFROST_DHW_TANK_CHECK_TIME_S = 90;
+// After using the DHW tank for a defrost the zone pumps wait this long before starting: the 3-way valve travel time
+// plus one update, as the main component moves the valve back in its next update after the controller drops the tank.
+static const uint32_t DEFROST_DHW_TANK_VALVE_RETURN_TIME_S = THREE_WAY_VALVE_SWITCH_TIME_S + 5;
 static const uint32_t FREQUENCY_CHANGE_INTERVAL_DOWN_S = 10;
 static const uint32_t FREQUENCY_CHANGE_INTERVAL_UP_S = 5 * 60;
 

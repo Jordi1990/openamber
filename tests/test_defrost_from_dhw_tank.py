@@ -176,8 +176,8 @@ def _advance_until_valve_on_heating_circuit(openamber, max_s=30):
 
 
 def test_zone_pumps_wait_for_valve_travel_after_tank_defrost(tank_defrost_system):
-    """After a defrost on the tank P1 starts once the valve has had its full travel time, counted from the moment
-    the valve is commanded back to CV (not from the end of the defrost one update earlier)."""
+    """After a defrost on the tank P1 starts once the valve has had its full travel time back to CV. The main
+    component moves the valve one update after the defrost ends, so the wait has one update of margin."""
     openamber = tank_defrost_system
     openamber.set_switch("pump_p1_enabled", True)
     openamber.set_switch("defrost_from_dhw_tank_switch", True)
