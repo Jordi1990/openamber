@@ -201,7 +201,7 @@ obj:
           - obj:
               id: service_update_progress_card
               width: 560
-              height: 220
+              height: 260
               align: CENTER
               bg_color: 0xFFFFFF
               bg_opa: 100%
@@ -212,6 +212,8 @@ obj:
               pad_right: 22
               pad_top: 20
               pad_bottom: 20
+              scrollbar_mode: "OFF"
+              scrollable: false
 
               widgets:
                 - label:
@@ -219,4 +221,54 @@ obj:
                     text: "${t_update_wordt_geinstalleerd}"
                     text_color: 0x1F2933
                     text_font: font_mdi_24
-                    align: CENTER
+                    align: TOP_MID
+                # Download progress, or the reason the update failed (see start_firmware_update).
+                - label:
+                    id: service_update_progress_status
+                    width: 100%
+                    y: 44
+                    text: "${t_downloaden}"
+                    text_color: 0x6B7280
+                    text_font: font_text_20
+                    text_align: CENTER
+                    long_mode: WRAP
+                    align: TOP_MID
+                - bar:
+                    id: service_update_progress_bar
+                    width: 100%
+                    height: 12
+                    y: -76
+                    align: BOTTOM_MID
+                    min_value: 0
+                    max_value: 100
+                    value: 0
+                    bg_color: 0xD1D5DB
+                    radius: 6
+                    indicator:
+                      bg_color: 0x0072CE
+                      radius: 6
+                - obj:
+                    id: service_update_progress_close_button
+                    width: 200
+                    height: 56
+                    align: BOTTOM_MID
+                    hidden: true
+                    bg_color: 0x0072CE
+                    bg_opa: 100%
+                    radius: 14
+                    border_width: 0
+                    border_opa: 0%
+                    pad_all: 0
+                    on_click:
+                      - globals.set:
+                          id: service_update_failed
+                          value: 'false'
+                      - lvgl.widget.hide:
+                          id: service_update_progress_overlay
+                      - script.execute: update_firmware_ui
+                    widgets:
+                      - label:
+                          text: "${t_sluiten}"
+                          text_color: 0xFFFFFF
+                          text_font: font_mdi_24
+                          align: CENTER

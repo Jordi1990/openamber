@@ -19,6 +19,7 @@
 
 #include "constants.h"
 #include "timing.h"
+#include "custom_defrost_controller.h"
 #include "dhw_controller.h"
 #include "mixing_valve_actuator.h"
 #include "heat_cool_controller.h"
@@ -41,8 +42,11 @@ OpenAmberComponent::OpenAmberComponent()
     id(mixing_valve_zone2_output),
     id(mixing_valve_zone2_min_position),
     id(mixing_valve_zone2_max_position));
+  custom_defrost_controller_ = new CustomDefrostController();
   dhw_controller_ = new DHWController(pump_controller_, compressor_controller_);
   heat_cool_controller_ = new HeatCoolController(pump_controller_, compressor_controller_, mixing_valve_zone1_, mixing_valve_zone2_);
+  dhw_controller_->SetCustomDefrostController(custom_defrost_controller_);
+  heat_cool_controller_->SetCustomDefrostController(custom_defrost_controller_);
   deaeration_routine_ = new DeaerationRoutine();
 }
 
@@ -51,6 +55,7 @@ OpenAmberComponent::~OpenAmberComponent()
   delete dhw_controller_;
   delete heat_cool_controller_;
   delete deaeration_routine_;
+  delete custom_defrost_controller_;
   delete pump_controller_;
   delete compressor_controller_;
   delete mixing_valve_zone1_;
@@ -182,6 +187,8 @@ void OpenAmberComponent::update()
   // so the heat pump returns to standby once maintenance mode is turned off.
   bool controlled_stop_requested = id(controlled_stop_active) && !maintenance_requested;
 
+  custom_defrost_controller_->Update();
+
   // After a hot switch, check the relay feedback once the valve has had its travel time, as WAIT_THREE_WAY_VALVE does.
   if (hot_switch_valve_started_ms_ != 0 &&
       HasElapsedMs(hot_switch_valve_started_ms_, THREE_WAY_VALVE_SWITCH_TIME_S * 1000UL, App.get_loop_component_start_time()))
@@ -290,12 +297,13 @@ void OpenAmberComponent::update()
       id(dhw_pump_relay_switch).turn_off();
       id(three_way_valve_dhw_switch).turn_off();
       id(three_way_valve_heat_cool_switch).turn_off();
-      // Also the backup heater switches themselves: the maintenance toggles (internal element and the CV hybrid
-      // backup relay 1108) can leave them on when maintenance mode ends, which goes through this state.
+      // Also the backup heater switches themselves: the maintenance toggles (internal element 1109 and the CV
+      // backup relay 1110) can leave them on when maintenance mode ends, which goes through this state.
       id(backup_heater_relay).turn_off();
-      id(backup_heater_stage_1).turn_off();
-      id(backup_heater_stage_2).turn_off();
-      id(external_backup_heating_relay).turn_off();
+      id(backup_heater_element_relay).turn_off();
+      id(cv_backup_relay).turn_off();
+      // Older versions drove the CV signal on 1108; clear it in case it was left on across the update.
+      id(boiler_element_relay).turn_off();
       // Close mixing valves during init.
       id(mixing_valve_zone1_output).make_call().set_value(0).perform();
       id(mixing_valve_zone2_output).make_call().set_value(0).perform();
@@ -511,6 +519,11 @@ void OpenAmberComponent::reset_pump_interval()
   pump_controller_->ResetInterval();
 }
 
+void OpenAmberComponent::request_custom_defrost()
+{
+  custom_defrost_controller_->RequestManualDefrost();
+}
+
 bool OpenAmberComponent::is_maintenance_state() const
 {
   return state_ == State::MAINTENANCE;
@@ -606,6 +619,10 @@ void OpenAmberComponent::on_ota_progress()
 
 void OpenAmberComponent::on_ota_finished(bool success)
 {
+  if (!success)
+  {
+    ota_failure_count_++;
+  }
   if (!ota_in_progress_)
   {
     return;
@@ -626,12 +643,16 @@ void OpenAmberComponent::simulate_restart()
   ESP_LOGI("amber", "Simulating a restart of the ESP (units keep their state).");
   delete dhw_controller_;
   delete heat_cool_controller_;
+  delete custom_defrost_controller_;
   delete pump_controller_;
   delete compressor_controller_;
   pump_controller_ = new PumpController();
   compressor_controller_ = new CompressorController();
+  custom_defrost_controller_ = new CustomDefrostController();
   dhw_controller_ = new DHWController(pump_controller_, compressor_controller_);
   heat_cool_controller_ = new HeatCoolController(pump_controller_, compressor_controller_, mixing_valve_zone1_, mixing_valve_zone2_);
+  dhw_controller_->SetCustomDefrostController(custom_defrost_controller_);
+  heat_cool_controller_->SetCustomDefrostController(custom_defrost_controller_);
   ota_in_progress_ = false;
   modbus_disconnected_since_ms_ = 0;
   modbus_disconnected_error_occurred_ = false;
@@ -676,6 +697,9 @@ bool OpenAmberComponent::AreResumeReadbacksAvailable()
 /// @brief Writes the unit configuration that lives in RAM of the units. Safe to write while the units run.
 void OpenAmberComponent::WriteEEPROMConfiguration()
 {
+  // Defrost control applies to every unit, also with the optimizations off.
+  WriteDefrostControlMode();
+
   if (id(outside_unit_eeprom_version).state == EEPROM_VERSION_HPS)
   {
     ESP_LOGI("amber", "Detected HPS unit based on EEPROM version, not applying outdoor unit optimizations.");
@@ -771,11 +795,12 @@ void OpenAmberComponent::ResumeRunningUnits()
   WriteEEPROMConfiguration();
   // The backup heater timing (prediction, settle time) is lost with the restart; the controllers switch it on again when needed.
   id(backup_heater_relay).turn_off();
-  // backup_heater_relay only forwards a change to the stages; after a reboot it is already off, so switch the
-  // stages off directly in case they were left on.
-  id(backup_heater_stage_1).turn_off();
-  id(backup_heater_stage_2).turn_off();
-  id(external_backup_heating_relay).turn_off();
+  // backup_heater_relay only forwards a change to the element output (1109); after a reboot it is already off,
+  // so switch the output off directly in case it was left on.
+  id(backup_heater_element_relay).turn_off();
+  id(cv_backup_relay).turn_off();
+  // Older versions drove the CV signal on 1108; clear it in case it was left on across the update.
+  id(boiler_element_relay).turn_off();
 
   const ThreeWayValvePosition position = GetThreeWayValvePosition();
   valve_target_position_ = position;

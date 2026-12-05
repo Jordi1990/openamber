@@ -18,7 +18,7 @@ NUMBERS_YAML = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 TARGET = 35.0
 RELAY = {
     "Intern verwarmingselement": "backup_heater_relay",
-    "Externe backup verwarming": "external_backup_heating_relay",
+    "Externe backup verwarming": "cv_backup_relay",
 }
 
 

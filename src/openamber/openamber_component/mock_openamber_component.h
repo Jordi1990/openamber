@@ -29,9 +29,11 @@ class OpenAmberComponent : public PollingComponent {
   float get_mixing_valve_zone1_position() const { return 0.0f; }
   float get_mixing_valve_zone2_position() const { return 0.0f; }
   void reset_pump_interval() {}
+  void request_custom_defrost() {}
 
   bool is_maintenance_state() const { return false; }
   bool is_standby() const { return false; }
+  uint32_t get_ota_failure_count() const { return 0; }
   void start_deaeration_routine(bool extended) {}
   void stop_deaeration_routine() {}
   bool is_deaeration_running() const { return false; }

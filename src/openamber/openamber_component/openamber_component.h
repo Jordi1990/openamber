@@ -28,6 +28,7 @@ class HeatCoolController;
 class PumpController;
 class CompressorController;
 class DeaerationRoutine;
+class CustomDefrostController;
 class MixingValveActuator;
 enum ThreeWayValvePosition
 {
@@ -60,6 +61,7 @@ private:
   PumpController *pump_controller_;
   CompressorController *compressor_controller_;
   DeaerationRoutine *deaeration_routine_;
+  CustomDefrostController *custom_defrost_controller_;
   MixingValveActuator *mixing_valve_zone1_;
   MixingValveActuator *mixing_valve_zone2_;
   State deferred_machine_state_;
@@ -78,6 +80,8 @@ private:
   // Live update: hold the state machine while an OTA update is being written.
   bool ota_in_progress_ = false;
   uint32_t ota_last_activity_ms_ = 0;
+  // Failed or aborted OTA updates since boot; the display compares it to see whether an update attempt failed.
+  uint32_t ota_failure_count_ = 0;
   uint32_t resume_check_started_ms_ = 0;
   uint32_t standby_started_ms_ = 0;
   void EnterStandby();
@@ -115,6 +119,7 @@ public:
   float get_mixing_valve_zone1_position() const;
   float get_mixing_valve_zone2_position() const;
   void reset_pump_interval();
+  void request_custom_defrost();
   bool is_maintenance_state() const;
   void start_deaeration_routine(bool extended);
   void stop_deaeration_routine();
@@ -134,6 +139,7 @@ public:
   void on_ota_progress();
   void on_ota_finished(bool success);
   bool is_ota_in_progress() const { return ota_in_progress_; }
+  uint32_t get_ota_failure_count() const { return ota_failure_count_; }
   bool is_standby() const { return state_ == State::STANDBY; }
 #ifdef USE_HOST
   // Simulator only: drop all controller state as if the ESP restarted, while the units keep their state.

@@ -991,7 +991,9 @@ binary_sensor:
            id(error_three_way_valve_state_timeout).state ||
            id(error_inside_unit_failsafe).state ||
            id(error_water_delta_t_too_high).state ||
-           id(error_pump_flow_missing).state;
+           id(error_pump_flow_missing).state ||
+           id(error_defrost_start_timeout).state ||
+           id(error_supply_temperature_too_high).state;
 
 - platform: template
   id: defrost_running_sensor
@@ -1054,3 +1056,39 @@ binary_sensor:
            id(error_flag_inside_comm_failsafe).state ||
            id(error_flag_inside_eeprom).state ||
            id(error_flag_pump_p0_alarm).state;
+
+# TO10: the outdoor unit did not start a defrost that OpenAmber requested (custom defrost). Latched like TO01-TO09.
+- platform: template
+  id: error_defrost_start_timeout
+  name: "Defrost start timeout"
+  device_class: problem
+  entity_category: diagnostic
+  web_server:
+    sorting_group_id: error_codes
+
+# TO11: a zone supply (Tc, or Tv1/Tv2 with a mixing valve) stayed above its maximum supply temperature while heating.
+# Latched like TO01-TO10.
+- platform: template
+  id: error_supply_temperature_too_high
+  name: "Aanvoertemperatuur zone te hoog"
+  device_class: problem
+  entity_category: diagnostic
+  web_server:
+    sorting_group_id: error_codes
+
+# Coil above +1 °C for 10 min outside a defrost (compressor running or stopped): the frost has melted, so the ice
+# counter goes back to 0.
+- platform: template
+  id: custom_defrost_frost_melted
+  internal: true
+  lambda: |-
+    return !id(defrost_active_sensor).state && id(evaporation_temperature_tp).state > CUSTOM_DEFROST_ICE_MELT_TP_C;
+  filters:
+    - delayed_on: 10min
+  on_press:
+    - lambda: |-
+        if (id(custom_defrost_ice_load_sensor).state > 0.0f) {
+          ESP_LOGI("amber", "CustomDefrost: coil above %.0f°C for 10 min, ice counter %.0f -> 0 Pa·h.",
+                   CUSTOM_DEFROST_ICE_MELT_TP_C, id(custom_defrost_ice_load_sensor).state);
+          id(custom_defrost_ice_load_sensor).reset();
+        }

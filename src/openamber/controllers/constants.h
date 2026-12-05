@@ -36,12 +36,19 @@ static const uint32_t MODBUS_CONNECTION_TIMEOUT_S = 2 * 60;
 static const uint32_t OTA_HOLD_TIMEOUT_S = 2 * 60;
 // After a restart, wait at most this long for the Modbus readbacks before deciding to take over the running units.
 static const uint32_t RESUME_READBACK_TIMEOUT_S = 30;
+// Firmware update via the display: download attempts before the update is reported as failed.
+static const int FIRMWARE_UPDATE_ATTEMPTS = 3;
 
 // Three-way valve
 static const uint32_t THREE_WAY_VALVE_SWITCH_TIME_S = 1 * 60;
-static const uint32_t THREE_WAY_VALVE_PROTECTION_DELTA_TEMPERATURE_C = 5.0f;
+// During DHW, Tc above the maximum supply temperature of zone 1 for this time means the valve does not keep the
+// DHW water out of the heating circuit: TO04.
 static const uint32_t THREE_WAY_VALVE_PROTECTION_HIGH_TEMPERATURE_TIME_S = 2 * 60;
-static const float THREE_WAY_VALVE_PROTECTION_TUO_TC_THRESHOLD_C = 5.0f;
+// A zone supply above its maximum supply temperature for this time while heating raises TO11.
+static const uint32_t MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S = 60;
+// When Tc is already above the maximum as the DHW run starts, it must rise this much above its lowest value of the
+// run (the heating water cools down with the valve on DHW).
+static const float THREE_WAY_VALVE_PROTECTION_START_MARGIN_C = 3.0f;
 
 // Water delta-T safety check: the difference across the plate heat exchanger, in the direction the unit heats or
 // cools the water (heating and DHW: Tuo - Tui, cooling: Tui - Tuo), may not stay above this limit for
@@ -148,6 +155,9 @@ static const uint32_t PUMP_STOP_TIMEOUT_S = 2 * 60;
 static const uint32_t BACKUP_HEATER_LOOKAHEAD_S = 2 * 60;
 static const uint32_t BACKUP_HEATER_PREDICTION_SETTLE_TIME_S = 5 * 60;
 static const uint32_t BACKUP_HEATER_OFF_SETTLE_TIME_S = 2 * 60;
+// The backup heater boost after a defrost only bridges the defrost dip: it ends once the control temperature is back
+// at its value from the defrost start, and at the latest after this time.
+static const uint32_t DEFROST_BACKUP_HEATER_BOOST_MAX_S = 15 * 60;
 static const uint32_t DHW_BACKUP_HEATER_GRACE_PERIOD_S = 10 * 60;
 
 // Dhw
@@ -166,6 +176,7 @@ static const uint32_t WORKING_MODE_STANDBY = 0;
 static const uint32_t WORKING_MODE_COOLING = 1;
 static const uint32_t WORKING_MODE_HEATING = 2;
 static const uint32_t WORKING_MODE_MAINTENANCE = 3;
+static const uint32_t WORKING_MODE_FORCED_DEFROST = 4;
 
 
 // ============================================================================
@@ -200,3 +211,42 @@ static const uint32_t DEAERATION_SHORT_LOW_SPEED_DURATION_S = 30;
 static const uint32_t DEAERATION_EXTENDED_CYCLES = 5;
 static const uint32_t DEAERATION_EXTENDED_HIGH_SPEED_DURATION_S = 2 * 60;
 static const uint32_t DEAERATION_EXTENDED_LOW_SPEED_DURATION_S = 60;
+
+// ============================================================================
+// CUSTOM DEFROST
+// ============================================================================
+
+// Defrost control mode (EEPROM 3274) select indices
+static const uint32_t DEFROST_CONTROL_BY_MASTER = 0;
+static const uint32_t DEFROST_CONTROL_BY_OUTDOOR_UNIT = 1;
+
+// Custom defrost mode select indices
+static const uint32_t CUSTOM_DEFROST_MODE_OUTDOOR_UNIT = 0;
+static const uint32_t CUSTOM_DEFROST_MODE_OPENAMBER = 1;
+
+// The coil must stay below CUSTOM_DEFROST_INTERVAL_TP_C this long before a defrost is requested.
+static const uint32_t CUSTOM_DEFROST_CONFIRM_S = 3 * 60;
+// No defrost above this outdoor temperature.
+static const float CUSTOM_DEFROST_MAX_TA_C = 7.0f;
+// After the adaptive interval a coil below this temperature defrosts.
+static const float CUSTOM_DEFROST_INTERVAL_TP_C = -2.0f;
+// Time the outdoor unit gets to raise 2118 after working mode 4 was written; without it error TO10 is raised.
+static const uint32_t CUSTOM_DEFROST_CONFIRM_TIMEOUT_S = 120;
+// After a forced defrost the outdoor unit only accepts a new one after 30 min compressor time.
+static const uint32_t CUSTOM_DEFROST_OUTDOOR_UNIT_LOCK_S = 30 * 60;
+// Interval between defrosts adapts to the duration of the last defrost, like the outdoor unit's Smart mode.
+// The maximum is also the safety net: after it a coil below CUSTOM_DEFROST_INTERVAL_TP_C always defrosts.
+static const uint32_t CUSTOM_DEFROST_INTERVAL_MAX_MIN = 120;
+// With a valid humidity the ice counter decides; this long compressor time is only an emergency limit, for a sensor
+// that gives a valid but wrong value.
+static const uint32_t CUSTOM_DEFROST_HUMIDITY_EMERGENCY_MIN = 4 * 60;
+// The coil 10 min above this temperature (compressor running or stopped): the frost has melted, the ice counter goes to 0
+// (binary sensor custom_defrost_frost_melted).
+static const float CUSTOM_DEFROST_ICE_MELT_TP_C = 1.0f;
+static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_UP_MIN = 20;
+static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_DOWN_MIN = 10;
+// The 2118 time of a forced defrost (no pre-phase) shows the amount of ice. On 27/28 Nov 2026 (camera): no frost
+// 2:14-2:30, light frost 2:45-3:30, clearly white 3:45-4:15. Up to 3 min is short (+20 min). Over 5 min means
+// more ice than the heaviest frost seen then, so the interval was too long (-10 min).
+static const uint32_t CUSTOM_DEFROST_SHORT_DEFROST_S = 3 * 60;
+static const uint32_t CUSTOM_DEFROST_LONG_DEFROST_S = 5 * 60;

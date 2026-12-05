@@ -132,6 +132,12 @@ def clean_system(openamber):
     openamber.set_time("silent_mode_end_time", 7, 0, 0)
     openamber.set_switch("legio_enabled_switch", True)
     openamber.set_switch("reset_start_timeout_errors_switch", True)
+    # Simulated BLE sensors (mock/ble_mock.yaml): Bluetooth off, sources back to their defaults.
+    openamber.set_switch("ble_enabled_switch", False)
+    openamber.set_select("room_temperature_source_select", "Tr")
+    openamber.set_select("outdoor_humidity_source_select", "Geen")
+    openamber.set_number("mock_ble_1_temperature", 5.0)
+    openamber.set_number("mock_ble_1_humidity", 85.0)
     openamber.set_switch("mixing_valve_zone1_enabled", False)
     openamber.set_switch("mixing_valve_zone2_enabled", False)
     openamber.set_binary_sensor("external_heat_demand_wired", False)
@@ -145,6 +151,9 @@ def clean_system(openamber):
     openamber.set_number("backup_heater_degmin_threshold", 40.0)
     openamber.set_number("mock_compressor_frequency_override", -1.0)
     openamber.set_sensor("model_identification_1", 150.0)
+    openamber.set_select("defrost_control_select", "Buitenunit")
+    openamber.set_sensor("evaporation_temperature_tp", 5.0)
+    openamber.set_sensor("evaporating_temperature_te", 2.0)
     # Reset heating curves to their numbers.yaml defaults so curve edits in one test do not
     # silently change the setpoint (and with it the start/stop behaviour) of later tests.
     for anchor, z1, z2 in (("m10", 35.0, 30.0), ("0", 30.0, 28.0), ("p5", 28.0, 26.0),
@@ -181,6 +190,8 @@ def clean_system(openamber):
     openamber.set_select("heat_cool_control_temperature_source_select", "CV-aanvoer (Tc)")
     openamber.set_climate("pid_heat_temperature_control", target_temperature=30.0)
     openamber.set_number("compressor_stop_delta_heating", 2.0)
+    openamber.set_number("max_supply_temperature_zone1", 50.0)
+    openamber.set_number("max_supply_temperature_zone2", 50.0)
     openamber.set_number("cooling_setpoint_number", 18.0)
     openamber.set_select("sg_ready_mode_select", "Normaal")
     openamber.set_select("dhw_compressor_mode", "Maximaal")

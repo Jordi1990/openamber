@@ -606,6 +606,24 @@
             format: "%.0f°C"
             args: ['x']
 
+- id: !extend max_supply_temperature_zone1
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_max_supply_z1_val
+          text:
+            format: "%.0f°C"
+            args: ['x']
+
+- id: !extend max_supply_temperature_zone2
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_max_supply_z2_val
+          text:
+            format: "%.0f°C"
+            args: ['x']
+
 - id: !extend dhw_restart_dhw_delta
   on_value:
     then:
@@ -852,3 +870,24 @@
           text:
             format: "%.0f rpm"
             args: ['x']
+
+# ── Geavanceerd: Defrost ──
+- id: !extend custom_defrost_min_runtime
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_custom_defrost_min_runtime_val
+          text:
+            format: "%.0f min"
+            args: ['x']
+
+- id: !extend custom_defrost_ice_threshold
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_custom_defrost_ice_threshold_val
+          text: !lambda |-
+            if (x <= 0.0f) return std::string(oa_tr("Uit"));
+            char buf[24];
+            snprintf(buf, sizeof(buf), "%.0f Pa·h", x);
+            return std::string(buf);

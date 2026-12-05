@@ -1170,7 +1170,7 @@
               }
     - lambda: |-
         if (!lv_obj_has_flag(id(page_system), LV_OBJ_FLAG_HIDDEN)) {
-          if (id(service_update_install_in_progress)) {
+          if (id(service_update_install_in_progress) || id(service_update_failed)) {
             lv_obj_remove_flag(id(service_update_progress_overlay), LV_OBJ_FLAG_HIDDEN);
           } else {
             lv_obj_add_flag(id(service_update_progress_overlay), LV_OBJ_FLAG_HIDDEN);
@@ -1244,6 +1244,8 @@
           {oa_tr("TO07 - Compressor onverwacht gestopt"), oa_tr("De buitenunit stopte de compressor zelf terwijl OpenAmber hem liet draaien. De regeling is gestopt. Controleer beveiligingen, voeding en de Modbus-verbinding met de buitenunit en reset daarna de fout."), id(error_compressor_unexpected_stop).state},
           {oa_tr("TO08 - Temperatuurverschil Tuo-Tui te groot"), oa_tr("Het temperatuurverschil over de platenwisselaar (Tuo-Tui) bleef 60 seconden boven de grens (15 °C bij verwarmen en tapwater, 8 °C bij koelen). De regeling is gestopt. Controleer de flow (pomp, filter, lucht, kranen) en reset daarna de fout."), id(error_water_delta_t_too_high).state},
           {oa_tr("TO09 - Geen flow bij draaiende compressor"), oa_tr("De flowschakelaar meldde geen flow terwijl de compressor draaide, langer dan de ingestelde vertraging. De regeling is gestopt. Controleer pomp P0, filter, lucht en de flowschakelaar en reset daarna de fout."), id(error_pump_flow_missing).state},
+          {oa_tr("TO10 - Defrost start timeout"), oa_tr("De buitenunit startte geen defrost binnen 120 seconden nadat OpenAmber erom vroeg. De regeling is gestopt. Controleer de Modbus-verbinding met de buitenunit, of zet de defrost controle op Buitenunit, en reset daarna de fout."), id(error_defrost_start_timeout).state},
+          {oa_tr("TO11 - Aanvoertemperatuur zone te hoog"), oa_tr("De aanvoertemperatuur van zone 1 of zone 2 bleef tijdens verwarmen 60 seconden boven de ingestelde maximale aanvoertemperatuur van die zone. De regeling is gestopt om bijvoorbeeld de vloerverwarming te beschermen. Controleer de stooklijn of het setpoint, de mengklep en de instellingen Maximale aanvoertemperatuur zone 1/2, en reset daarna de fout."), id(error_supply_temperature_too_high).state},
           {oa_tr("F13 - Storing sensor ruimtetemperatuur"), oa_tr("Storing sensor ruimtetemperatuur."), id(error_flag_f13).state},
           {oa_tr("B01 - Geen meting BLE-ruimtesensor"), oa_tr("De gekozen BLE-ruimtesensor heeft 10 minuten geen meting gestuurd. Controleer de batterij en het bereik van de sensor."), id(error_flag_b01).state},
           {oa_tr("F14 - Storing sensor tapwatertemperatuur"), oa_tr("Storing sensor tapwatertemperatuur."), id(error_flag_f14).state},
@@ -1264,7 +1266,9 @@
             id(error_three_way_valve_state_timeout).state ||
             id(error_inside_unit_failsafe).state ||
             id(error_water_delta_t_too_high).state ||
-            id(error_pump_flow_missing).state;
+            id(error_pump_flow_missing).state ||
+            id(error_defrost_start_timeout).state ||
+            id(error_supply_temperature_too_high).state;
 
         if (id(service_errors_reset_timeout_btn) != nullptr) {
           if (timeout_error_active) lv_obj_clear_flag(id(service_errors_reset_timeout_btn), LV_OBJ_FLAG_HIDDEN);
@@ -1397,7 +1401,7 @@
           lvgl::LvglComponent::lv_obj_set_state_value(id(service_pump_p2_switch_ui), LV_STATE_CHECKED, (id(pump_p2_relay_switch).state));
           lvgl::LvglComponent::lv_obj_set_state_value(id(service_dhw_pump_switch_ui), LV_STATE_CHECKED, (id(dhw_pump_relay_switch).state));
           lvgl::LvglComponent::lv_obj_set_state_value(id(service_backup_heater_relay_switch_ui), LV_STATE_CHECKED, (id(backup_heater_relay).state));
-          lvgl::LvglComponent::lv_obj_set_state_value(id(service_external_backup_heating_relay_switch_ui), LV_STATE_CHECKED, (id(external_backup_heating_relay).state));
+          lvgl::LvglComponent::lv_obj_set_state_value(id(service_cv_backup_relay_switch_ui), LV_STATE_CHECKED, (id(cv_backup_relay).state));
           lvgl::LvglComponent::lv_obj_set_state_value(id(service_crankcase_heater_switch_ui), LV_STATE_CHECKED, (id(compressor_crankcase_heater_manual_switch).state));
           lvgl::LvglComponent::lv_obj_set_state_value(id(service_bottom_plate_heater_switch_ui), LV_STATE_CHECKED, (id(bottom_plate_heater_manual_switch).state));
           id(update_service_valve_ui).execute();
@@ -1971,16 +1975,100 @@
           - globals.set:
               id: service_update_install_in_progress
               value: 'true'
+          - globals.set:
+              id: service_update_failed
+              value: 'false'
+          - globals.set:
+              id: service_update_attempt
+              value: '0'
+          - lambda: |-
+              // The ESP downloads the firmware itself, blocking the main loop until it is written or fails, so LVGL
+              // does not redraw by itself meanwhile. The update entity publishes the progress about once a second:
+              // draw the bar and the percentage right away from that callback.
+              static bool progress_hooked = false;
+              if (!progress_hooked) {
+                progress_hooked = true;
+                id(firmware_update).add_on_state_callback([]() {
+                  if (!id(service_update_install_in_progress)) return;
+                  const auto &info = id(firmware_update).update_info;
+                  if (id(firmware_update).state != update::UPDATE_STATE_INSTALLING || !info.has_progress) return;
+                  int percent = (int) info.progress;
+                  lv_bar_set_value(id(service_update_progress_bar), percent, LV_ANIM_OFF);
+                  lv_label_set_text(id(service_update_progress_status), str_sprintf(oa_tr("Downloaden... %d%%"), percent).c_str());
+                  lv_obj_send_event(id(service_update_progress_status), lvgl::lv_update_event, nullptr);
+                  lv_refr_now(nullptr);
+                });
+              }
+              lv_label_set_text(id(service_update_progress_title), oa_tr("Update wordt geinstalleerd"));
+              lv_obj_send_event(id(service_update_progress_title), lvgl::lv_update_event, nullptr);
+              lv_obj_add_flag(id(service_update_progress_close_button), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_remove_flag(id(service_update_progress_bar), LV_OBJ_FLAG_HIDDEN);
           - lvgl.widget.show:
               id: service_update_progress_overlay
-          - update.perform:
-              id: firmware_update
-          - delay: 10min
-          - globals.set:
-              id: service_update_install_in_progress
-              value: 'false'
-          - lvgl.widget.hide:
-              id: service_update_progress_overlay
+          # A failed download (e.g. a WiFi dropout) is retried; the update entity is available again after a failure.
+          - while:
+              condition:
+                lambda: 'return id(service_update_install_in_progress) && id(service_update_attempt) < FIRMWARE_UPDATE_ATTEMPTS;'
+              then:
+                - lambda: |-
+                    id(service_update_attempt) += 1;
+                    id(service_update_failures_before) = id(amber_ctrl).get_ota_failure_count();
+                    lv_bar_set_value(id(service_update_progress_bar), 0, LV_ANIM_OFF);
+                    std::string status = id(service_update_attempt) > 1
+                        ? str_sprintf(oa_tr("Download mislukt, opnieuw proberen (%d/%d)..."), id(service_update_attempt), FIRMWARE_UPDATE_ATTEMPTS)
+                        : std::string(oa_tr("Downloaden..."));
+                    lv_label_set_text(id(service_update_progress_status), status.c_str());
+                    lv_obj_send_event(id(service_update_progress_status), lvgl::lv_update_event, nullptr);
+                    // Show the text before the download blocks the main loop.
+                    lv_refr_now(nullptr);
+                - update.perform:
+                    id: firmware_update
+                # On success the ESP reboots. Otherwise the update entity leaves INSTALLING (failed, or nothing to
+                # install) or the OTA failure count goes up; the timeout only guards against a hanging install.
+                - wait_until:
+                    condition:
+                      lambda: |-
+                        return id(firmware_update).state != update::UPDATE_STATE_INSTALLING ||
+                               (int) id(amber_ctrl).get_ota_failure_count() != id(service_update_failures_before);
+                    timeout: 10min
+                - if:
+                    condition:
+                      lambda: 'return (int) id(amber_ctrl).get_ota_failure_count() != id(service_update_failures_before);'
+                    then:
+                      - logger.log:
+                          level: WARN
+                          format: "Firmware update attempt %d of %d failed"
+                          args: ['id(service_update_attempt)', 'FIRMWARE_UPDATE_ATTEMPTS']
+                      - if:
+                          condition:
+                            lambda: 'return id(service_update_attempt) < FIRMWARE_UPDATE_ATTEMPTS;'
+                          then:
+                            - delay: 5s
+                          else:
+                            - globals.set:
+                                id: service_update_failed
+                                value: 'true'
+                            - globals.set:
+                                id: service_update_install_in_progress
+                                value: 'false'
+                    else:
+                      - globals.set:
+                          id: service_update_install_in_progress
+                          value: 'false'
+          - if:
+              condition:
+                lambda: 'return id(service_update_failed);'
+              then:
+                - lambda: |-
+                    lv_label_set_text(id(service_update_progress_title), oa_tr("Update mislukt"));
+                    lv_obj_send_event(id(service_update_progress_title), lvgl::lv_update_event, nullptr);
+                    lv_label_set_text(id(service_update_progress_status), oa_tr("De firmware kon niet worden gedownload. De WiFi-verbinding is waarschijnlijk te zwak. Probeer het later opnieuw."));
+                    lv_obj_send_event(id(service_update_progress_status), lvgl::lv_update_event, nullptr);
+                    lv_obj_add_flag(id(service_update_progress_bar), LV_OBJ_FLAG_HIDDEN);
+                    lv_obj_remove_flag(id(service_update_progress_close_button), LV_OBJ_FLAG_HIDDEN);
+              else:
+                - lvgl.widget.hide:
+                    id: service_update_progress_overlay
 
 # Restore the confirm dialog to its two-button layout.
 - id: service_confirm_reset_layout
@@ -2072,4 +2160,65 @@
           } else {
             lv_obj_add_flag(crumbs[m], LV_OBJ_FLAG_HIDDEN);
           }
+        }
+
+# The outdoor unit's EEPROM defrost settings only matter when it controls the defrost; the rest only with OpenAmber.
+- id: update_defrost_tiles_ui
+  mode: queued
+  max_runs: 2
+  then:
+    - lambda: |-
+        bool openamber = id(defrost_control_select).active_index().value_or(0) == CUSTOM_DEFROST_MODE_OPENAMBER;
+        auto set_hidden = [](lv_obj_t *obj, bool hidden) {
+          if (hidden) lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+          else lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        };
+        set_hidden(id(defrost_stab_start_temps), openamber);
+        set_hidden(id(defrost_stab_end), openamber);
+        set_hidden(id(set_custom_defrost_min_runtime_row), !openamber);
+        set_hidden(id(defrost_stab_vocht), !openamber);
+        set_hidden(id(defrost_stab_status), !openamber);
+        set_hidden(id(set_custom_defrost_humidity_source_row), !openamber);
+
+- id: update_custom_defrost_runtime_ui
+  mode: queued
+  max_runs: 2
+  then:
+    - lambda: |-
+        float runtime = id(custom_defrost_runtime_sensor).state;
+        float interval = id(custom_defrost_interval_sensor).state;
+        lv_label_set_text_fmt(id(set_custom_defrost_runtime_val), "%d / %d min",
+                              std::isnan(runtime) ? 0 : (int) runtime,
+                              std::isnan(interval) ? 35 : (int) interval);
+
+- id: update_custom_defrost_humidity_ui
+  mode: queued
+  max_runs: 2
+  then:
+    - lambda: |-
+        // Without a chosen BLE humidity sensor the source dropdown (Algemeen) and the humidity settings are disabled.
+        int source = id(custom_defrost_humidity_source_state);
+        auto set_enabled = [](lv_obj_t *row, bool enabled) {
+          std::function<void(lv_obj_t *)> apply = [&](lv_obj_t *obj) {
+            lvgl::LvglComponent::lv_obj_set_state_value(obj, LV_STATE_DISABLED, !enabled);
+            for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++)
+              apply(lv_obj_get_child(obj, i));
+          };
+          apply(row);
+          lv_obj_set_style_opa(row, enabled ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
+        };
+        set_enabled(id(set_custom_defrost_humidity_source_row), source > 0);
+        lv_obj_t *rows[3] = {
+          id(set_custom_defrost_humidity_value_row),
+          id(set_custom_defrost_ice_threshold_row),
+          id(set_custom_defrost_ice_load_row)
+        };
+        for (lv_obj_t *row : rows)
+          set_enabled(row, source == 2);
+
+        float rh = id(outdoor_humidity).state;
+        if (std::isnan(rh)) {
+          lv_label_set_text(id(set_custom_defrost_humidity_value_val), oa_tr("Geen meting"));
+        } else {
+          lv_label_set_text_fmt(id(set_custom_defrost_humidity_value_val), "%d%%", (int) roundf(rh));
         }

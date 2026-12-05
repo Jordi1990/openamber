@@ -84,6 +84,16 @@ binary_sensor:
     then:
       - script.execute: schedule_send_errors_realtime
 
+- id: !extend error_defrost_start_timeout
+  on_state:
+    then:
+      - script.execute: schedule_send_errors_realtime
+
+- id: !extend error_supply_temperature_too_high
+  on_state:
+    then:
+      - script.execute: schedule_send_errors_realtime
+
 script:
 - id: fetch_analytics_device_id
   then:
@@ -95,6 +105,8 @@ script:
               url: !lambda |-
                 return "http://openamber.nl/api/devices/by-mac/" + id(mac_address).state + "/device-id";
               capture_response: true
+              # Runs on the main loop: keep it short, also with the longer global timeout for firmware downloads.
+              timeout: 5s
               on_response:
                 then:
                   - if:
@@ -301,6 +313,8 @@ script:
 
           root["ok"] = !id(outdoor_unit_optimizations_enabled).state;
           root["ol"] = id(eebus_enabled_switch).state;
+          root["om"] = id(max_supply_temperature_zone1).state;
+          root["on"] = id(max_supply_temperature_zone2).state;
 
 - id: send_modes
   then:
@@ -381,6 +395,11 @@ script:
           root["zb"] = id(pump_p0_pid_kd).state;
           root["zc"] = id(pump_p0_pid_defrost_pwm).state;
 
+          root["zd"] = id(defrost_control_select).active_index().value_or(0);
+          root["zi"] = !std::isnan(id(outdoor_humidity).state);
+          root["zj"] = id(custom_defrost_min_runtime).state;
+          root["zl"] = id(custom_defrost_ice_threshold).state;
+
 - id: send_telemetry_1
   then:
     - tiny_mqtt.publish_json:
@@ -393,7 +412,8 @@ script:
           root["td"] = id(dhw_demand_active_sensor).state;
 
           root["te"] = id(current_setpoint).state;
-          root["tf"] = id(room_temperature).state;
+          // The room temperature the thermostat uses: Modbus Tr, or the BLE sensor on displays that select one.
+          root["tf"] = id(${room_temperature_source}).state;
           root["tg"] = id(temperature_outside_ta).state;
 
           root["ti"] = id(dhw_temperature_tw_sensor).state;
@@ -424,6 +444,9 @@ script:
 
           root["ui"] = id(current_compressor_frequency).state;
           root["uj"] = id(compressor_setpoint_frequency).state;
+
+          root["uk"] = id(evaporating_temperature_te).state;
+          root["ul"] = id(outdoor_ta_minus_te).state;
 
 - id: send_telemetry_3
   then:
@@ -478,6 +501,55 @@ script:
           root["yc"] = id(system_heap_fragmentation).state;
           root["yd"] = id(system_heap_max_block).state;
           root["ye"] = id(water_flow_rate).state;
+          // Experimental diagnostic readings; unavailable values encode as null.
+          root["yf"] = id(pump_feedback_1221_raw).state;
+          root["yg"] = id(experimental_flow_high).state;
+          root["yh"] = id(experimental_flow_medium_low).state;
+
+          root["yq"] = id(custom_defrost_status).state;
+          root["yr"] = id(custom_defrost_runtime_sensor).state;
+          root["yj"] = id(custom_defrost_last_duration).state;
+          root["yl"] = id(custom_defrost_interval_sensor).state;
+          root["yn"] = id(outdoor_humidity).state;
+          root["yp"] = id(custom_defrost_ice_load_sensor).state;
+
+# One message per defrost, sent by the custom defrost controller when 2118 drops. Not retained: it is an event.
+- id: send_defrost_event
+  mode: queued
+  max_runs: 3
+  parameters:
+    source: int
+    total_s: float
+    execution_s: float
+    melt_s: float
+    energy_kj: float
+    ta: float
+    tp: float
+    humidity: float
+    runtime_min: float
+    ice_load: float
+  then:
+    - if:
+        condition:
+          - switch.is_on: analytics_enabled_switch
+        then:
+          - tiny_mqtt.publish_json:
+              topic: !lambda 'return id(analytics_topic);'
+              retain: false
+              payload: |-
+                root["ts"] = id(my_time).timestamp_now();
+                root["dfa"] = source;
+                root["dfb"] = total_s;
+                root["dfc"] = execution_s;
+                root["dfd"] = melt_s;
+                root["dfe"] = energy_kj;
+                root["dff"] = ta;
+                root["dfg"] = tp;
+                root["dfi"] = humidity;
+                root["dfk"] = runtime_min;
+                root["dfp"] = ice_load;
+                root["dfn"] = id(defrost_control_select).active_index().value_or(0);
+                root["dfo"] = id(outside_unit_program_version).state;
 
 - id: schedule_send_errors_realtime
   mode: restart
@@ -499,7 +571,7 @@ script:
                 root["e2119"] = (uint16_t) id(error_register_2119_raw).state;
                 root["e2120"] = (uint16_t) id(error_register_2120_raw).state;
                 root["e2121"] = (uint16_t) id(error_register_2121_raw).state;
-                // OpenAmber's own errors, one bit per error: bit 0 = TO01 ... bit 8 = TO09. Only append bits.
+                // OpenAmber's own errors, one bit per error: bit 0 = TO01 ... bit 10 = TO11. Only append bits.
                 const binary_sensor::BinarySensor *oa_errors[] = {
                   id(error_pump_start_timeout),             // TO01
                   id(error_compressor_start_timeout),       // TO02
@@ -509,7 +581,9 @@ script:
                   id(error_inside_unit_failsafe),           // TO06
                   id(error_compressor_unexpected_stop),     // TO07
                   id(error_water_delta_t_too_high),         // TO08
-                  id(error_pump_flow_missing)               // TO09
+                  id(error_pump_flow_missing),              // TO09
+                  id(error_defrost_start_timeout),          // TO10
+                  id(error_supply_temperature_too_high)     // TO11
                 };
                 uint16_t oa_error_bits = 0;
                 for (size_t i = 0; i < sizeof(oa_errors) / sizeof(oa_errors[0]); i++)

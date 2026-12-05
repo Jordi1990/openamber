@@ -49,6 +49,9 @@ private:
   float compressor_heat_pid_ = 0.0f;
   float compressor_cool_pid_ = 0.0f;
   float start_current_temperature_ = 0.0f;
+  // Control temperature at the start of the last defrost, and whether the backup heater runs as the boost after it.
+  float defrost_start_temperature_ = NAN;
+  bool defrost_boost_active_ = false;
   // Start of a hand-over from DHW (hot switch): hot DHW water is flushed out of the unit first.
   uint32_t hand_over_started_ms_ = 0;
   // Defrost on water from the DHW tank: true while the 3-way valve should be on the tank. The main component moves
@@ -64,6 +67,28 @@ private:
   // True between StartSecondaryPumpsIfNeeded() and StopSecondaryPumpsIfNeeded(): P1 runs and P2 follows the zone 2
   // heat demand, which can change while the controller stays in the same state.
   bool secondary_pumps_running_ = false;
+  // Since when a zone supply is above its maximum while heating (0: not above), for error TO11.
+  uint32_t max_supply_exceeded_since_ms_ = 0;
+
+  /// @brief Supply temperature of a zone: the mixed supply (Tv1/Tv2) with a mixing valve, otherwise Tc for zone 1.
+  /// Zone 2 only has its own supply with a mixing valve (zone 2 heat demand needs one): NAN without.
+  float GetZoneSupplyTemperature(int zone)
+  {
+    if (zone == 1)
+      return id(mixing_valve_zone1_enabled).state ? id(heat_cool_temperature_tv1).state : id(heat_cool_temperature_tc).state;
+    return id(mixing_valve_zone2_enabled).state ? id(heat_cool_temperature_tv2).state : NAN;
+  }
+
+  /// @brief Maximum supply temperature per zone (hard protection, e.g. of floor heating): true while heating with
+  /// the zone supply above the zone maximum. Not while cooling; during DHW the DHW controller checks Tc (TO04).
+  bool IsZoneAboveMaxSupply(int zone)
+  {
+    if (IsWorkingMode(WORKING_MODE_COOLING))
+      return false;
+    const float supply = GetZoneSupplyTemperature(zone);
+    const float maximum = zone == 1 ? id(max_supply_temperature_zone1).state : id(max_supply_temperature_zone2).state;
+    return !std::isnan(supply) && supply > maximum;
+  }
 
   void ApplyMixingValvePositions()
   {
@@ -471,6 +496,35 @@ private:
       pump_flow_missing_since_ms_ = 0;
     }
 
+    // Maximum supply temperature per zone: a zone supply (Tc, or Tv1/Tv2 with a mixing valve) above its maximum for
+    // MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S while the compressor or backup heater heats raises TO11 and stops. Not
+    // during the hand-over after a hot switch from DHW: the hot DHW water is flushed out of the unit then.
+    const int zone_above_max = IsZoneAboveMaxSupply(1) ? 1 : (IsZoneAboveMaxSupply(2) ? 2 : 0);
+    if (zone_above_max != 0 && state_ != HeatCoolState::IDLE &&
+        (compressor_controller_->IsRunning() || IsBackupHeaterActive()) && hand_over_started_ms_ == 0)
+    {
+      const uint32_t now = App.get_loop_component_start_time();
+      const float supply = GetZoneSupplyTemperature(zone_above_max);
+      const float maximum = zone_above_max == 1 ? id(max_supply_temperature_zone1).state : id(max_supply_temperature_zone2).state;
+      if (max_supply_exceeded_since_ms_ == 0)
+      {
+        max_supply_exceeded_since_ms_ = now;
+        ESP_LOGW("amber", "Safety check: zone %d supply temperature %.2f°C above its maximum %.2f°C, waiting %u s before shutdown.",
+                 zone_above_max, supply, maximum, (unsigned) MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S);
+      }
+      if ((now - max_supply_exceeded_since_ms_) >= MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S * 1000UL)
+      {
+        ESP_LOGE("amber", "Safety check: zone %d supply temperature %.2f°C above its maximum %.2f°C for %u s, stopping.",
+                 zone_above_max, supply, maximum, (unsigned) MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S);
+        id(error_supply_temperature_too_high).publish_state(true);
+        return true;
+      }
+    }
+    else
+    {
+      max_supply_exceeded_since_ms_ = 0;
+    }
+
     // Tuo-Tui difference in the direction the unit heats or cools the water. While heating, Tuo below Tui is the
     // defrost itself (the plate heat exchanger briefly acts as evaporator), and its dip can last a few readings
     // after the defrost ends: that is no reason to stop.
@@ -541,7 +595,9 @@ public:
     TurnOffBackupHeater();
     StopPumps();
     CloseMixingValves();
-    // Safety stop: leave heating/cooling at once, also during a defrost.
+    // Safety stop: leave heating/cooling at once, also during a defrost. Drop an open defrost request first so it
+    // does not write heating back after the standby.
+    custom_defrost_->AbortRequest();
     SetWorkingMode(WORKING_MODE_STANDBY);
     defrost_from_dhw_tank_ = false;
     SetNextState(HeatCoolState::IDLE);
@@ -649,6 +705,7 @@ public:
     start_current_temperature_ = 0.0f;
     pump_flow_missing_since_ms_ = 0;
     water_delta_t_exceeded_since_ms_ = 0;
+    max_supply_exceeded_since_ms_ = 0;
     pump_controller_->AdoptRunningPump();
     const bool cooling = IsWorkingMode(WORKING_MODE_COOLING);
 
@@ -875,8 +932,18 @@ public:
         ResetAccumulatedDegMin();
         break;
 
+      case HeatCoolState::DEFROSTING:
+        defrost_start_temperature_ = GetControlTemperature();
+        break;
+
       default:
         break;
+    }
+
+    // The defrost boost lasts for one backup heater cycle only.
+    if (new_state != HeatCoolState::WAIT_BACKUP_HEATER_RUNNING && new_state != HeatCoolState::BACKUP_HEATER_RUNNING)
+    {
+      defrost_boost_active_ = false;
     }
   }
 
@@ -1111,6 +1178,12 @@ public:
           break;
         }
 
+        // Forced defrost requested (custom defrost): keep the compressor running until 2118 rises.
+        if (custom_defrost_->IsRequestActive())
+        {
+          break;
+        }
+
         if (compressor_controller_->HasPassedMinOnTime() || IsControlledStopRequested())
         {
           if(ShouldStopCompressor())
@@ -1251,6 +1324,23 @@ public:
           break;
         }
 
+        // The boost after a defrost only recovers the defrost dip: stop once the control temperature is back at its
+        // value from the defrost start, or after the maximum boost time. When the compressor still cannot keep up,
+        // the degree/minutes switch the backup heater on again.
+        if (defrost_boost_active_ && !id(emergency_mode_enabled).state)
+        {
+          const bool recovered = !std::isnan(defrost_start_temperature_) && current_temperature >= defrost_start_temperature_;
+          const bool max_time_reached = App.get_loop_component_start_time() - backup_heater_start_time_ms_ >= DEFROST_BACKUP_HEATER_BOOST_MAX_S * 1000UL;
+          if (recovered || max_time_reached)
+          {
+            ESP_LOGI("amber", "Disabling defrost boost backup heater (%s, %.2f°C, %.2f°C at defrost start).",
+                     recovered ? "temperature recovered" : "maximum boost time reached", current_temperature, defrost_start_temperature_);
+            TurnOffBackupHeater();
+            LeaveStateAndSetNextStateAfterWaitTime(HeatCoolState::COMPRESSOR_RUNNING, BACKUP_HEATER_OFF_SETTLE_TIME_S * 1000UL);
+            break;
+          }
+        }
+
         if(!id(emergency_mode_enabled).state)
         {
           uint32_t now = App.get_loop_component_start_time();
@@ -1291,6 +1381,14 @@ public:
           }
           break;
         }
+
+        // The backup heater supplements the compressor, so the compressor runs at its maximum allowed mode meanwhile
+        // (one step per frequency change interval). The outdoor unit sets the frequency itself during a defrost, and
+        // emergency mode never runs the compressor.
+        if (compressor_controller_->IsCommanded() && !id(defrost_running_sensor).state && !id(emergency_mode_enabled).state)
+        {
+          compressor_controller_->ApplyCompressorMode(GetMaxAllowedCompressorMode());
+        }
         break;
       }
 
@@ -1321,9 +1419,10 @@ public:
 
         if (id(temperature_outside_ta_avg_1h).state <= id(defrost_backup_heater_boost_temperature_sensor).state && !requested_to_stop_)
         {
-          ESP_LOGI("amber", "Defrost ended, enabling backup heater as configured for outside temperature %.2f°C to boost temperature back to setpoint.", id(temperature_outside_ta_avg_1h).state);
+          ESP_LOGI("amber", "Defrost ended, enabling backup heater as configured for outside temperature %.2f°C to recover the defrost dip.", id(temperature_outside_ta_avg_1h).state);
           TurnOnBackupHeater();
           SetNextState(HeatCoolState::WAIT_BACKUP_HEATER_RUNNING);
+          defrost_boost_active_ = true;
         }
         else
         {

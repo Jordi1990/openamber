@@ -318,6 +318,8 @@ switch:
         id(error_inside_unit_failsafe).publish_state(false);
         id(error_water_delta_t_too_high).publish_state(false);
         id(error_pump_flow_missing).publish_state(false);
+        id(error_defrost_start_timeout).publish_state(false);
+        id(error_supply_temperature_too_high).publish_state(false);
     - switch.turn_off: reset_start_timeout_errors_switch
 
 - platform: template
@@ -328,10 +330,7 @@ switch:
   on_state: 
     then:
     - switch.control:
-        id: backup_heater_stage_1
-        state: !lambda return x;
-    - switch.control:
-        id: backup_heater_stage_2
+        id: backup_heater_element_relay
         state: !lambda return x;
 
 # Externe warm-/koudevraag: set by Home Assistant or another external controller. They keep their
@@ -562,19 +561,19 @@ switch:
   id: maintenance_cv_hybride_backup_relay_proxy
   name: "CV Hybride backup relais (Onderhoud)"
   lambda: |-
-    return id(external_backup_heating_relay).state;
+    return id(cv_backup_relay).state;
   turn_on_action:
     - if:
         condition:
           lambda: 'return id(amber_ctrl).is_maintenance_state();'
         then:
-          - switch.turn_on: external_backup_heating_relay
+          - switch.turn_on: cv_backup_relay
   turn_off_action:
     - if:
         condition:
           lambda: 'return id(amber_ctrl).is_maintenance_state();'
         then:
-          - switch.turn_off: external_backup_heating_relay
+          - switch.turn_off: cv_backup_relay
   disabled_by_default: true
   entity_category: config
   web_server:

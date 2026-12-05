@@ -20,6 +20,18 @@ update:
     name: Firmware Update
 
 sensor:
+  - platform: template
+    id: pump_feedback_1221_raw
+    name: "Pomp P0 PWM-terugmelding (1221 raw)"
+    accuracy_decimals: 0
+    state_class: measurement
+    entity_category: diagnostic
+    lambda: |-
+      if (id(pump_feedback_1221_raw).has_state()) return id(pump_feedback_1221_raw).state;
+      return 250.0f;
+    update_interval: 15s
+    web_server:
+      sorting_group_id: diagnostic
   # Simulator only: duration of the last graph page redraw, for the redraw time test.
   - platform: template
     id: graph_redraw_time
@@ -175,6 +187,20 @@ sensor:
     lambda: |-
       if (id(temperature_outside_ta).has_state()) return id(temperature_outside_ta).state;
       return 7.2f;
+    update_interval: 5s
+  - platform: template
+    id: evaporation_temperature_tp
+    name: "Verdampingstemperatuur (Tp)"
+    lambda: |-
+      if (id(evaporation_temperature_tp).has_state()) return id(evaporation_temperature_tp).state;
+      return 5.0f;
+    update_interval: 5s
+  - platform: template
+    id: evaporating_temperature_te
+    name: "Evaporating Temperature"
+    lambda: |-
+      if (id(evaporating_temperature_te).has_state()) return id(evaporating_temperature_te).state;
+      return 2.0f;
     update_interval: 5s
   - platform: template
     id: outdoor_temperature_tp_sensor
@@ -457,6 +483,17 @@ binary_sensor:
     name: "SG Ready B actief"
 
 number:
+  - platform: template
+    id: mock_update_progress
+    # Simulator only: the download progress (%) the update entity publishes while installing.
+    optimistic: true
+    min_value: 0
+    max_value: 100
+    step: 1
+    initial_value: 0
+    on_value:
+      then:
+        - lambda: 'id(firmware_update).set_mock_progress(x);'
   - platform: template
     id: mock_compressor_frequency_override
     # Simulator only: forces the reported compressor frequency, -1 = off.
@@ -821,6 +858,18 @@ switch:
       - lambda: 'id(firmware_update).set_mock_check_fails(true);'
     turn_off_action:
       - lambda: 'id(firmware_update).set_mock_check_fails(false);'
+  # Simulator only: firmware installs fail (as a download that times out on a weak WiFi signal).
+  - platform: template
+    id: mock_update_install_fails
+    optimistic: true
+    turn_on_action:
+      - lambda: |-
+          id(firmware_update).set_mock_install_fails([]() {
+            id(amber_ctrl).on_ota_started();
+            id(amber_ctrl).on_ota_finished(false);
+          });
+    turn_off_action:
+      - lambda: 'id(firmware_update).set_mock_install_fails(nullptr);'
   - platform: template
     id: mock_reset_outside_temperature_average
     # Simulator only: restarts the averaged Ta, so the next Ta value becomes the new average.
@@ -857,16 +906,16 @@ switch:
     name: "Initialize relay"
     optimistic: true
   - platform: template
-    id: backup_heater_stage_1
-    name: "Backup heater stage 1"
+    id: backup_heater_element_relay
+    name: "Backup element relais"
     optimistic: true
   - platform: template
-    id: backup_heater_stage_2
-    name: "Backup heater stage 2"
+    id: boiler_element_relay
+    name: "Boiler element relay"
     optimistic: true
   - platform: template
-    id: external_backup_heating_relay
-    name: "Externe bijverwarming relais"
+    id: cv_backup_relay
+    name: "CV backup relais"
     optimistic: true
     turn_on_action: []
     turn_off_action: []
@@ -889,6 +938,14 @@ switch:
     turn_on_action:
       - lambda: 'id(amber_ctrl).simulate_restart();'
       - switch.turn_off: mock_simulate_esp_restart
+    turn_off_action: []
+  - platform: template
+    id: mock_reset_custom_defrost_interval
+    # Simulator only: puts the adaptive custom defrost interval back on the minimum (tests start from there).
+    optimistic: true
+    turn_on_action:
+      - lambda: 'id(custom_defrost_interval_min) = 0;'
+      - switch.turn_off: mock_reset_custom_defrost_interval
     turn_off_action: []
   # Simulator only: call the same controller hooks as the ota on_begin / on_progress / on_error callbacks.
   - platform: template
@@ -993,7 +1050,16 @@ select:
       - "Koelen"
       - "Verwarmen"
       - "Onderhoud"
+      - "Geforceerde defrost"
     initial_option: "Verwarmen"
+  - platform: template
+    id: defrost_control_mode_select
+    name: "Defrost regie buitenunit"
+    optimistic: true
+    options:
+      - "Master"
+      - "Buitenunit"
+    initial_option: "Buitenunit"
   - platform: template
     id: bottomplate_heater_mode
     name: "Bodemplaat verwarmingsmodus"
@@ -1008,6 +1074,20 @@ script:
   - id: fetch_analytics_device_id
     then: []
   - id: send_analytics
+    then: []
+  # Analytics is not part of the simulator; same parameters as core/analytics_scripts.yaml.
+  - id: send_defrost_event
+    parameters:
+      source: int
+      total_s: float
+      execution_s: float
+      melt_s: float
+      energy_kj: float
+      ta: float
+      tp: float
+      humidity: float
+      runtime_min: float
+      ice_load: float
     then: []
   - id: dump_eeprom_parameters
     then: []

@@ -1,4 +1,5 @@
 import json
+import math
 import socket
 import time
 from typing import Any, Callable, Dict, Optional
@@ -115,8 +116,9 @@ class OpenAmberClient:
         return str(w.get("text", ""))
 
     def set_sensor(self, sensor_id: str, value: float) -> bool:
-        """Publish a new float state to a sensor."""
-        res = self.send_cmd({"cmd": "set_sensor", "id": sensor_id, "value": float(value)})
+        """Publish a new float state to a sensor. NaN is sent as null and published as NAN (unavailable)."""
+        value = float(value)
+        res = self.send_cmd({"cmd": "set_sensor", "id": sensor_id, "value": None if math.isnan(value) else value})
         return self._check_status(res, f"set_sensor({sensor_id}, {value})")
 
     def set_number(self, number_id: str, value: float) -> bool:

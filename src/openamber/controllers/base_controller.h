@@ -24,6 +24,7 @@
 #include "timing.h"
 #include "pump_controller.h"
 #include "compressor_controller.h"
+#include "custom_defrost_controller.h"
 
 using namespace esphome;
 
@@ -41,6 +42,7 @@ protected:
   uint32_t water_delta_t_exceeded_since_ms_ = 0;
   PumpController* pump_controller_;
   CompressorController* compressor_controller_;
+  CustomDefrostController* custom_defrost_ = nullptr;
 
   StateEnum wait_for_state_switch_state_;
   StateEnum unknown_state_;
@@ -95,9 +97,9 @@ protected:
       return id(backup_heater_active_sensor).state;
     }
 
-    // Report the commanded state of the external relay (holding register 1108) instead of
+    // Report the commanded state of the CV backup relay (holding register 1110) instead of
     // assuming it is on, so callers see the heater as inactive once it has been turned off.
-    return id(external_backup_heating_relay).state;
+    return id(cv_backup_relay).state;
   }
 
   void TurnOnBackupHeater()
@@ -109,7 +111,7 @@ protected:
     }
     else
     {
-      id(external_backup_heating_relay).turn_on();
+      id(cv_backup_relay).turn_on();
     }
   }
 
@@ -120,9 +122,9 @@ protected:
     {      
       id(backup_heater_relay).turn_off();
     }
-    else if(id(external_backup_heating_relay).state)
+    else if(id(cv_backup_relay).state)
     {
-      id(external_backup_heating_relay).turn_off();
+      id(cv_backup_relay).turn_off();
     }
   }
 
@@ -130,6 +132,16 @@ protected:
   {
     if(id(working_mode_switch).active_index().value() == working_mode)
     {
+      return;
+    }
+
+    // Writing the working mode during a forced defrost, or while it is requested, aborts it (the request then ends in
+    // TO10). The custom defrost controller restores heating itself, and the outdoor unit after a defrost.
+    // Standby is a stop and always goes through.
+    if(working_mode != WORKING_MODE_STANDBY && IsWorkingMode(WORKING_MODE_FORCED_DEFROST) &&
+       (id(defrost_active_sensor).state || custom_defrost_->IsRequestActive()))
+    {
+      ESP_LOGW("amber", "%s: not changing working mode while a forced defrost is requested or active.", LogTag());
       return;
     }
 
@@ -201,6 +213,11 @@ public:
   bool IsWorkingMode(int working_mode)
   {
     return id(working_mode_switch).active_index().value() == working_mode;
+  }
+
+  void SetCustomDefrostController(CustomDefrostController* custom_defrost)
+  {
+    custom_defrost_ = custom_defrost;
   }
 
   void Init()
