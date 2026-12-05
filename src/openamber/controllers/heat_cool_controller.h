@@ -62,6 +62,11 @@ private:
   float defrost_from_dhw_tank_start_tui_ = 0.0f;
   // The tank gave no heat during a defrost: not used again until a DHW run has heated it (OnDhwTankHeated).
   bool dhw_tank_cold_for_defrost_ = false;
+  // The defrost ended on the tank: when the valve goes back, the hot tank water is flushed as after a hot switch.
+  bool flush_tank_water_on_valve_return_ = false;
+  // Start of the 3-way valve's return to CV after using the tank (OnDhwTankValveReturned), 0 when none is pending.
+  // The zone pumps wait for its travel time.
+  uint32_t tank_valve_return_started_ms_ = 0;
   MixingValveActuator* mixing_valve_zone1_ = nullptr;
   MixingValveActuator* mixing_valve_zone2_ = nullptr;
   // True between StartSecondaryPumpsIfNeeded() and StopSecondaryPumpsIfNeeded(): P1 runs and P2 follows the zone 2
@@ -600,6 +605,7 @@ public:
     custom_defrost_->AbortRequest();
     SetWorkingMode(WORKING_MODE_STANDBY);
     defrost_from_dhw_tank_active_ = false;
+    flush_tank_water_on_valve_return_ = false;
     SetNextState(HeatCoolState::IDLE);
   }
 
@@ -608,6 +614,24 @@ public:
   bool IsDefrostFromDhwTankActive()
   {
     return defrost_from_dhw_tank_active_;
+  }
+
+  /// @brief Called by the main component when it has commanded the 3-way valve back to CV after using the DHW tank,
+  /// so the valve travel time counts from the actual command. The zone pumps wait for it. After a defrost that ended
+  /// on the tank, the hot tank water still in the unit is flushed into the heating circuit first, as after a hot
+  /// switch from DHW.
+  void OnDhwTankValveReturned()
+  {
+    // Not "| 1": the state machine checks these timers in this same pass, and a start time 1 ms in the future would
+    // read as elapsed.
+    const uint32_t loop_start = App.get_loop_component_start_time();
+    const uint32_t now = loop_start == 0 ? 1 : loop_start;
+    tank_valve_return_started_ms_ = now;
+    if (flush_tank_water_on_valve_return_)
+    {
+      flush_tank_water_on_valve_return_ = false;
+      hand_over_started_ms_ = now;
+    }
   }
 
   /// @brief Called once when a DHW run ends with the tank at its setpoint: the tank may be used for a defrost again.
@@ -961,11 +985,21 @@ public:
       UpdatePumpP2();
     }
 
-    // Hot switch from DHW: start the zone pumps once the 3-way valve has had its travel time to CV, also when the
-    // run continues in a backup heater state. P1 stays off during a defrost; DEFROSTING starts it afterwards.
-    if (hand_over_started_ms_ != 0 && !secondary_pumps_running_ && state_ != HeatCoolState::DEFROSTING &&
-        (id(heat_demand_active_sensor).state || id(frost_protection_stage2_active).state) &&
-        HasElapsedMs(hand_over_started_ms_, THREE_WAY_VALVE_SWITCH_TIME_S * 1000UL, now))
+    // After a hot switch from DHW or using the DHW tank for a defrost: start the zone pumps once the 3-way valve has
+    // had its travel time to CV, also when the run continues in a backup heater state. P1 stays off during a defrost;
+    // DEFROSTING starts it afterwards (at once when the valve is back by then).
+    bool tank_valve_returned = false;
+    if (tank_valve_return_started_ms_ != 0 &&
+        HasElapsedMs(tank_valve_return_started_ms_, THREE_WAY_VALVE_SWITCH_TIME_S * 1000UL, now))
+    {
+      tank_valve_return_started_ms_ = 0;
+      tank_valve_returned = true;
+    }
+    const bool hot_switch_valve_on_cv = hand_over_started_ms_ != 0 &&
+                                        HasElapsedMs(hand_over_started_ms_, THREE_WAY_VALVE_SWITCH_TIME_S * 1000UL, now);
+    if ((hot_switch_valve_on_cv || tank_valve_returned) && tank_valve_return_started_ms_ == 0 &&
+        !secondary_pumps_running_ && state_ != HeatCoolState::DEFROSTING &&
+        (id(heat_demand_active_sensor).state || id(frost_protection_stage2_active).state))
     {
       StartSecondaryPumpsIfNeeded();
     }
@@ -1407,13 +1441,15 @@ public:
         ResetMixingValvesIntegralTerm();
         if (defrost_from_dhw_tank_active_)
         {
-          // The valve goes back to CV now. As after a hot switch from DHW: the hot tank water still in the unit is
-          // flushed into the heating circuit, and the zone pumps start once the valve has had its travel time.
+          // The main component moves the valve back to CV and reports it (OnDhwTankValveReturned): the hot tank water
+          // is flushed into the heating circuit and the zone pumps start once the valve has had its travel time.
           defrost_from_dhw_tank_active_ = false;
-          hand_over_started_ms_ = now | 1;
+          flush_tank_water_on_valve_return_ = true;
         }
-        else
+        else if (tank_valve_return_started_ms_ == 0)
         {
+          // Not after a fallback from a cold tank while the valve is still on its way back: the zone pumps then
+          // start once it has had its travel time.
           StartSecondaryPumpsIfNeeded();
         }
 

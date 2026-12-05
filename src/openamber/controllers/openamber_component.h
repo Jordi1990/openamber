@@ -168,6 +168,8 @@ void OpenAmberComponent::update()
     else
     {
       id(dhw_pump_relay_switch).turn_off();
+      // The valve travel time (zone pumps, flushing the tank water) counts from this command.
+      heat_cool_controller_->OnDhwTankValveReturned();
     }
   }
 
@@ -651,6 +653,8 @@ void OpenAmberComponent::simulate_restart()
   defer_state_change_started_ms_ = 0;
   defer_state_change_duration_ms_ = 0;
   deferred_machine_state_ = State::UNKNOWN;
+  // A real restart starts with this false: the valve and the DHW pump relay keep their position for the resume.
+  defrost_on_dhw_tank_ = false;
   setup();
 }
 #endif

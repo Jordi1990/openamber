@@ -28,6 +28,7 @@ def tank_defrost_system(clean_system):
     clean_system.set_binary_sensor("defrost_active_sensor", False)
     clean_system.set_switch("defrost_from_dhw_tank_switch", False)
     clean_system.set_switch("dhw_enabled_switch", True)
+    clean_system.set_switch("pump_p1_enabled", False)
     clean_system.set_switch("heat_demand_switch", False)
 
 
@@ -164,11 +165,48 @@ def test_defrost_takes_heat_from_dhw_tank(tank_defrost_system):
     assert openamber.get_entity("error_active") is False
 
 
+def _advance_until_valve_on_heating_circuit(openamber, max_s=30):
+    """Advance in 1 s steps until the 3-way valve is commanded back to CV; return the seconds that took."""
+    for elapsed in range(1, max_s + 1):
+        openamber.advance_time(seconds=1, step_s=1)
+        openamber.step(ms=20)
+        if _on_heating_circuit(openamber):
+            return elapsed
+    raise AssertionError("3-way valve did not go back to the heating circuit")
+
+
+def test_zone_pumps_wait_for_valve_travel_after_tank_defrost(tank_defrost_system):
+    """After a defrost on the tank P1 starts once the valve has had its full travel time, counted from the moment
+    the valve is commanded back to CV (not from the end of the defrost one update earlier)."""
+    openamber = tank_defrost_system
+    openamber.set_switch("pump_p1_enabled", True)
+    openamber.set_switch("defrost_from_dhw_tank_switch", True)
+    _start_heating(openamber)
+
+    _start_defrost(openamber)
+    assert _on_tank(openamber)
+    assert openamber.get_entity("pump_p1_relay_switch") is False, "P1 is off during the defrost"
+    openamber.set_sensor("inlet_temperature_tui", 40.0)
+    openamber.set_sensor("outlet_temperature_tuo", 30.0)
+    openamber.advance_time(seconds=120, step_s=10)
+
+    openamber.set_binary_sensor("defrost_active_sensor", False)
+    _advance_until_valve_on_heating_circuit(openamber)
+    openamber.advance_time(seconds=56, step_s=1)
+    openamber.step(ms=50)
+    assert openamber.get_entity("pump_p1_relay_switch") is False, "P1 waits for the full valve travel time"
+    openamber.advance_time(seconds=10, step_s=1)
+    openamber.step(ms=50)
+    assert openamber.get_entity("pump_p1_relay_switch") is True, "P1 starts once the valve is back on CV"
+
+
 def test_cold_tank_falls_back_to_heating_circuit_until_dhw_run(tank_defrost_system):
     """Tw says 50 °C but the tank gives no heat (Tui keeps falling): after the check time the defrost goes back to
-    the heating circuit, and the next defrost does not try the tank again. A DHW run that is stopped below the
+    the heating circuit (P1 waits for the valve travel time when the defrost ends right after), and the next defrost
+    does not try the tank again. A DHW run that is stopped below the
     setpoint does not change that; after a DHW run that brings the tank to its setpoint it does."""
     openamber = tank_defrost_system
+    openamber.set_switch("pump_p1_enabled", True)
     openamber.set_switch("defrost_from_dhw_tank_switch", True)
     _start_heating(openamber)
 
@@ -181,12 +219,22 @@ def test_cold_tank_falls_back_to_heating_circuit_until_dhw_run(tank_defrost_syst
     openamber.advance_time(seconds=60, step_s=10)
     openamber.step(ms=50)
     assert _on_tank(openamber), "The tank gets the valve travel time before it is judged"
-    openamber.advance_time(seconds=40, step_s=10)
-    openamber.step(ms=50)
-    assert _on_heating_circuit(openamber), "A tank that gives no heat is dropped during the defrost"
-    assert openamber.get_entity("state_machine_state_heat_cool") == "Defrosting"
+    _advance_until_valve_on_heating_circuit(openamber, max_s=60)
+    assert openamber.get_entity("state_machine_state_heat_cool") == "Defrosting", (
+        "A tank that gives no heat is dropped during the defrost"
+    )
 
-    _end_defrost(openamber)
+    # The defrost ends a few seconds after the fallback, while the valve is still on its way back: P1 waits for
+    # the valve travel time instead of starting at once.
+    openamber.advance_time(seconds=5, step_s=1)
+    openamber.set_binary_sensor("defrost_active_sensor", False)
+    openamber.advance_time(seconds=20, step_s=1)
+    openamber.step(ms=50)
+    assert openamber.get_entity("state_machine_state_heat_cool") != "Defrosting"
+    assert openamber.get_entity("pump_p1_relay_switch") is False, "P1 waits for the valve after a cold-tank fallback"
+    openamber.advance_time(seconds=45, step_s=1)
+    openamber.step(ms=50)
+    assert openamber.get_entity("pump_p1_relay_switch") is True, "P1 starts once the valve is back on CV"
     assert advance_until_state(
         openamber, "state_machine_state_heat_cool", "Compressor running", max_s=400, step=10
     )
