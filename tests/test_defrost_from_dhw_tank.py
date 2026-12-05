@@ -271,8 +271,16 @@ def test_missing_valve_feedback_during_tank_defrost_raises_error(tank_defrost_sy
 
 
 def test_defrost_from_dhw_tank_ui_switch(tank_defrost_system):
-    """The toggle under Instellingen > Tapwater > Algemeen follows and changes the setting."""
+    """The toggle under Instellingen > Tapwater > Ontdooien follows and changes the setting."""
     openamber = tank_defrost_system
+    assert openamber.click("nav_settings")
+    openamber.step(ms=50)
+    assert openamber.click("stab_dhw")
+    openamber.step(ms=50)
+    assert openamber.click("dhw_stab_ontdooien")
+    openamber.step(ms=50)
+    assert openamber.is_visible("set_defrost_from_dhw_tank_switch_ui")
+
     openamber.set_switch("defrost_from_dhw_tank_switch", False)
     openamber.step(ms=50)
     assert openamber.get_widget("set_defrost_from_dhw_tank_switch_ui").get("checked") is False

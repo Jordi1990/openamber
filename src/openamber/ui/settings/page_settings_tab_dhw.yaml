@@ -83,3 +83,19 @@ widgets:
             widgets:
               - label: { text: "\U000F1A71", styles: menu_tile_icon_style }
               - label: { id: dhw_stab_winter_lbl, text: "Winter", long_mode: WRAP, styles: menu_tile_label_style }
+
+        - obj:
+            id: dhw_stab_ontdooien
+            styles: menu_tile_style
+            scrollable: false
+            pressed:
+              styles: menu_tile_pressed_style
+            disabled:
+              styles: menu_tile_disabled_style
+            on_click:
+              - lvgl.menu.set_page:
+                  id: settings_menu
+                  page: panel_dhw_page_ontdooien
+            widgets:
+              - label: { text: "󱋋", styles: menu_tile_icon_style }
+              - label: { id: dhw_stab_ontdooien_lbl, text: "${t_ontdooien}", long_mode: WRAP, styles: menu_tile_label_style }
