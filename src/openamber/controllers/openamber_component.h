@@ -159,8 +159,6 @@ void OpenAmberComponent::update()
     const ThreeWayValvePosition position = defrost_on_dhw_tank ? ThreeWayValvePosition::DHW : ThreeWayValvePosition::HEATING_COOLING;
     SetThreeWayValve(position);
     valve_target_position_ = position;
-    // Not "| 1" as the hot switch below: the feedback check runs in this same pass, and a start time 1 ms in the
-    // future would read as elapsed.
     const uint32_t now = App.get_loop_component_start_time();
     hot_switch_valve_started_ms_ = now == 0 ? 1 : now;
     if (defrost_on_dhw_tank)
@@ -171,12 +169,6 @@ void OpenAmberComponent::update()
     {
       id(dhw_pump_relay_switch).turn_off();
     }
-  }
-
-  if (state_ == State::DHW_HEAT)
-  {
-    // Here and not in the DHW_HEAT case below: a hot switch returns before the state machine runs.
-    heat_cool_controller_->OnDhwRun();
   }
 
   ThreeWayValvePosition current_valve_position = GetThreeWayValvePosition();
@@ -821,6 +813,13 @@ void OpenAmberComponent::ResumeRunningUnits()
 
 void OpenAmberComponent::SetNextState(State state)
 {
+  // A DHW run that ends with the tank at its setpoint (normal end or hot switch) has heated the tank, so it may be
+  // used for a defrost again. A run that is stopped early leaves a cold tank as it was.
+  if (state_ == State::DHW_HEAT && state != State::DHW_HEAT &&
+      id(dhw_temperature_tw_sensor).state >= id(current_dhw_setpoint_sensor).state)
+  {
+    heat_cool_controller_->OnDhwTankHeated();
+  }
   state_ = state;
   const char* txt = StateToString(state);
   id(state_machine_state_main).publish_state(txt);

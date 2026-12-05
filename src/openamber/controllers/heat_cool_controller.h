@@ -56,11 +56,11 @@ private:
   uint32_t hand_over_started_ms_ = 0;
   // Defrost on water from the DHW tank: true while the 3-way valve should be on the tank. The main component moves
   // the valve and the DHW pump relay (IsDefrostFromDhwTankActive).
-  bool defrost_from_dhw_tank_ = false;
+  bool defrost_from_dhw_tank_active_ = false;
   // Start of such a defrost and Tui at that moment, for the check that the tank gives heat. 0 once checked.
   uint32_t defrost_from_dhw_tank_started_ms_ = 0;
   float defrost_from_dhw_tank_start_tui_ = 0.0f;
-  // The tank gave no heat during a defrost: not used again until after a DHW run (OnDhwRun).
+  // The tank gave no heat during a defrost: not used again until a DHW run has heated it (OnDhwTankHeated).
   bool dhw_tank_cold_for_defrost_ = false;
   MixingValveActuator* mixing_valve_zone1_ = nullptr;
   MixingValveActuator* mixing_valve_zone2_ = nullptr;
@@ -599,7 +599,7 @@ public:
     // does not write heating back after the standby.
     custom_defrost_->AbortRequest();
     SetWorkingMode(WORKING_MODE_STANDBY);
-    defrost_from_dhw_tank_ = false;
+    defrost_from_dhw_tank_active_ = false;
     SetNextState(HeatCoolState::IDLE);
   }
 
@@ -607,11 +607,11 @@ public:
   /// valve on DHW and the DHW pump relay on, and puts both back when this drops.
   bool IsDefrostFromDhwTankActive()
   {
-    return defrost_from_dhw_tank_;
+    return defrost_from_dhw_tank_active_;
   }
 
-  /// @brief A DHW run heats the tank, so it may be used for a defrost again.
-  void OnDhwRun()
+  /// @brief Called once when a DHW run ends with the tank at its setpoint: the tank may be used for a defrost again.
+  void OnDhwTankHeated()
   {
     dhw_tank_cold_for_defrost_ = false;
   }
@@ -635,16 +635,16 @@ public:
       return;
     }
     ESP_LOGI("amber", "Defrost on water from the DHW tank (Tuo %.1f°C, Tw %.1f°C).", tuo, tank_temperature);
-    defrost_from_dhw_tank_ = true;
+    defrost_from_dhw_tank_active_ = true;
     defrost_from_dhw_tank_started_ms_ = App.get_loop_component_start_time() | 1;
     defrost_from_dhw_tank_start_tui_ = id(inlet_temperature_tui).state;
   }
 
   /// @brief Once the tank water has reached the unit Tui must be above its value at the start of the defrost. If
-  /// not, the tank gives no heat: back to the heating circuit, and no tank until after a DHW run.
+  /// not, the tank gives no heat: back to the heating circuit, and no tank until a DHW run has heated it.
   void CheckDefrostFromDhwTank()
   {
-    if (!defrost_from_dhw_tank_ || defrost_from_dhw_tank_started_ms_ == 0 ||
+    if (!defrost_from_dhw_tank_active_ || defrost_from_dhw_tank_started_ms_ == 0 ||
         !HasElapsedMs(defrost_from_dhw_tank_started_ms_, DEFROST_DHW_TANK_CHECK_TIME_S * 1000UL, App.get_loop_component_start_time()))
     {
       return;
@@ -656,7 +656,7 @@ public:
       ESP_LOGW("amber", "DHW tank gives no heat for the defrost (Tui %.1f°C, %.1f°C at the start), back to the heating circuit.",
                tui, defrost_from_dhw_tank_start_tui_);
       dhw_tank_cold_for_defrost_ = true;
-      defrost_from_dhw_tank_ = false;
+      defrost_from_dhw_tank_active_ = false;
     }
   }
 
@@ -1405,11 +1405,11 @@ public:
         pump_controller_->ResetHeatingPidState();
         GetPidController().reset_integral_term();
         ResetMixingValvesIntegralTerm();
-        if (defrost_from_dhw_tank_)
+        if (defrost_from_dhw_tank_active_)
         {
           // The valve goes back to CV now. As after a hot switch from DHW: the hot tank water still in the unit is
           // flushed into the heating circuit, and the zone pumps start once the valve has had its travel time.
-          defrost_from_dhw_tank_ = false;
+          defrost_from_dhw_tank_active_ = false;
           hand_over_started_ms_ = now | 1;
         }
         else

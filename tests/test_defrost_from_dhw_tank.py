@@ -4,8 +4,8 @@ With the switch on, a defrost during heating takes its heat from the DHW tank wh
 to defrost on (Tuo at the start of the defrost at or below 22.5 °C), as the original controller does. The 3-way
 valve then goes to DHW while the compressor and pump P0 keep running (DHW pump relay on) and goes back when the
 defrost ends. Only with "Tapwater aanwezig" on and the tank above 30 °C and at most 60 °C. When the tank gives no
-heat (Tui does not rise) the defrost goes back to the heating circuit and the tank is skipped until after a DHW
-run. Defaults to off.
+heat (Tui does not rise) the defrost goes back to the heating circuit and the tank is skipped until a DHW run has
+brought it to its setpoint. Defaults to off.
 """
 
 import os
@@ -27,6 +27,7 @@ def tank_defrost_system(clean_system):
     clean_system.set_sensor("dhw_temperature_tw_sensor", 50.0)
     clean_system.set_binary_sensor("defrost_active_sensor", False)
     clean_system.set_switch("defrost_from_dhw_tank_switch", False)
+    clean_system.set_switch("dhw_enabled_switch", True)
     clean_system.set_switch("heat_demand_switch", False)
 
 
@@ -165,7 +166,8 @@ def test_defrost_takes_heat_from_dhw_tank(tank_defrost_system):
 
 def test_cold_tank_falls_back_to_heating_circuit_until_dhw_run(tank_defrost_system):
     """Tw says 50 °C but the tank gives no heat (Tui keeps falling): after the check time the defrost goes back to
-    the heating circuit, and the next defrost does not try the tank again. After a DHW run it does."""
+    the heating circuit, and the next defrost does not try the tank again. A DHW run that is stopped below the
+    setpoint does not change that; after a DHW run that brings the tank to its setpoint it does."""
     openamber = tank_defrost_system
     openamber.set_switch("defrost_from_dhw_tank_switch", True)
     _start_heating(openamber)
@@ -197,7 +199,29 @@ def test_cold_tank_falls_back_to_heating_circuit_until_dhw_run(tank_defrost_syst
         openamber, "state_machine_state_heat_cool", "Compressor running", max_s=400, step=10
     )
 
-    # A DHW run heats the tank: after it the tank may be used again.
+    # A DHW run that is stopped before the tank reaches its setpoint has not heated it: still skipped.
+    openamber.set_sensor("inlet_temperature_tui", 26.0)
+    openamber.set_sensor("outlet_temperature_tuo", 28.0)
+    openamber.set_sensor("dhw_temperature_tw_sensor", 40.0)
+    assert advance_until_state(openamber, "state_machine_state_main", "DHW", max_s=900, step=10), "DHW run did not start"
+    openamber.set_switch("dhw_enabled_switch", False)
+    assert advance_until_state(
+        openamber, "state_machine_state_main", "Heat/Cool", max_s=1500, step=10
+    ), "Stopped DHW run did not go back to heating"
+    openamber.set_switch("dhw_enabled_switch", True)
+    openamber.set_sensor("dhw_temperature_tw_sensor", 50.0)
+    assert advance_until_state(
+        openamber, "state_machine_state_heat_cool", "Compressor running", max_s=1500, step=10
+    )
+    openamber.advance_time(seconds=180, step_s=10)
+    _start_defrost(openamber)
+    assert _on_heating_circuit(openamber), "A DHW run stopped below the setpoint does not release the tank"
+    _end_defrost(openamber)
+    assert advance_until_state(
+        openamber, "state_machine_state_heat_cool", "Compressor running", max_s=400, step=10
+    )
+
+    # A DHW run that brings the tank to its setpoint heats it: after it the tank may be used again.
     openamber.set_sensor("inlet_temperature_tui", 26.0)
     openamber.set_sensor("outlet_temperature_tuo", 28.0)
     openamber.set_sensor("dhw_temperature_tw_sensor", 40.0)
