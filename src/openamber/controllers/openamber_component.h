@@ -220,8 +220,13 @@ void OpenAmberComponent::update()
       id(dhw_pump_relay_switch).turn_off();
       id(three_way_valve_dhw_switch).turn_off();
       id(three_way_valve_heat_cool_switch).turn_off();
-      id(backup_heater_stage_1).turn_off();
-      id(backup_heater_stage_2).turn_off();
+      // Also the backup heater switches themselves: the maintenance toggles (internal element 1109 and the CV
+      // backup relay 1110) can leave them on when maintenance mode ends, which goes through this state.
+      id(backup_heater_relay).turn_off();
+      id(backup_heater_element_relay).turn_off();
+      id(cv_backup_relay).turn_off();
+      // Older versions drove the CV signal on 1108; clear it in case it was left on across the update.
+      id(boiler_element_relay).turn_off();
       // Close mixing valves during init.
       id(mixing_valve_zone1_output).make_call().set_value(0).perform();
       id(mixing_valve_zone2_output).make_call().set_value(0).perform();
@@ -270,8 +275,9 @@ void OpenAmberComponent::update()
           EnterStandby();
           break;
         }
-        else if(desired_valve_position != current_valve_position)
+        else if(desired_valve_position != current_valve_position && !compressor_controller_->IsRunning())
         {
+          // A safety stop goes to idle at once, so the compressor can still run down here: the valve waits for it.
           // P1 keeps running while the heat/cool controller idles with heat demand. Running it during DHW
           // pulls water through the CV side of the 3-way valve, so hot DHW water ends up in the floor.
           heat_cool_controller_->StopPumpP1IfNeeded();
@@ -310,8 +316,9 @@ void OpenAmberComponent::update()
           EnterStandby();
           break;
         }
-        else if(desired_valve_position != current_valve_position)
+        else if(desired_valve_position != current_valve_position && !compressor_controller_->IsRunning())
         {
+          // A safety stop goes to idle at once, so the compressor can still run down here: the valve waits for it.
           // Stopping the DHW pump cycle restarted the pump interval. Heating/cooling must not wait for it after
           // DHW: with demand the pump starts right away, as after initialization.
           pump_controller_->ResetInterval();
@@ -695,11 +702,12 @@ void OpenAmberComponent::ResumeRunningUnits()
   WriteEEPROMConfiguration();
   // The backup heater timing (prediction, settle time) is lost with the restart; the controllers switch it on again when needed.
   id(backup_heater_relay).turn_off();
-  // backup_heater_relay only forwards a change to the stages; after a reboot it is already off, so switch the
-  // stages off directly in case they were left on.
-  id(backup_heater_stage_1).turn_off();
-  id(backup_heater_stage_2).turn_off();
-  id(external_backup_heating_relay).turn_off();
+  // backup_heater_relay only forwards a change to the element output (1109); after a reboot it is already off,
+  // so switch the output off directly in case it was left on.
+  id(backup_heater_element_relay).turn_off();
+  id(cv_backup_relay).turn_off();
+  // Older versions drove the CV signal on 1108; clear it in case it was left on across the update.
+  id(boiler_element_relay).turn_off();
 
   const ThreeWayValvePosition position = GetThreeWayValvePosition();
   valve_target_position_ = position;

@@ -157,7 +157,7 @@ class FlowMonitor:
             "pump": get("internal_pump_active") is True,
             "valve_dhw": get("three_way_valve_dhw_switch") is True,
             "working_mode": get("working_mode_switch"),
-            "backup": get("backup_heater_relay") is True or get("external_backup_heating_relay") is True,
+            "backup": get("backup_heater_relay") is True or get("cv_backup_relay") is True,
             "dhw_pump": get("dhw_pump_relay_switch") is True,
             "p1": get("pump_p1_relay_switch") is True,
         }

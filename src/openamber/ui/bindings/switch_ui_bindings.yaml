@@ -129,11 +129,11 @@
           state:
             checked: !lambda 'return x;'
 
-- id: !extend external_backup_heating_relay
+- id: !extend cv_backup_relay
   on_state:
     then:
       - lvgl.widget.update:
-          id: service_external_backup_heating_relay_switch_ui
+          id: service_cv_backup_relay_switch_ui
           state:
             checked: !lambda 'return x;'
 

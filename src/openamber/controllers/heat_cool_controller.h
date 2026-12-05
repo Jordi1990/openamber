@@ -51,6 +51,9 @@ private:
   float start_current_temperature_ = 0.0f;
   uint32_t pump_flow_missing_since_ms_ = 0;
   uint32_t water_delta_t_exceeded_since_ms_ = 0;
+  // Control temperature at the start of the last defrost, and whether the backup heater runs as the boost after it.
+  float defrost_start_temperature_ = NAN;
+  bool defrost_boost_active_ = false;
   MixingValveActuator* mixing_valve_zone1_ = nullptr;
   MixingValveActuator* mixing_valve_zone2_ = nullptr;
 
@@ -368,6 +371,20 @@ private:
     id(backup_heater_degmin_current_sensor).publish_state(0.0f);
   }
 
+  bool IsFrostProtectionActive()
+  {
+    return id(frost_protection_stage1_active).state || id(frost_protection_stage2_active).state;
+  }
+
+  /// @brief True while pump P0 runs a frost protection cycle on its own: the pump states, with the compressor and
+  /// the backup heater off. Frost protection keeps running such a cycle while an error is active.
+  bool IsFrostProtectionPumpCycle()
+  {
+    const bool pump_state = state_ == HeatCoolState::WAIT_PUMP_RUNNING || state_ == HeatCoolState::PUMP_RUNNING ||
+                            state_ == HeatCoolState::WAIT_PUMP_STOP;
+    return pump_state && IsFrostProtectionActive() && !compressor_controller_->IsRunning() && !IsBackupHeaterActive();
+  }
+
   bool HasPumpDemand()
   {
       return id(heat_demand_active_sensor).state ||
@@ -427,6 +444,12 @@ private:
       return false;
     }
 
+    // Frost protection stage 2 is no compressor demand while an error is active: the pump only circulates then.
+    if (id(error_active).state)
+    {
+      return false;
+    }
+
     if(requested_to_stop_)
     {
       ESP_LOGI("amber", "Compressor stop requested, ignoring compressor demand until stopped.");
@@ -439,14 +462,19 @@ private:
 
   bool PerformSafetyChecks()
   {
-    if(id(error_active).state && state_ != HeatCoolState::IDLE)
+    // An error stops everything except a frost protection pump cycle: frost protection keeps pump P0 circulating
+    // with an active error too. Only a stop (standby) or maintenance mode end frost protection.
+    if(id(error_active).state && state_ != HeatCoolState::IDLE && !IsFrostProtectionPumpCycle())
     {
       ESP_LOGI("amber", "Error active, stopping heatpump.");
       return true;
     }
 
-    // Stop compressor only if pump flow stays missing for the configured delay while compressor runs.
-    if (state_ != HeatCoolState::IDLE && compressor_controller_->IsRunning() && !pump_controller_->IsRunning())
+    // Stop if pump flow stays missing for the configured delay while the compressor or the backup heater runs.
+    // The backup heater counts too: in emergency mode it runs without the compressor, and an element without
+    // flow overheats (the inside unit has no interlock of its own, the original controller enforced it).
+    if (state_ != HeatCoolState::IDLE && (compressor_controller_->IsRunning() || IsBackupHeaterActive()) &&
+        !pump_controller_->IsRunning())
     {
       const uint32_t now = App.get_loop_component_start_time();
       const uint32_t flow_switch_delay_ms = static_cast<uint32_t>(id(flow_switch_safety_delay_minutes).state * 60000.0f);
@@ -454,12 +482,12 @@ private:
       if (pump_flow_missing_since_ms_ == 0)
       {
         pump_flow_missing_since_ms_ = now;
-        ESP_LOGW("amber", "Safety check: Pump flow missing while compressor is running, waiting %.0f min before shutdown.", id(flow_switch_safety_delay_minutes).state);
+        ESP_LOGW("amber", "Safety check: Pump flow missing while compressor or backup heater is running, waiting %.0f min before shutdown.", id(flow_switch_safety_delay_minutes).state);
       }
 
       if ((now - pump_flow_missing_since_ms_) >= flow_switch_delay_ms)
       {
-        ESP_LOGE("amber", "Safety check: Pump flow missing for %.0f min while compressor is running, stopping compressor to avoid damage.", id(flow_switch_safety_delay_minutes).state);
+        ESP_LOGE("amber", "Safety check: Pump flow missing for %.0f min while compressor or backup heater is running, stopping to avoid damage.", id(flow_switch_safety_delay_minutes).state);
         id(error_pump_flow_missing).publish_state(true);
         return true;
       }
@@ -740,8 +768,18 @@ public:
         ResetAccumulatedDegMin();
         break;
 
+      case HeatCoolState::DEFROSTING:
+        defrost_start_temperature_ = GetControlTemperature();
+        break;
+
       default:
         break;
+    }
+
+    // The defrost boost lasts for one backup heater cycle only.
+    if (new_state != HeatCoolState::WAIT_BACKUP_HEATER_RUNNING && new_state != HeatCoolState::BACKUP_HEATER_RUNNING)
+    {
+      defrost_boost_active_ = false;
     }
   }
 
@@ -801,10 +839,21 @@ public:
           const uint32_t timeout_ms = PUMP_START_TIMEOUT_S * 1000UL;
           if ((now - pump_controller_->GetStartWaitStartedTime()) >= timeout_ms)
           {
-            ESP_LOGE("amber", "Heat/cool pump start timeout reached after %lu seconds, stopping system.", (unsigned long) PUMP_START_TIMEOUT_S);
             id(error_pump_start_timeout).publish_state(true);
-            StopPumps();
-            SetNextState(HeatCoolState::WAIT_PUMP_STOP);
+            if (IsFrostProtectionActive())
+            {
+              // The flow switch reports no flow, but the pump can still circulate: keep it on for frost protection.
+              // The error blocks the compressor and the backup heater, so the cycle stays pump only.
+              ESP_LOGE("amber", "Heat/cool pump start timeout reached after %lu seconds, keeping the pump on for frost protection.", (unsigned long) PUMP_START_TIMEOUT_S);
+              pump_controller_->ClearStartWaitTimer();
+              SetNextState(HeatCoolState::PUMP_RUNNING);
+            }
+            else
+            {
+              ESP_LOGE("amber", "Heat/cool pump start timeout reached after %lu seconds, stopping system.", (unsigned long) PUMP_START_TIMEOUT_S);
+              StopPumps();
+              SetNextState(HeatCoolState::WAIT_PUMP_STOP);
+            }
           }
         }
         break;
@@ -827,6 +876,14 @@ public:
 
         if (!compressor_wanted)
         {
+          break;
+        }
+
+        // A frost protection cycle keeps the pump on without flow (pump start timeout). The compressor and the
+        // backup heater only start with flow, also once the error has been reset during that cycle.
+        if (!pump_controller_->IsRunning())
+        {
+          ESP_LOGW("amber", "Not starting compressor or backup heater because the flow switch reports no flow.");
           break;
         }
 
@@ -1081,6 +1138,23 @@ public:
           break;
         }
 
+        // The boost after a defrost only recovers the defrost dip: stop once the control temperature is back at its
+        // value from the defrost start, or after the maximum boost time. When the compressor still cannot keep up,
+        // the degree/minutes switch the backup heater on again.
+        if (defrost_boost_active_ && !id(emergency_mode_enabled).state)
+        {
+          const bool recovered = !std::isnan(defrost_start_temperature_) && current_temperature >= defrost_start_temperature_;
+          const bool max_time_reached = App.get_loop_component_start_time() - backup_heater_start_time_ms_ >= DEFROST_BACKUP_HEATER_BOOST_MAX_S * 1000UL;
+          if (recovered || max_time_reached)
+          {
+            ESP_LOGI("amber", "Disabling defrost boost backup heater (%s, %.2f°C, %.2f°C at defrost start).",
+                     recovered ? "temperature recovered" : "maximum boost time reached", current_temperature, defrost_start_temperature_);
+            TurnOffBackupHeater();
+            LeaveStateAndSetNextStateAfterWaitTime(HeatCoolState::COMPRESSOR_RUNNING, BACKUP_HEATER_OFF_SETTLE_TIME_S * 1000UL);
+            break;
+          }
+        }
+
         if(!id(emergency_mode_enabled).state)
         {
           uint32_t now = App.get_loop_component_start_time();
@@ -1121,6 +1195,14 @@ public:
           }
           break;
         }
+
+        // The backup heater supplements the compressor, so the compressor runs at its maximum allowed mode meanwhile
+        // (one step per frequency change interval). The outdoor unit sets the frequency itself during a defrost, and
+        // emergency mode never runs the compressor.
+        if (compressor_controller_->IsCommanded() && !id(defrost_running_sensor).state && !id(emergency_mode_enabled).state)
+        {
+          compressor_controller_->ApplyCompressorMode(GetMaxAllowedCompressorMode());
+        }
         break;
       }
 
@@ -1140,9 +1222,10 @@ public:
 
         if (id(temperature_outside_ta_avg_1h).state <= id(defrost_backup_heater_boost_temperature_sensor).state && !requested_to_stop_)
         {
-          ESP_LOGI("amber", "Defrost ended, enabling backup heater as configured for outside temperature %.2f°C to boost temperature back to setpoint.", id(temperature_outside_ta_avg_1h).state);
+          ESP_LOGI("amber", "Defrost ended, enabling backup heater as configured for outside temperature %.2f°C to recover the defrost dip.", id(temperature_outside_ta_avg_1h).state);
           TurnOnBackupHeater();
           SetNextState(HeatCoolState::WAIT_BACKUP_HEATER_RUNNING);
+          defrost_boost_active_ = true;
         }
         else
         {

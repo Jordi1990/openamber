@@ -89,7 +89,9 @@ protected:
       return id(backup_heater_active_sensor).state;
     }
 
-    return true; // Assume external backup heater is active when enabled, as we don't have a sensor for it.
+    // Report the commanded state of the CV backup relay (holding register 1110) instead of
+    // assuming it is on, so callers see the heater as inactive once it has been turned off.
+    return id(cv_backup_relay).state;
   }
 
   void TurnOnBackupHeater()
@@ -101,7 +103,7 @@ protected:
     }
     else
     {
-      id(external_backup_heating_relay).turn_on();
+      id(cv_backup_relay).turn_on();
     }
   }
 
@@ -112,9 +114,9 @@ protected:
     {      
       id(backup_heater_relay).turn_off();
     }
-    else if(id(external_backup_heating_relay).state)
+    else if(id(cv_backup_relay).state)
     {
-      id(external_backup_heating_relay).turn_off();
+      id(cv_backup_relay).turn_off();
     }
   }
 
