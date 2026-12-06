@@ -569,7 +569,8 @@ sensor:
     else if (Ta >= -10.0f) tc = lerp(Ta, 0.0f, tc0, -10.0f, tc_m10);
     else                   tc = tc_m10;
 
-    return tc;
+    // Shift (e.g. night setback), kept within the range of the curve anchors.
+    return clamp(tc + id(heat_curve_shift).state, 15.0f, 45.0f);
 
   on_value:
     then:
@@ -607,7 +608,8 @@ sensor:
     else if (Ta >= 0.0f)   tc = lerp(Ta, 5.0f, tc5, 0.0f, tc0);
     else if (Ta >= -10.0f) tc = lerp(Ta, 0.0f, tc0, -10.0f, tc_m10);
     else                   tc = tc_m10;
-    return tc;
+    // Shift (e.g. night setback), kept within the range of the curve anchors.
+    return clamp(tc + id(heat_curve_z2_shift).state, 15.0f, 45.0f);
 
   on_value:
     then:

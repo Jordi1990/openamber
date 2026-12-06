@@ -335,6 +335,41 @@ number:
   web_server:
     sorting_group_id: heating_settings
 
+# Heating curve shift: added to the calculated curve setpoint, e.g. lowered at night (setback) by an
+# automation in Home Assistant. Meant to be written often from outside, so it is never stored in flash
+# and starts at 0 after every boot.
+- platform: template
+  id: heat_curve_shift
+  name: "Stooklijn verschuiving zone 1"
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -10
+  max_value: 10
+  step: 0.5
+  mode: box
+  restore_value: false
+  initial_value: 0
+  on_value: *heat_curve_changed
+  web_server:
+    sorting_group_id: heating_settings
+
+- platform: template
+  id: heat_curve_z2_shift
+  name: "Stooklijn verschuiving zone 2"
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -10
+  max_value: 10
+  step: 0.5
+  mode: box
+  restore_value: false
+  initial_value: 0
+  on_value: *heat_curve_changed
+  web_server:
+    sorting_group_id: heating_settings
+
 # Mengventiel zone 1 min/max
 - platform: template
   id: mixing_valve_zone1_min_position
