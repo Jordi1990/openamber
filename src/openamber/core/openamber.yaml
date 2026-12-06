@@ -35,12 +35,7 @@ esphome:
     - openamber/controllers/routine_controller.h
     - openamber/controllers/deaeration_routine.h
     - openamber/controllers/openamber_component.h
-    - openamber/core/captive_portal_root.h
   on_boot:
-    # Before the web_server's setup (priority 249): '/' shows the WiFi setup page while the AP is up.
-    - priority: 800
-      then:
-        - lambda: captive_portal_root_register();
     - priority: 600
       then:
         - script.execute: apply_pid_settings
