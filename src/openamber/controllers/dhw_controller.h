@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include "base_controller.h"
 
@@ -54,6 +55,38 @@ private:
   float return_temperature_rate_ = NAN;
   uint32_t dhw_pump_settled_time_ = 0;
   uint32_t valve_safety_condition_since_ms_ = 0;
+  // 3-way valve check limit for a run that started with Tc above the maximum (start Tc + margin), NAN otherwise.
+  float valve_check_start_limit_ = NAN;
+  bool valve_check_started_ = false;
+
+  /// @brief A new DHW run: the 3-way valve check takes a new Tc start value.
+  void ResetThreeWayValveCheck()
+  {
+    valve_safety_condition_since_ms_ = 0;
+    valve_check_start_limit_ = NAN;
+    valve_check_started_ = false;
+  }
+
+  /// @brief Highest Tc that space heating may reach. Without a mixing valve on zone 1, Tc is the zone 1 supply and
+  /// the heating limit holds it at the zone 1 maximum, also when zone 2 has a mixing valve. With mixing valves on
+  /// both zones, Tc heats for the hottest zone and each valve mixes down to its own maximum, so Tc may reach the
+  /// higher of the two maximums.
+  static float GetHeatingCircuitMaximum()
+  {
+    const float zone1 = id(max_supply_temperature_zone1).state;
+    if (id(mixing_valve_zone1_enabled).state && id(mixing_valve_zone2_enabled).state)
+      return std::max(zone1, id(max_supply_temperature_zone2).state);
+    return zone1;
+  }
+
+  /// @brief Tc limit of the 3-way valve check: the highest Tc of space heating (GetHeatingCircuitMaximum). When Tc
+  /// was already above it as the run started (water left from heating at a higher supply temperature, e.g. after a
+  /// hot switch), that water only cools down with the valve on DHW, so for that run Tc must rise
+  /// THREE_WAY_VALVE_PROTECTION_START_MARGIN_C above its start value.
+  float GetThreeWayValveCheckLimit() const
+  {
+    return std::isnan(valve_check_start_limit_) ? GetHeatingCircuitMaximum() : valve_check_start_limit_;
+  }
 
   const char* StateToString(DHWState state) const override
   {
@@ -336,32 +369,35 @@ private:
       water_delta_t_exceeded_since_ms_ = 0;
     }
 
-    // Check if 3-way valve is in expected DHW position (CV circuit should not receive high temperature water)
+    // 3-way valve check: while DHW heats, the heating circuit must not get the hot DHW water. Tc may not stay above
+    // the highest Tc of space heating (GetHeatingCircuitMaximum) for THREE_WAY_VALVE_PROTECTION_HIGH_TEMPERATURE_TIME_S.
+    // The limit is an absolute value, like the original controller's maximum zone supply temperature, so heat that
+    // reaches Tc by conduction or gravity circulation near the valve does not trip it at a low heating setpoint.
     if ((compressor_controller_->IsRunning() || IsBackupHeaterActive()) && state_ != DHWState::IDLE)
     {
       const uint32_t now = App.get_loop_component_start_time();
-      float current_temperature = id(heat_cool_temperature_tc).state;
-      float target_temperature = id(pid_heat_temperature_control).target_temperature;
-      float max_safe_temp = target_temperature + id(compressor_stop_delta_heating).state + THREE_WAY_VALVE_PROTECTION_DELTA_TEMPERATURE_C;
+      const float tc = id(heat_cool_temperature_tc).state;
+      if (!valve_check_started_ && !std::isnan(tc))
+      {
+        valve_check_started_ = true;
+        if (tc > GetHeatingCircuitMaximum())
+          valve_check_start_limit_ = tc + THREE_WAY_VALVE_PROTECTION_START_MARGIN_C;
+      }
 
-      // Use Tuo − TC difference to distinguish a real valve leak from heat conduction near the sensor.
-      float tuo = id(outlet_temperature_tuo).state;
-      float tuo_tc_diff = tuo - current_temperature;
-      bool active_flow_through_cv = (tuo_tc_diff < THREE_WAY_VALVE_PROTECTION_TUO_TC_THRESHOLD_C);
-
-      if (current_temperature >= max_safe_temp && active_flow_through_cv)
+      const float limit = GetThreeWayValveCheckLimit();
+      if (!std::isnan(tc) && tc > limit)
       {
         if (valve_safety_condition_since_ms_ == 0)
         {
           valve_safety_condition_since_ms_ = now;
-          ESP_LOGW("amber", "Safety check: CV supply temperature (%.2f°C) unexpectedly high during DHW (safe threshold: %.2f°C, Tuo-TC diff: %.2f°C), waiting before triggering 3-way valve error.",
-                   current_temperature, max_safe_temp, tuo_tc_diff);
+          ESP_LOGW("amber", "Safety check: CV supply temperature Tc %.2f°C above %.2f°C during DHW, waiting %u s before triggering 3-way valve error.",
+                   tc, limit, (unsigned) THREE_WAY_VALVE_PROTECTION_HIGH_TEMPERATURE_TIME_S);
         }
-        
+
         if ((now - valve_safety_condition_since_ms_) >= THREE_WAY_VALVE_PROTECTION_HIGH_TEMPERATURE_TIME_S * 1000UL)
         {
-          ESP_LOGE("amber", "Safety check: 3-way valve state timeout reached during DHW (CV temp %.2f°C >= %.2f°C, Tuo-TC diff: %.2f°C), stopping system.",
-                   current_temperature, max_safe_temp, tuo_tc_diff);
+          ESP_LOGE("amber", "Safety check: CV supply temperature Tc %.2f°C above %.2f°C for %u s during DHW, 3-way valve not in DHW position, stopping system.",
+                   tc, limit, (unsigned) THREE_WAY_VALVE_PROTECTION_HIGH_TEMPERATURE_TIME_S);
           id(error_three_way_valve_state_timeout).publish_state(true);
           return true;
         }
@@ -371,9 +407,11 @@ private:
         valve_safety_condition_since_ms_ = 0;
       }
     }
-    else 
+    else
     {
       valve_safety_condition_since_ms_ = 0;
+      if (state_ == DHWState::IDLE)
+        ResetThreeWayValveCheck();
     }
 
     return false;
@@ -443,6 +481,7 @@ public:
     requested_to_stop_ = false;
     pump_flow_missing_since_ms_ = 0;
     water_delta_t_exceeded_since_ms_ = 0;
+    ResetThreeWayValveCheck();
     rate_window_active_ = false;
     heating_rate_below_min_since_ms_ = 0;
     pump_controller_->AdoptRunningPump();
@@ -523,6 +562,7 @@ public:
         }
 
         id(dhw_active).publish_state(true);
+        ResetThreeWayValveCheck();
         pump_controller_->Start();
         SetNextState(DHWState::WAIT_PUMP_RUNNING);
         break;
