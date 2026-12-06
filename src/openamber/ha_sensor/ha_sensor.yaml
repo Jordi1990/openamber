@@ -1,0 +1,91 @@
+# Home Assistant sensors as room temperature source and as outdoor humidity source of the custom
+# defrost (ha_sensor.h): the logic, the H01 error and the page Settings -> Connectiviteit -> Home
+# Assistant. Included by ble/ble_common.yaml, which has the source selects (room_temperature_source_select
+# and outdoor_humidity_source_select: option "Home Assistant") and the effective room temperature.
+# The sensors are chosen in Home Assistant, in the device wizard of OpenAmber: ha_sensor_api.yaml
+# (devices, included by ble/ble_package.yaml) has the wizard and the homeassistant sensors. The host
+# simulator has no API and gets its choices and states from mock/ha_mock.yaml.
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            ha_sensor_boot_ready = true;
+            ha_sensor_tick();
+
+interval:
+  - interval: 2s
+    then:
+      - lambda: |-
+          ha_sensor_tick();
+          ha_sensor_update_ui();
+
+binary_sensor:
+  # H01: Home Assistant is the room temperature source but gave no usable temperature for the
+  # timeout (ha_sensor.h), also when no sensor is chosen. Clears itself once a value returns.
+  - id: !extend error_flag_h01
+    lambda: |-
+      if (id(thermostat_mode_select).current_option() != "Intern") return false;
+      return ha_sensor_room_source_missing();
+
+lvgl:
+  widgets:
+    - obj:
+        id: !extend page_settings
+        widgets:
+          - menu:
+              id: !extend settings_menu
+              pages:
+                - id: !extend panel_wifi
+                  widgets:
+                    - obj:
+                        id: !extend connectivity_cards
+                        widgets:
+                          - obj:
+                              id: conn_stab_home_assistant
+                              styles: menu_tile_style
+                              scrollable: false
+                              pressed:
+                                styles: menu_tile_pressed_style
+                              disabled:
+                                styles: menu_tile_disabled_style
+                              on_click:
+                                - lvgl.menu.set_page:
+                                    id: settings_menu
+                                    page: panel_wifi_page_home_assistant
+                                - lambda: ha_sensor_update_page();
+                              widgets:
+                                - label: { text: "\U000F07D0", styles: menu_tile_icon_style }
+                                - label: { id: conn_stab_home_assistant_lbl, text: "Home Assistant", long_mode: WRAP, styles: menu_tile_label_style }
+
+                - id: panel_wifi_page_home_assistant
+                  title: "Home Assistant"
+                  widgets:
+                    - obj:
+                        styles: setting_row_style
+                        scrollable: false
+                        widgets:
+                          - label: { text: "Home Assistant", text_font: font_text_24, text_color: 0x1F2933, align: TOP_LEFT }
+                          - label: { text: "${t_sensoren_uit_home_assistant_als_bron}", text_font: font_text_20, text_color: 0x6B7280, align: TOP_LEFT, y: 32 }
+                          - label: { id: ha_status_label, text: "${t_niet_verbonden}", text_font: font_text_20, text_color: 0xD97706, align: TOP_RIGHT }
+                    - label:
+                        width: 100%
+                        text: "${t_koppel_een_sensor_in_home_assistant}"
+                        text_font: font_text_20
+                        text_color: 0x6B7280
+                        long_mode: WRAP
+                        pad_left: 6
+                        pad_right: 6
+                    - obj:
+                        width: 100%
+                        height: SIZE_CONTENT
+                        bg_opa: 0%
+                        border_opa: 0%
+                        pad_all: 0
+                        scrollable: false
+                        layout: { type: FLEX, flex_flow: COLUMN, pad_row: 8 }
+                        widgets:
+                          - label: { id: ha_linked_title, text: "${t_gekoppelde_sensoren}", text_font: font_text_20, text_color: 0x4B5563, pad_left: 6 }
+                          - !include { file: linked_row.yaml, vars: { index: 0 } }
+                          - !include { file: linked_row.yaml, vars: { index: 1 } }

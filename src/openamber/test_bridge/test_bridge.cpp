@@ -646,6 +646,18 @@ void TestBridge::process_line(const std::string &line) {
         this->send_response(resp);
         return true;
       }
+#ifdef USE_TEXT
+      auto it_tx = this->texts_.find(id);
+      if (it_tx != this->texts_.end() && it_tx->second != nullptr) {
+        std::string resp = json::build_json([&](JsonObject out) {
+          out["status"] = "ok";
+          out["type"] = "text";
+          out["state"] = it_tx->second->state.c_str();
+        });
+        this->send_response(resp);
+        return true;
+      }
+#endif
 
       for (auto *sel : App.get_selects()) {
         char buf[128];
@@ -715,6 +727,21 @@ void TestBridge::process_line(const std::string &line) {
       this->send_response(build_error_json("Select not found: " + id));
       return true;
     }
+
+#ifdef USE_TEXT
+    if (cmd == "set_text") {
+      std::string id = root["id"] | "";
+      std::string value = root["value"] | "";
+      auto it = this->texts_.find(id);
+      if (it != this->texts_.end() && it->second != nullptr) {
+        it->second->make_call().set_value(value).perform();
+        this->send_response("{\"status\":\"ok\"}");
+        return true;
+      }
+      this->send_response(build_error_json("Text not found: " + id));
+      return true;
+    }
+#endif
 
     if (cmd == "set_time") {
       std::string id = root["id"] | "";

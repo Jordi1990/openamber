@@ -6,8 +6,18 @@ static const char *oa_tr(const char *text);
 // All calls run in ESPHome's main loop, like the esp32_ble_tracker
 // advertisement callback.
 
-// room_temperature_source_select options; index 1..3 is paired slot 0..2.
+// room_temperature_source_select options; index 1..3 is paired slot 0..2, 4 the Home Assistant
+// sensor chosen in the device wizard (ha_sensor/ha_sensor.h).
 static const char *const BLE_SENSOR_SOURCE_OPTIONS[1 + BLE_SENSOR_SLOTS] = {"Tr", "BLE 1", "BLE 2", "BLE 3"};
+// Options of a source select in total: none/Tr, the BLE slots and Home Assistant.
+static const unsigned SENSOR_SOURCE_OPTION_COUNT = 1 + BLE_SENSOR_SLOTS + 1;
+
+static void sensor_source_select_index(esphome::select::Select &select, size_t index)
+{
+    auto current = select.active_index();
+    if (!current.has_value() || current.value() != index)
+        select.make_call().set_index(index).perform();
+}
 
 static esphome::text::Text *ble_sensor_slot_text(unsigned slot)
 {
@@ -61,7 +71,7 @@ static void ble_sensor_update_source()
 }
 
 // ── Outdoor humidity for the custom defrost ──
-// outdoor_humidity_source_select options; index 1..3 is paired slot 0..2. Only BLE sensors are supported.
+// outdoor_humidity_source_select options; index 1..3 is paired slot 0..2, 4 the Home Assistant sensor.
 static const char *const BLE_OUTDOOR_HUMIDITY_OPTIONS[1 + BLE_SENSOR_SLOTS] = {"Geen", "BLE 1", "BLE 2", "BLE 3"};
 static bool ble_outdoor_humidity_published = false;
 
@@ -81,8 +91,8 @@ static void ble_outdoor_humidity_set_source(int slot)
         id(outdoor_humidity_source_select).make_call().set_option(option).perform();
 }
 
-// Publishes the humidity of the chosen slot into outdoor_humidity, or NAN without a fresh reading (the custom
-// defrost then works as without a sensor). Without a source outdoor_humidity stays NAN.
+// Publishes the humidity of the chosen BLE slot or Home Assistant sensor into outdoor_humidity, or NAN without
+// a fresh reading (the custom defrost then works as without a sensor). Without a source outdoor_humidity stays NAN.
 static void ble_sensor_update_outdoor_humidity()
 {
     if (!ble_sensor_boot_ready)
@@ -94,8 +104,10 @@ static void ble_sensor_update_outdoor_humidity()
         ble_outdoor_humidity_set_source(-1);
         slot = -1;
     }
+    // Home Assistant stays the source without a chosen entity: after a reboot HA sends it once connected.
+    bool ha = ha_sensor_outdoor_humidity_selected();
     esphome::sensor::Sensor *target = &id(outdoor_humidity);
-    if (slot < 0)
+    if (slot < 0 && !ha)
     {
         // Clear the last BLE value once, so it does not linger without a source.
         if (ble_outdoor_humidity_published)
@@ -105,7 +117,8 @@ static void ble_sensor_update_outdoor_humidity()
         }
         return;
     }
-    float value = ble_sensor_slot_fresh(slot) ? ble_sensor_slots[slot].reading.humidity : NAN;
+    float value = slot >= 0 ? (ble_sensor_slot_fresh(slot) ? ble_sensor_slots[slot].reading.humidity : NAN)
+                            : ha_sensor_outdoor_humidity();
     ble_outdoor_humidity_published = true;
     float current = target->state;
     // Also publish a change between a valid (1-100 %) and an invalid reading, even within the 0.5 % tolerance.
@@ -214,8 +227,30 @@ static void ble_sensor_slot_title(unsigned slot, char *text, size_t size, size_t
         snprintf(text, size, "%s", ble_sensor_slot_text(slot)->state.c_str());
 }
 
+// Adds the Home Assistant sensor of `role` to a source dropdown when one is chosen in the wizard, or
+// "Home Assistant" while it is the source without one (before HA connected after a reboot).
+// `indexes` maps dropdown entries to select indexes.
+static void ha_sensor_add_dropdown_option(unsigned role, bool chosen, std::string &options, unsigned &count,
+                                          unsigned &selected, int *indexes)
+{
+    if (!ha_sensor_linked(role) && !chosen)
+        return;
+    char title[64];
+    if (ha_sensor_linked(role))
+        // The 360 px dropdown fits about 34 characters next to the chevron.
+        ha_sensor_title(role, title, sizeof(title), 28);
+    else
+        snprintf(title, sizeof(title), "Home Assistant");
+    options += "\n";
+    options += title;
+    if (chosen)
+        selected = count;
+    indexes[count++] = int(HA_SENSOR_SOURCE_INDEX);
+}
+
 // ── Room temperature source dropdown: "Tr (Bedraad)" plus paired sensors ──
-static int ble_sensor_dropdown_slots[1 + BLE_SENSOR_SLOTS] = {-1, -1, -1, -1};
+// Select index (room_temperature_source_select) of each dropdown entry.
+static int ble_sensor_dropdown_indexes[SENSOR_SOURCE_OPTION_COUNT] = {0};
 
 static void ble_sensor_update_source_dropdown()
 {
@@ -233,8 +268,10 @@ static void ble_sensor_update_source_dropdown()
         options += title;
         if (int(i) == source)
             selected = count;
-        ble_sensor_dropdown_slots[count++] = i;
+        ble_sensor_dropdown_indexes[count++] = int(1 + i);
     }
+    ha_sensor_add_dropdown_option(HA_SENSOR_ROOM_TEMPERATURE, ha_sensor_room_source_selected(), options, count,
+                                  selected, ble_sensor_dropdown_indexes);
     lv_obj_t *dd = id(ble_source_dropdown).obj;
     if (options != lv_dropdown_get_options(dd))
         lv_dropdown_set_options(dd, options.c_str());
@@ -245,11 +282,13 @@ static void ble_sensor_update_source_dropdown()
 static void ble_sensor_source_dropdown_changed()
 {
     unsigned selected = lv_dropdown_get_selected(id(ble_source_dropdown).obj);
-    ble_sensor_set_source(selected <= BLE_SENSOR_SLOTS ? ble_sensor_dropdown_slots[selected] : -1);
+    sensor_source_select_index(id(room_temperature_source_select),
+                               selected < SENSOR_SOURCE_OPTION_COUNT ? ble_sensor_dropdown_indexes[selected] : 0);
 }
 
-// ── Outdoor humidity source dropdown (custom defrost humidity page): "Geen" plus the paired sensors ──
-static int ble_outdoor_humidity_dropdown_slots[1 + BLE_SENSOR_SLOTS] = {-1, -1, -1, -1};
+// ── Outdoor humidity source dropdown (custom defrost humidity page): "Geen" plus the paired and linked sensors ──
+// Select index (outdoor_humidity_source_select) of each dropdown entry.
+static int ble_outdoor_humidity_dropdown_indexes[SENSOR_SOURCE_OPTION_COUNT] = {0};
 
 static void ble_outdoor_humidity_update_dropdown()
 {
@@ -266,9 +305,11 @@ static void ble_outdoor_humidity_update_dropdown()
         options += title;
         if (int(i) == source)
             selected = count;
-        ble_outdoor_humidity_dropdown_slots[count++] = i;
+        ble_outdoor_humidity_dropdown_indexes[count++] = int(1 + i);
     }
-    // Without Bluetooth or a paired sensor there is nothing to choose (the page disables the dropdown).
+    ha_sensor_add_dropdown_option(HA_SENSOR_OUTDOOR_HUMIDITY, ha_sensor_outdoor_humidity_selected(), options, count,
+                                  selected, ble_outdoor_humidity_dropdown_indexes);
+    // Without a paired or chosen sensor there is nothing to choose (the page disables the dropdown).
     if (count == 1)
         options = oa_tr("Geen sensor beschikbaar");
     lv_obj_t *dd = id(set_custom_defrost_humidity_source_dd).obj;
@@ -290,7 +331,8 @@ static void ble_outdoor_humidity_dropdown_changed()
     if (id(custom_defrost_humidity_source_state) == 0)
         return;
     unsigned selected = lv_dropdown_get_selected(id(set_custom_defrost_humidity_source_dd).obj);
-    ble_outdoor_humidity_set_source(selected <= BLE_SENSOR_SLOTS ? ble_outdoor_humidity_dropdown_slots[selected] : -1);
+    sensor_source_select_index(id(outdoor_humidity_source_select),
+                               selected < SENSOR_SOURCE_OPTION_COUNT ? ble_outdoor_humidity_dropdown_indexes[selected] : 0);
 }
 
 // ── Settings → Connectiviteit → Bluetooth ──

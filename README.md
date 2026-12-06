@@ -28,6 +28,7 @@ A community dashboard that mirrors the Waveshare display in Home Assistant (all 
 - Configure maximum power modes
 - Frost protection in 2 stages (similair to original software).
 - Software thermostat based on Tr sensor.
+- Room temperature from a Bluetooth sensor or from a Home Assistant sensor (Waveshare displays): pick the sensor in the device wizard that Home Assistant shows when the device is added, and choose Home Assistant as room temperature source. A humidity sensor picked there can be the outdoor humidity source of the custom defrost.
 - Heat curve(5-points).
 - Zone 2 support
 - Mixing zone 1 and zone 2 supported

@@ -13,6 +13,9 @@
 #include "esphome/components/select/select.h"
 #include "esphome/components/climate/climate.h"
 #include "esphome/components/text_sensor/text_sensor.h"
+#ifdef USE_TEXT
+#include "esphome/components/text/text.h"
+#endif
 #include "esphome/components/datetime/time_entity.h"
 #include "lvgl.h"
 
@@ -73,6 +76,11 @@ class TestBridge : public Component {
   void register_text_sensor(const std::string &id, text_sensor::TextSensor *ts) {
     this->text_sensors_[id] = ts;
   }
+#ifdef USE_TEXT
+  void register_text(const std::string &id, text::Text *t) {
+    this->texts_[id] = t;
+  }
+#endif
 
   void setup() override;
   void loop() override;
@@ -95,6 +103,9 @@ class TestBridge : public Component {
   std::unordered_map<std::string, climate::Climate *> climates_;
   std::unordered_map<std::string, datetime::TimeEntity *> time_entities_;
   std::unordered_map<std::string, text_sensor::TextSensor *> text_sensors_;
+#ifdef USE_TEXT
+  std::unordered_map<std::string, text::Text *> texts_;
+#endif
   std::unordered_map<std::string, button::Button *> buttons_;
 
   void process_line(const std::string &line);

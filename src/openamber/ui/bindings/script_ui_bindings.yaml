@@ -1247,6 +1247,7 @@
           {oa_tr("TO10 - Defrost start timeout"), oa_tr("De buitenunit startte geen defrost binnen 120 seconden nadat OpenAmber erom vroeg. De regeling is gestopt. Controleer de Modbus-verbinding met de buitenunit, of zet de defrost controle op Buitenunit, en reset daarna de fout."), id(error_defrost_start_timeout).state},
           {oa_tr("F13 - Storing sensor ruimtetemperatuur"), oa_tr("Storing sensor ruimtetemperatuur."), id(error_flag_f13).state},
           {oa_tr("B01 - Geen meting BLE-ruimtesensor"), oa_tr("De gekozen BLE-ruimtesensor heeft 10 minuten geen meting gestuurd. Controleer de batterij en het bereik van de sensor."), id(error_flag_b01).state},
+          {oa_tr("H01 - Geen waarde Home Assistant-ruimtesensor"), oa_tr("Home Assistant is de ruimtetemperatuur bron, maar gaf 10 minuten geen bruikbare temperatuur: Home Assistant is niet verbonden, er is geen sensor gekozen of de sensor is niet beschikbaar. Controleer de sensor en de keuze in de wizard van het apparaat in Home Assistant."), id(error_flag_h01).state},
           {oa_tr("F14 - Storing sensor tapwatertemperatuur"), oa_tr("Storing sensor tapwatertemperatuur."), id(error_flag_f14).state},
           {oa_tr("F15 - Storing sensor cv-aanvoertemperatuur"), oa_tr("Storing sensor cv-aanvoertemperatuur."), id(error_flag_f15).state},
           {oa_tr("F16 - Storing sensor aanvoertemperatuur Tuo"), oa_tr("Storing sensor aanvoertemperatuur Tuo."), id(error_flag_f16).state},

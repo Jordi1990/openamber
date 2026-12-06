@@ -1,5 +1,7 @@
 packages:
   common: !include ble_common.yaml
+  # The device wizard and homeassistant sensors of the Home Assistant sources (needs the API).
+  ha_sensor_api: !include ../ha_sensor/ha_sensor_api.yaml
 
 # ESPHome's native BLE stack (Bluedroid). It stays off until the Bluetooth
 # switch (Settings -> Connectiviteit -> Bluetooth) is turned on;

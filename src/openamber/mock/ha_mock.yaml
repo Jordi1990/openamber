@@ -1,0 +1,90 @@
+# Simulator only: Home Assistant for the HA sources (ha_sensor/ha_sensor.h). The host build has no
+# API, so there is no device wizard: the text entities mock_ha_wizard_room_temperature and
+# mock_ha_wizard_outdoor_humidity stand for the picks in the wizard, and this sends the values the
+# homeassistant sensors and API subscriptions would deliver, every 5 s, for two entities:
+#   sensor.woonkamer_temperatuur    "Woonkamer temperatuur"   mock_ha_temperature (°C, default 20.5)
+#   sensor.buiten_luchtvochtigheid  "Buiten luchtvochtigheid" mock_ha_humidity (%, default 90)
+# A value of -100 is sent as unavailable. Another entity ID gets no state, as Home Assistant sends
+# none for an entity it does not have. mock_ha_connected off is Home Assistant disconnected.
+
+esphome:
+  includes:
+    - openamber/mock/ha_mock.h
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            ha_sensor_attach(HA_SENSOR_ROOM_TEMPERATURE, ha_mock_wizard_buffers[HA_SENSOR_ROOM_TEMPERATURE]);
+            ha_sensor_attach(HA_SENSOR_OUTDOOR_HUMIDITY, ha_mock_wizard_buffers[HA_SENSOR_OUTDOOR_HUMIDITY]);
+
+interval:
+  - interval: 5s
+    then:
+      - lambda: |-
+          ha_sensor_mock_connected = id(mock_ha_connected).state;
+          if (!ha_sensor_mock_connected) return;
+          struct MockEntity { const char *entity_id, *name, *unit; float value; };
+          const MockEntity entities[] = {
+            {"sensor.woonkamer_temperatuur", "Woonkamer temperatuur", "°C", id(mock_ha_temperature).state},
+            {"sensor.buiten_luchtvochtigheid", "Buiten luchtvochtigheid", "%", id(mock_ha_humidity).state},
+          };
+          for (unsigned role = 0; role < HA_SENSOR_ROLES; role++) {
+            for (const auto &e : entities) {
+              if (strcmp(ha_mock_wizard_buffers[role], e.entity_id) != 0) continue;
+              ha_sensor_on_unit(role, e.unit);
+              ha_sensor_on_name(role, e.name);
+              ha_sensor_on_value(role, e.value <= -100.0f ? NAN : e.value);
+            }
+          }
+
+text:
+  # The wizard's picks ("" = none), as Home Assistant would send them.
+  - platform: template
+    id: mock_ha_wizard_room_temperature
+    name: "Mock HA wizard ruimtetemperatuur"
+    mode: text
+    optimistic: true
+    initial_value: ""
+    on_value:
+      - lambda: ha_mock_wizard_set(HA_SENSOR_ROOM_TEMPERATURE, x);
+  - platform: template
+    id: mock_ha_wizard_outdoor_humidity
+    name: "Mock HA wizard buitenvochtigheid"
+    mode: text
+    optimistic: true
+    initial_value: ""
+    on_value:
+      - lambda: ha_mock_wizard_set(HA_SENSOR_OUTDOOR_HUMIDITY, x);
+
+switch:
+  - platform: template
+    id: mock_ha_connected
+    name: "Mock Home Assistant verbonden"
+    optimistic: true
+    restore_mode: ALWAYS_ON
+    on_turn_on:
+      - lambda: ha_sensor_mock_connected = true;
+    on_turn_off:
+      - lambda: ha_sensor_mock_connected = false;
+
+number:
+  - platform: template
+    id: mock_ha_temperature
+    name: "Mock HA temperatuur"
+    # -100 = unavailable.
+    optimistic: true
+    min_value: -100
+    max_value: 60
+    step: 0.1
+    initial_value: 20.5
+    unit_of_measurement: "°C"
+  - platform: template
+    id: mock_ha_humidity
+    name: "Mock HA luchtvochtigheid"
+    # -100 = unavailable.
+    optimistic: true
+    min_value: -100
+    max_value: 100
+    step: 1
+    initial_value: 90.0
+    unit_of_measurement: "%"

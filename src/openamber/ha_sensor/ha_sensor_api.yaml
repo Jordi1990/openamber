@@ -1,0 +1,50 @@
+# Devices only (needs the API): the device wizard in which the user picks the room temperature
+# sensor and the outdoor humidity sensor in Home Assistant, and the homeassistant sensors that follow
+# the picked entities. Home Assistant shows the wizard when the device is added, with an entity
+# picker per input that only offers sensors of the right device class, and sends the picks again
+# after every connection: the device does not store them. Included by ble/ble_package.yaml; the
+# logic and the display page are in ha_sensor.yaml (ha_sensor.h).
+
+api:
+  wizard:
+    pages:
+      - title: "Sensoren uit Home Assistant"
+        description: "Kies optioneel een ruimtetemperatuursensor en een buitenvochtigheidssensor. Kies daarna bij de bron Home Assistant."
+        inputs:
+          - entity: ha_room_temperature_input
+            description: "Ruimtetemperatuur voor de thermostaat van OpenAmber"
+            target:
+              entity:
+                - domain: sensor
+                  device_class: temperature
+          - entity: ha_outdoor_humidity_input
+            description: "Luchtvochtigheid buiten, bij de aanzuiglucht van de buitenunit (Defrost-regeling)"
+            target:
+              entity:
+                - domain: sensor
+                  device_class: humidity
+        entities:
+          - id: room_temperature_source_select
+          - id: outdoor_humidity_source_select
+
+sensor:
+  # No entity_id: the wizard sets it (api_wizard_input_<id> buffers).
+  - platform: homeassistant
+    id: ha_room_temperature_input
+    internal: true
+    on_value:
+      - lambda: ha_sensor_on_value(HA_SENSOR_ROOM_TEMPERATURE, x);
+  - platform: homeassistant
+    id: ha_outdoor_humidity_input
+    internal: true
+    on_value:
+      - lambda: ha_sensor_on_value(HA_SENSOR_OUTDOOR_HUMIDITY, x);
+
+esphome:
+  on_boot:
+    # After the homeassistant sensors subscribed (setup), before Home Assistant can connect (loop).
+    - priority: -100
+      then:
+        - lambda: |-
+            ha_sensor_attach(HA_SENSOR_ROOM_TEMPERATURE, api_wizard_input_ha_room_temperature_input);
+            ha_sensor_attach(HA_SENSOR_OUTDOOR_HUMIDITY, api_wizard_input_ha_outdoor_humidity_input);
