@@ -505,3 +505,8 @@ substitutions:
   t_huidige_meting_van_de_ble_sensor: "Aktueller Messwert des gewählten Sensors"
   t_sensoren_uit_home_assistant_als_bron: "Sensoren aus Home Assistant als Quelle"
   t_koppel_een_sensor_in_home_assistant: "Wähle die Sensoren in Home Assistant, im Assistenten des OpenAmber-Geräts: einen Temperatursensor für die Raumtemperatur und einen Feuchtesensor für die Außenfeuchte (Abtauen). Wähle danach Home Assistant als Quelle."
+  t_max_aanvoertemperatuur_zone_1: "Maximale Vorlauftemperatur Zone 1"
+  t_harde_grens_aanvoer_zone_1: "Harte Grenze, z. B. zum Schutz der Fußbodenheizung"
+  t_max_aanvoertemperatuur_zone_2: "Maximale Vorlauftemperatur Zone 2"
+  t_harde_grens_aanvoer_zone_2: "Harte Grenze für den Vorlauf von Zone 2"
+  t_beveiliging: "Schutz"

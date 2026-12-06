@@ -505,3 +505,8 @@ substitutions:
   t_huidige_meting_van_de_ble_sensor: "Huidige meting van de gekozen sensor"
   t_sensoren_uit_home_assistant_als_bron: "Sensoren uit Home Assistant als bron"
   t_koppel_een_sensor_in_home_assistant: "Kies de sensoren in Home Assistant, in de wizard van het OpenAmber-apparaat: een temperatuursensor voor de ruimtetemperatuur en een vochtigheidssensor voor de buitenvochtigheid (Defrost). Kies daarna Home Assistant als bron."
+  t_max_aanvoertemperatuur_zone_1: "Maximale aanvoertemperatuur zone 1"
+  t_harde_grens_aanvoer_zone_1: "Harde grens, bijv. om vloerverwarming te beschermen"
+  t_max_aanvoertemperatuur_zone_2: "Maximale aanvoertemperatuur zone 2"
+  t_harde_grens_aanvoer_zone_2: "Harde grens voor de aanvoer van zone 2"
+  t_beveiliging: "Beveiliging"

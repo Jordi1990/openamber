@@ -505,3 +505,8 @@ substitutions:
   t_huidige_meting_van_de_ble_sensor: "Current reading of the selected sensor"
   t_sensoren_uit_home_assistant_als_bron: "Sensors from Home Assistant as source"
   t_koppel_een_sensor_in_home_assistant: "Choose the sensors in Home Assistant, in the wizard of the OpenAmber device: a temperature sensor for the room temperature and a humidity sensor for the outdoor humidity (Defrost). Then choose Home Assistant as source."
+  t_max_aanvoertemperatuur_zone_1: "Maximum supply temperature zone 1"
+  t_harde_grens_aanvoer_zone_1: "Hard limit, e.g. to protect floor heating"
+  t_max_aanvoertemperatuur_zone_2: "Maximum supply temperature zone 2"
+  t_harde_grens_aanvoer_zone_2: "Hard limit for the supply of zone 2"
+  t_beveiliging: "Protection"
