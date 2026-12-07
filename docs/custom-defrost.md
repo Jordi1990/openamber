@@ -1,19 +1,19 @@
 # Defrost control
 
 OpenAmber can decide by itself when the outdoor unit defrosts. All defrost settings are under
-**Instellingen → Geavanceerd → Defrost** (Settings → Advanced → Defrost):
+**Settings → Advanced → Defrost**:
 
 | Tile | Contents | Visible |
 | --- | --- | --- |
-| Algemeen (General) | Defrost control; with OpenAmber also the minimum interval and the outdoor humidity source | always |
-| Luchtvochtigheid (Humidity) | Ice counter threshold, current humidity and ice counter | with OpenAmber |
-| Starttemperaturen unit (Unit start temperatures) | EEPROM start temperatures of the outdoor unit | with Outdoor unit |
-| Einde defrost (Defrost end) | EEPROM exit temperature and maximum defrost time | with Outdoor unit |
+| General | Defrost control; with OpenAmber also the minimum interval and the outdoor humidity source | always |
+| Humidity | Ice counter threshold, current humidity and ice counter | with OpenAmber |
+| Unit start temperatures | EEPROM start temperatures of the outdoor unit | with Outdoor unit |
+| End of defrost | EEPROM exit temperature and maximum defrost time | with Outdoor unit |
 | Status | Status, runtime and last defrost duration | with OpenAmber |
 
 | Defrost control | What happens |
 | --- | --- |
-| Buitenunit (Outdoor unit) | The unit defrosts by itself (default). OpenAmber only keeps statistics. |
+| Outdoor unit | The unit defrosts by itself (default). OpenAmber only keeps statistics. |
 | OpenAmber | 3274 is set to master. OpenAmber starts a defrost by writing working mode 4 while heating with the compressor running. |
 
 The mode is remembered, also after a restart or update. OpenAmber writes 3274 the same way as the frequency tables:
@@ -31,8 +31,8 @@ A defrost only happens while heating with the compressor running and Ta up to 7 
 
 | Route | When |
 | --- | --- |
-| IJsteller (Ice counter) | Only with a humidity sensor: after the minimum interval the ice counter has reached the threshold |
-| Spoel dicht (Coil blocked) | After the minimum interval Ta − Te stays above 8 K for 10 min, with or without humidity sensor |
+| Ice counter | Only with a humidity sensor: after the minimum interval the ice counter has reached the threshold |
+| Coil blocked | After the minimum interval Ta − Te stays above 8 K for 10 min, with or without humidity sensor |
 | Interval | Tp stays below −2 °C for 3 min after the adaptive interval (at most 120 min). With a valid humidity only after 4 hours (emergency limit) |
 
 The 30 min lock of the outdoor unit always applies. Without a humidity sensor the interval is never longer than
@@ -89,7 +89,7 @@ itself does not change the interval.
 With a humidity sensor OpenAmber counts how much ice grows: the difference between the vapour pressure of the outdoor
 air and the vapour pressure over ice at Tp (Pa), summed over the compressor time since the last defrost (Pa·h). If the
 coil is above the frost point or at/above 0 °C (then water condenses, not ice), nothing is added. When the counter
-reaches the **Drempel ijsteller** (ice counter threshold, default 90 Pa·h), a defrost is started after the minimum
+reaches the **Ice counter threshold** (default 90 Pa·h), a defrost is started after the minimum
 interval. 0 turns the ice counter off; with a humidity sensor only the 4 hour emergency limit is left then.
 
 The threshold adapts, like the interval: if an ice counter defrost (2118 time) takes up to 3 min, there was little ice
@@ -130,9 +130,9 @@ counter threshold. The other values (maximum Ta, maximum interval and confirmati
 - **Outdoor unit lock.** After a forced defrost the unit only does a new one after 30 min of compressor time.
   OpenAmber requests nothing during that time (a manual request is refused then). The time comes from OpenAmber's own
   runtime counter, so this does not depend on the outdoor unit firmware.
-- **Manual force.** Under **Defrost → Status** there is a "Forceren" (Force) button (display only). It only works
+- **Manual force.** Under **Defrost → Status** there is a "Force" button (display only). It only works
   while heating with the compressor running and outside the 30 min lock; otherwise it is refused (in the log). The
-  request goes out at the next opportunity as trigger "Handmatig" (Manual) and lapses when heating with the compressor
+  request goes out at the next opportunity as trigger "Manual" and lapses when heating with the compressor
   stops.
 - **Confirmation.** If the unit does not set 2118 within 120 s, OpenAmber takes back working mode 4 and the control
   goes into error **TO10 - Defrost start timeout**, without a retry. Like the other timeout errors this stops the heat
@@ -153,12 +153,12 @@ adaptive interval applies again.
 
 For now only Bluetooth sensors are supported, so only on the Waveshare displays.
 
-The source is under **Defrost → Algemeen**, the other settings under **Defrost → Luchtvochtigheid**:
+The source is under **Defrost → General**, the other settings under **Defrost → Humidity**:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| Bron buitenvochtigheid (outdoor humidity source, Algemeen) | Geen (None) | A paired BLE sensor. Without Bluetooth or a paired sensor this shows "Geen sensor beschikbaar" (no sensor available). |
-| Drempel ijsteller (ice counter threshold) | 90 Pa·h | Defrost as soon as this much ice growth has been counted (see Ice counter). 0 = off. |
+| Outdoor humidity source (General) | None | A paired BLE sensor. Without Bluetooth or a paired sensor this shows "No sensor available". |
+| Ice counter threshold | 90 Pa·h | Defrost as soon as this much ice growth has been counted (see Ice counter). 0 = off. |
 
 The same page shows the current humidity and the ice counter. As long as no sensor is selected, the threshold and
 these values are greyed out and cannot be changed.
@@ -169,9 +169,9 @@ is not used and the control works as without a sensor (with the adaptive interva
 
 ### Bluetooth sensor (Waveshare displays)
 
-1. Turn on Bluetooth under **Instellingen → Connectiviteit → Bluetooth** and pair the sensor (SwitchBot, BTHome or
+1. Turn on Bluetooth under **Settings → Connectivity → Bluetooth** and pair the sensor (SwitchBot, BTHome or
    Xiaomi with ATC firmware). There are three slots for sensors, shared with the room sensor.
-2. Select the sensor under **Defrost → Algemeen → Bron buitenvochtigheid** (or in Home Assistant with the select
+2. Select the sensor under **Defrost → General → Outdoor humidity source** (or in Home Assistant with the select
    "Luchtvochtigheid buiten bron").
 
 OpenAmber then puts the humidity of that sensor in `outdoor_humidity`. When the sensor is unpaired or Bluetooth is
@@ -180,7 +180,8 @@ turned off, the source falls back to None.
 ### Placement
 
 Place the sensor in the intake air of the outdoor unit, sheltered from rain and sun, and not in the exhaust air (that
-air has been cooled and is always close to 100 %). A BLE sensor has to stay within range of the display; with a metal
+air has been cooled and is always close to 100 %). Do not lay it flat on an open surface: dew, rain and frost make it
+read 99–100 % for hours. Hang it in a radiation shield or under an overhang, at about 1.5 m, on the shaded side. A BLE sensor has to stay within range of the display; with a metal
 enclosure or a wall in between that can be difficult.
 
 ## Measuring a defrost
