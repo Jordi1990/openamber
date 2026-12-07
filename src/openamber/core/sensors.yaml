@@ -732,6 +732,18 @@ sensor:
   web_server:
     sorting_group_id: custom_defrost
 
+# The ice threshold in use: the setting plus the learned correction (custom_defrost_ice_threshold_offset).
+- platform: template
+  id: custom_defrost_ice_threshold_active
+  name: "Defrost drempel ijsteller actueel"
+  update_interval: never
+  accuracy_decimals: 0
+  unit_of_measurement: "Pa·h"
+  icon: "mdi:snowflake-thermometer"
+  entity_category: diagnostic
+  web_server:
+    sorting_group_id: custom_defrost
+
 # Vapour pressure excess of the outdoor air over ice at Tp while heating with the compressor (0 otherwise or without a
 # valid humidity): how fast frost grows on the coil.
 - platform: template

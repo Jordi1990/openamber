@@ -82,6 +82,13 @@ static void ble_sensor_update_source()
 // outdoor_humidity_source_select options; index 1..3 is paired slot 0..2, 4 "Extern" (external_outdoor_humidity).
 static const char *const BLE_OUTDOOR_HUMIDITY_OPTIONS[1 + BLE_SENSOR_SLOTS] = {"Geen", "BLE 1", "BLE 2", "BLE 3"};
 static bool ble_outdoor_humidity_published = false;
+// Last fresh outdoor humidity and when it came in. Outdoor humidity changes slowly, so it is used for
+// BLE_OUTDOOR_HUMIDITY_HOLD_MS after the sensor goes quiet (a cold battery or bad reception at night), instead of
+// dropping the custom defrost back to its interval at the first timeout.
+static float ble_outdoor_humidity_last = NAN;
+static uint32_t ble_outdoor_humidity_last_ms = 0;
+static int ble_outdoor_humidity_last_slot = -1;
+static const uint32_t BLE_OUTDOOR_HUMIDITY_HOLD_MS = 6UL * 60 * 60 * 1000;
 
 // Slot chosen as outdoor humidity source (-1: none), regardless of the switch.
 static int ble_outdoor_humidity_selected_slot()
@@ -99,8 +106,9 @@ static void ble_outdoor_humidity_set_source(int slot)
         id(outdoor_humidity_source_select).make_call().set_option(option).perform();
 }
 
-// Publishes the humidity of the chosen BLE slot or of external_outdoor_humidity into outdoor_humidity, or NAN
-// without a fresh BLE reading (the custom defrost then works as without a sensor). Without a source outdoor_humidity stays NAN.
+// Publishes the humidity of the chosen BLE slot or of external_outdoor_humidity into outdoor_humidity. Without a
+// fresh BLE reading the last one is kept for BLE_OUTDOOR_HUMIDITY_HOLD_MS, after that NAN (the custom defrost then
+// works as without a sensor). Without a source outdoor_humidity stays NAN.
 static void ble_sensor_update_outdoor_humidity()
 {
     if (!ble_sensor_boot_ready)
@@ -116,6 +124,7 @@ static void ble_sensor_update_outdoor_humidity()
     esphome::sensor::Sensor *target = &id(outdoor_humidity);
     if (slot < 0 && !external)
     {
+        ble_outdoor_humidity_last_slot = -1;
         // Clear the last BLE value once, so it does not linger without a source.
         if (ble_outdoor_humidity_published)
         {
@@ -124,8 +133,32 @@ static void ble_sensor_update_outdoor_humidity()
         }
         return;
     }
-    float value = slot >= 0 ? (ble_sensor_slot_fresh(slot) ? ble_sensor_slots[slot].reading.humidity : NAN)
-                            : id(external_outdoor_humidity).state;
+    float value;
+    if (slot < 0)
+    {
+        ble_outdoor_humidity_last_slot = -1;
+        value = id(external_outdoor_humidity).state;
+    }
+    else
+    {
+        if (slot != ble_outdoor_humidity_last_slot)
+        {
+            ble_outdoor_humidity_last = NAN;
+            ble_outdoor_humidity_last_slot = slot;
+        }
+        if (ble_sensor_slot_fresh(slot) && !std::isnan(ble_sensor_slots[slot].reading.humidity))
+        {
+            ble_outdoor_humidity_last = ble_sensor_slots[slot].reading.humidity;
+            ble_outdoor_humidity_last_ms = ble_sensor_slots[slot].reading.received_ms;
+        }
+        if (!std::isnan(ble_outdoor_humidity_last) &&
+            uint32_t(millis() - ble_outdoor_humidity_last_ms) >= BLE_OUTDOOR_HUMIDITY_HOLD_MS)
+        {
+            // Drop it once expired, so a millis() wrap cannot make it valid again.
+            ble_outdoor_humidity_last = NAN;
+        }
+        value = ble_outdoor_humidity_last;
+    }
     ble_outdoor_humidity_published = true;
     float current = target->state;
     // Also publish a change between a valid (1-100 %) and an invalid reading, even within the 0.5 % tolerance.
