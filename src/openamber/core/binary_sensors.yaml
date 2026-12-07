@@ -711,8 +711,10 @@ binary_sensor:
   name: "Storing sensor ruimtetemperatuur (F13)"
   device_class: problem
   entity_category: diagnostic
+  # The wired Tr sensor only: with another room temperature source an unplugged Tr is fine.
   lambda: |-
     if (id(thermostat_mode_select).current_option() != "Intern") return false;
+    if (id(room_temperature_source_select).active_index().value_or(0) != 0) return false;
     if (!id(inside_unit_status_1225_raw).has_state()) return false;
     const uint16_t raw = (uint16_t) id(inside_unit_status_1225_raw).state;
     return (raw & 0x0001) != 0;

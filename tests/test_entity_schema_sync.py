@@ -43,6 +43,16 @@ def _yaml_default_constructor(loader, tag_suffix, node):
 ESPHomeYamlLoader.add_multi_constructor("!", _yaml_default_constructor)
 
 
+class ExtendedId:
+    """The ID of an `!extend` item: it extends an entity defined elsewhere, it does not define one."""
+
+    def __init__(self, value):
+        self.value = value
+
+
+ESPHomeYamlLoader.add_constructor("!extend", lambda loader, node: ExtendedId(loader.construct_scalar(node)))
+
+
 def extract_entity_ids(yaml_path):
     """
     Extract a dictionary of {entity_id: domain} from an ESPHome YAML file.

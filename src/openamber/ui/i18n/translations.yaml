@@ -2613,10 +2613,6 @@
   nl: "Bluetooth-sensor of extern"
   de: "Bluetooth-Sensor oder extern"
   en: "Bluetooth sensor or external"
-- key: t_geen_sensor_beschikbaar
-  nl: "Geen sensor beschikbaar"
-  de: "Kein Sensor verfügbar"
-  en: "No sensor available"
 - use: state
   nl: "Fout: defrost startte niet"
   de: "Fehler: Abtauen nicht gestartet"

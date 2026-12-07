@@ -6,25 +6,39 @@ static const char *oa_tr(const char *text);
 // All calls run in ESPHome's main loop, like the esp32_ble_tracker
 // advertisement callback.
 
-// room_temperature_source_select options; index 1..3 is paired slot 0..2, 4 "Extern" (the number
-// external_room_temperature, set from Home Assistant).
-static const char *const BLE_SENSOR_SOURCE_OPTIONS[1 + BLE_SENSOR_SLOTS] = {"Tr", "BLE 1", "BLE 2", "BLE 3"};
-// Options of a source select in total: none/Tr, the BLE slots and Extern.
-static const unsigned SENSOR_SOURCE_OPTION_COUNT = 1 + BLE_SENSOR_SLOTS + 1;
-static const size_t SENSOR_SOURCE_EXTERN_INDEX = 1 + BLE_SENSOR_SLOTS;
+// The paired slots are the options "BLE 1" to "BLE 3" of room_temperature_source_select and
+// outdoor_humidity_source_select, after the core options (core/sensor_source.h).
 
-// True when "Extern" is chosen in a source select.
-static bool sensor_source_is_extern(esphome::select::Select &select)
+// Slot of a "BLE n" option (-1: another option).
+static int ble_sensor_option_slot(const char *option)
 {
-    auto idx = select.active_index();
-    return idx.has_value() && idx.value() == SENSOR_SOURCE_EXTERN_INDEX;
+    if (strncmp(option, "BLE ", 4) != 0 || option[4] < '1' || option[4] >= char('1' + BLE_SENSOR_SLOTS) ||
+        option[5] != '\0')
+        return -1;
+    return option[4] - '1';
 }
 
-static void sensor_source_select_index(esphome::select::Select &select, size_t index)
+// Slot chosen in a source select (-1: none), regardless of the switch.
+static int ble_sensor_select_slot(esphome::select::Select &select)
 {
-    auto current = select.active_index();
-    if (!current.has_value() || current.value() != index)
-        select.make_call().set_index(index).perform();
+    auto index = select.active_index();
+    return index.has_value() ? ble_sensor_option_slot(select.option_at(*index)) : -1;
+}
+
+// Chooses slot `slot` in a source select; -1 moves a BLE choice to the first option (Tr / Geen).
+static void ble_sensor_select_set_slot(esphome::select::Select &select, int slot)
+{
+    int current = ble_sensor_select_slot(select);
+    if (current == slot)
+        return;
+    if (slot < 0)
+    {
+        select.make_call().set_index(0).perform();
+        return;
+    }
+    char option[8];
+    snprintf(option, sizeof(option), "BLE %d", slot + 1);
+    select.make_call().set_option(option).perform();
 }
 
 static esphome::text::Text *ble_sensor_slot_text(unsigned slot)
@@ -40,13 +54,10 @@ static esphome::text::Text *ble_sensor_slot_text(unsigned slot)
     }
 }
 
-// Slot chosen in the source select (-1: Tr), regardless of the switch.
+// Slot chosen as room temperature source (-1: none), regardless of the switch.
 static int ble_sensor_selected_source_slot()
 {
-    auto idx = id(room_temperature_source_select).active_index();
-    if (!idx.has_value() || idx.value() < 1 || idx.value() > BLE_SENSOR_SLOTS)
-        return -1;
-    return int(idx.value()) - 1;
+    return ble_sensor_select_slot(id(room_temperature_source_select));
 }
 
 static bool ble_sensor_source_is_ble()
@@ -56,9 +67,7 @@ static bool ble_sensor_source_is_ble()
 
 static void ble_sensor_set_source(int slot)
 {
-    const char *option = BLE_SENSOR_SOURCE_OPTIONS[slot >= 0 && slot < int(BLE_SENSOR_SLOTS) ? slot + 1 : 0];
-    if (id(room_temperature_source_select).current_option() != option)
-        id(room_temperature_source_select).make_call().set_option(option).perform();
+    ble_sensor_select_set_slot(id(room_temperature_source_select), slot);
 }
 
 static void ble_sensor_update_source()
@@ -79,9 +88,6 @@ static void ble_sensor_update_source()
 }
 
 // ── Outdoor humidity for the custom defrost ──
-// outdoor_humidity_source_select options; index 1..3 is paired slot 0..2, 4 "Extern" (external_outdoor_humidity).
-static const char *const BLE_OUTDOOR_HUMIDITY_OPTIONS[1 + BLE_SENSOR_SLOTS] = {"Geen", "BLE 1", "BLE 2", "BLE 3"};
-static bool ble_outdoor_humidity_published = false;
 // Last fresh outdoor humidity and when it came in. Outdoor humidity changes slowly, so it is used for
 // BLE_OUTDOOR_HUMIDITY_HOLD_MS after the sensor goes quiet (a cold battery or bad reception at night), instead of
 // dropping the custom defrost back to its interval at the first timeout.
@@ -93,22 +99,17 @@ static const uint32_t BLE_OUTDOOR_HUMIDITY_HOLD_MS = 6UL * 60 * 60 * 1000;
 // Slot chosen as outdoor humidity source (-1: none), regardless of the switch.
 static int ble_outdoor_humidity_selected_slot()
 {
-    auto idx = id(outdoor_humidity_source_select).active_index();
-    if (!idx.has_value() || idx.value() < 1 || idx.value() > BLE_SENSOR_SLOTS)
-        return -1;
-    return int(idx.value()) - 1;
+    return ble_sensor_select_slot(id(outdoor_humidity_source_select));
 }
 
 static void ble_outdoor_humidity_set_source(int slot)
 {
-    const char *option = BLE_OUTDOOR_HUMIDITY_OPTIONS[slot >= 0 && slot < int(BLE_SENSOR_SLOTS) ? slot + 1 : 0];
-    if (id(outdoor_humidity_source_select).current_option() != option)
-        id(outdoor_humidity_source_select).make_call().set_option(option).perform();
+    ble_sensor_select_set_slot(id(outdoor_humidity_source_select), slot);
 }
 
-// Publishes the humidity of the chosen BLE slot or of external_outdoor_humidity into outdoor_humidity. Without a
-// fresh BLE reading the last one is kept for BLE_OUTDOOR_HUMIDITY_HOLD_MS, after that NAN (the custom defrost then
-// works as without a sensor). Without a source outdoor_humidity stays NAN.
+// Publishes the humidity of the chosen slot into outdoor_humidity. Without a fresh reading the last one is kept for
+// BLE_OUTDOOR_HUMIDITY_HOLD_MS, after that NAN (the custom defrost then works as without a sensor). Other sources
+// are published by core (sensor_source_update_outdoor_humidity).
 static void ble_sensor_update_outdoor_humidity()
 {
     if (!ble_sensor_boot_ready)
@@ -120,46 +121,26 @@ static void ble_sensor_update_outdoor_humidity()
         ble_outdoor_humidity_set_source(-1);
         slot = -1;
     }
-    bool external = sensor_source_is_extern(id(outdoor_humidity_source_select));
-    esphome::sensor::Sensor *target = &id(outdoor_humidity);
-    if (slot < 0 && !external)
+    if (slot != ble_outdoor_humidity_last_slot)
     {
-        ble_outdoor_humidity_last_slot = -1;
-        // Clear the last BLE value once, so it does not linger without a source.
-        if (ble_outdoor_humidity_published)
-        {
-            ble_outdoor_humidity_published = false;
-            target->publish_state(NAN);
-        }
-        return;
+        ble_outdoor_humidity_last = NAN;
+        ble_outdoor_humidity_last_slot = slot;
     }
-    float value;
     if (slot < 0)
+        return;
+    if (ble_sensor_slot_fresh(slot) && !std::isnan(ble_sensor_slots[slot].reading.humidity))
     {
-        ble_outdoor_humidity_last_slot = -1;
-        value = id(external_outdoor_humidity).state;
+        ble_outdoor_humidity_last = ble_sensor_slots[slot].reading.humidity;
+        ble_outdoor_humidity_last_ms = ble_sensor_slots[slot].reading.received_ms;
     }
-    else
+    if (!std::isnan(ble_outdoor_humidity_last) &&
+        uint32_t(millis() - ble_outdoor_humidity_last_ms) >= BLE_OUTDOOR_HUMIDITY_HOLD_MS)
     {
-        if (slot != ble_outdoor_humidity_last_slot)
-        {
-            ble_outdoor_humidity_last = NAN;
-            ble_outdoor_humidity_last_slot = slot;
-        }
-        if (ble_sensor_slot_fresh(slot) && !std::isnan(ble_sensor_slots[slot].reading.humidity))
-        {
-            ble_outdoor_humidity_last = ble_sensor_slots[slot].reading.humidity;
-            ble_outdoor_humidity_last_ms = ble_sensor_slots[slot].reading.received_ms;
-        }
-        if (!std::isnan(ble_outdoor_humidity_last) &&
-            uint32_t(millis() - ble_outdoor_humidity_last_ms) >= BLE_OUTDOOR_HUMIDITY_HOLD_MS)
-        {
-            // Drop it once expired, so a millis() wrap cannot make it valid again.
-            ble_outdoor_humidity_last = NAN;
-        }
-        value = ble_outdoor_humidity_last;
+        // Drop it once expired, so a millis() wrap cannot make it valid again.
+        ble_outdoor_humidity_last = NAN;
     }
-    ble_outdoor_humidity_published = true;
+    float value = ble_outdoor_humidity_last;
+    esphome::sensor::Sensor *target = &id(outdoor_humidity);
     float current = target->state;
     // Also publish a change between a valid (1-100 %) and an invalid reading, even within the 0.5 % tolerance.
     auto valid = [](float rh) { return !std::isnan(rh) && rh >= 1.0f && rh <= 100.0f; };
@@ -267,100 +248,16 @@ static void ble_sensor_slot_title(unsigned slot, char *text, size_t size, size_t
         snprintf(text, size, "%s", ble_sensor_slot_text(slot)->state.c_str());
 }
 
-// Adds "Extern" to a source dropdown. `indexes` maps dropdown entries to select indexes.
-static void sensor_source_add_extern_option(esphome::select::Select &select, std::string &options, unsigned &count,
-                                            unsigned &selected, int *indexes)
+// Names a "BLE n" option in the source dropdowns (sensor_source_label_hook, ui/sensor_source_ui.h). Only paired
+// sensors with Bluetooth on can be chosen.
+static bool ble_sensor_source_label(const char *option, char *label, size_t size)
 {
-    options += "\n";
-    options += oa_tr("Extern");
-    if (sensor_source_is_extern(select))
-        selected = count;
-    indexes[count++] = int(SENSOR_SOURCE_EXTERN_INDEX);
-}
-
-// ── Room temperature source dropdown: "Tr (Bedraad)" plus paired sensors ──
-// Select index (room_temperature_source_select) of each dropdown entry.
-static int ble_sensor_dropdown_indexes[SENSOR_SOURCE_OPTION_COUNT] = {0};
-
-static void ble_sensor_update_source_dropdown()
-{
-    std::string options = oa_tr("Tr (Bedraad)");
-    unsigned count = 1, selected = 0;
-    int source = ble_sensor_selected_source_slot();
-    for (unsigned i = 0; i < BLE_SENSOR_SLOTS; i++)
-    {
-        if (!id(ble_enabled_switch).state || ble_sensor_slot_text(i)->state.empty())
-            continue;
-        char title[64];
-        // The 360 px dropdown fits about 34 characters next to the chevron.
-        ble_sensor_slot_title(i, title, sizeof(title), 24);
-        options += "\n";
-        options += title;
-        if (int(i) == source)
-            selected = count;
-        ble_sensor_dropdown_indexes[count++] = int(1 + i);
-    }
-    sensor_source_add_extern_option(id(room_temperature_source_select), options, count, selected,
-                                    ble_sensor_dropdown_indexes);
-    lv_obj_t *dd = id(ble_source_dropdown).obj;
-    if (options != lv_dropdown_get_options(dd))
-        lv_dropdown_set_options(dd, options.c_str());
-    if (lv_dropdown_get_selected(dd) != selected)
-        lv_dropdown_set_selected(dd, selected);
-}
-
-static void ble_sensor_source_dropdown_changed()
-{
-    unsigned selected = lv_dropdown_get_selected(id(ble_source_dropdown).obj);
-    sensor_source_select_index(id(room_temperature_source_select),
-                               selected < SENSOR_SOURCE_OPTION_COUNT ? ble_sensor_dropdown_indexes[selected] : 0);
-}
-
-// ── Outdoor humidity source dropdown (custom defrost humidity page): "Geen" plus the paired sensors and Extern ──
-// Select index (outdoor_humidity_source_select) of each dropdown entry.
-static int ble_outdoor_humidity_dropdown_indexes[SENSOR_SOURCE_OPTION_COUNT] = {0};
-
-static void ble_outdoor_humidity_update_dropdown()
-{
-    std::string options = oa_tr("Geen");
-    unsigned count = 1, selected = 0;
-    int source = ble_outdoor_humidity_selected_slot();
-    for (unsigned i = 0; i < BLE_SENSOR_SLOTS; i++)
-    {
-        if (!id(ble_enabled_switch).state || ble_sensor_slot_text(i)->state.empty())
-            continue;
-        char title[64];
-        ble_sensor_slot_title(i, title, sizeof(title), 24);
-        options += "\n";
-        options += title;
-        if (int(i) == source)
-            selected = count;
-        ble_outdoor_humidity_dropdown_indexes[count++] = int(1 + i);
-    }
-    sensor_source_add_extern_option(id(outdoor_humidity_source_select), options, count, selected,
-                                    ble_outdoor_humidity_dropdown_indexes);
-    lv_obj_t *dd = id(set_custom_defrost_humidity_source_dd).obj;
-    if (options != lv_dropdown_get_options(dd))
-        lv_dropdown_set_options(dd, options.c_str());
-    if (lv_dropdown_get_selected(dd) != selected)
-        lv_dropdown_set_selected(dd, selected);
-
-    // Extern is always offered, so there is always something to choose.
-    int state = selected == 0 ? 1 : 2;
-    if (state != id(custom_defrost_humidity_source_state))
-    {
-        id(custom_defrost_humidity_source_state) = state;
-        id(update_custom_defrost_humidity_ui).execute();
-    }
-}
-
-static void ble_outdoor_humidity_dropdown_changed()
-{
-    if (id(custom_defrost_humidity_source_state) == 0)
-        return;
-    unsigned selected = lv_dropdown_get_selected(id(set_custom_defrost_humidity_source_dd).obj);
-    sensor_source_select_index(id(outdoor_humidity_source_select),
-                               selected < SENSOR_SOURCE_OPTION_COUNT ? ble_outdoor_humidity_dropdown_indexes[selected] : 0);
+    int slot = ble_sensor_option_slot(option);
+    if (slot < 0 || !id(ble_enabled_switch).state || ble_sensor_slot_text(slot)->state.empty())
+        return false;
+    // The 360 px dropdown fits about 34 characters next to the chevron.
+    ble_sensor_slot_title(slot, label, size, 24);
+    return true;
 }
 
 // ── Settings → Connectiviteit → Bluetooth ──
@@ -484,17 +381,8 @@ static void ble_sensor_update_ui()
 {
     if (!ble_sensor_boot_ready)
         return;
-    static bool placed = false;
-    if (!placed)
-    {
-        lv_obj_move_to_index(&id(ble_source_row), 1);
-        // The humidity source dropdown is part of the custom defrost page; the BLE package handles its changes.
-        lv_obj_add_event_cb(id(set_custom_defrost_humidity_source_dd).obj,
-                            [](lv_event_t *) { ble_outdoor_humidity_dropdown_changed(); }, LV_EVENT_VALUE_CHANGED, nullptr);
-        placed = true;
-    }
-    ble_sensor_update_source_dropdown();
-    ble_outdoor_humidity_update_dropdown();
+    // The paired sensors may have changed: rename them in the source dropdowns.
+    sensor_source_update_ui();
     if (ble_sensor_bluetooth_page_visible())
         ble_sensor_update_bluetooth_page();
 }

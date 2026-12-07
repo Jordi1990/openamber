@@ -61,11 +61,11 @@
             lv_label_set_text(id(home_therm_setpoint_value), str_sprintf("%.1f°C", id(climate_controller).target_temperature_low).c_str());
             lv_obj_send_event(id(home_therm_setpoint_value), lvgl::lv_update_event, nullptr);
           }
-          if (isnan(id(${room_temperature_source}).state)) {
+          if (isnan(id(effective_room_temperature).state)) {
             lv_label_set_text(id(home_therm_current_temp_value), "-.-°C");
             lv_obj_send_event(id(home_therm_current_temp_value), lvgl::lv_update_event, nullptr);
           } else {
-            lv_label_set_text(id(home_therm_current_temp_value), str_sprintf("%.1f°C", id(${room_temperature_source}).state).c_str());
+            lv_label_set_text(id(home_therm_current_temp_value), str_sprintf("%.1f°C", id(effective_room_temperature).state).c_str());
             lv_obj_send_event(id(home_therm_current_temp_value), lvgl::lv_update_event, nullptr);
           }
           id(update_home_thermostat_mode_ui).execute();
@@ -2196,8 +2196,8 @@
   max_runs: 2
   then:
     - lambda: |-
-        // Without the BLE package the source dropdown (Algemeen) is disabled; without a chosen source the humidity settings are.
-        int source = id(custom_defrost_humidity_source_state);
+        // Without a chosen outdoor humidity source the humidity settings are disabled.
+        bool chosen = id(outdoor_humidity_source_select).active_index().value_or(0) != 0;
         auto set_enabled = [](lv_obj_t *row, bool enabled) {
           std::function<void(lv_obj_t *)> apply = [&](lv_obj_t *obj) {
             lvgl::LvglComponent::lv_obj_set_state_value(obj, LV_STATE_DISABLED, !enabled);
@@ -2207,14 +2207,13 @@
           apply(row);
           lv_obj_set_style_opa(row, enabled ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
         };
-        set_enabled(id(set_custom_defrost_humidity_source_row), source > 0);
         lv_obj_t *rows[3] = {
           id(set_custom_defrost_humidity_value_row),
           id(set_custom_defrost_ice_threshold_row),
           id(set_custom_defrost_ice_load_row)
         };
         for (lv_obj_t *row : rows)
-          set_enabled(row, source == 2);
+          set_enabled(row, chosen);
 
         float rh = id(outdoor_humidity).state;
         if (std::isnan(rh)) {

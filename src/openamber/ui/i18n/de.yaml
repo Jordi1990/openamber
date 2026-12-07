@@ -502,7 +502,6 @@ substitutions:
   t_ijsteller: "Eiszähler"
   t_ijsaangroei_sinds_de_laatste_defrost: "Eisansatz seit dem letzten Abtauen"
   t_gekoppelde_bluetooth_sensor: "Bluetooth-Sensor oder extern"
-  t_geen_sensor_beschikbaar: "Kein Sensor verfügbar"
   t_buitenvochtigheid: "Außenfeuchte"
   t_huidige_meting_van_de_ble_sensor: "Aktueller Messwert des gewählten Sensors"
   t_max_aanvoertemperatuur_zone_1: "Maximale Vorlauftemperatur Zone 1"

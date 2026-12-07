@@ -226,3 +226,34 @@ select:
     then:
       - script.execute: apply_firmware_update_channel
       - script.execute: check_firmware_update_channel
+
+# Room temperature source of the thermostat (effective_room_temperature): Tr is the wired sensor, Extern
+# the number external_room_temperature (filled from Home Assistant). Other packages add options after
+# these (the BLE package "BLE 1" to "BLE 3"). Stored by index: new options go last. See core/sensor_source.h.
+- platform: template
+  id: room_temperature_source_select
+  name: "Ruimtetemperatuur bron"
+  optimistic: true
+  options: [Tr, Extern]
+  initial_option: Tr
+  restore_value: true
+  entity_category: config
+  on_value:
+    then:
+      - component.update: effective_room_temperature
+
+# Outdoor humidity source of the custom defrost (outdoor_humidity): Geen leaves it empty, Extern uses
+# the number external_outdoor_humidity. Other packages add options after these, like above.
+- platform: template
+  id: outdoor_humidity_source_select
+  name: "Luchtvochtigheid buiten bron"
+  optimistic: true
+  options: [Geen, Extern]
+  initial_option: Geen
+  restore_value: true
+  entity_category: config
+  web_server:
+    sorting_group_id: custom_defrost
+  on_value:
+    then:
+      - lambda: sensor_source_update_outdoor_humidity();

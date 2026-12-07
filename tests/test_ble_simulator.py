@@ -20,7 +20,7 @@ def test_ble_room_temperature_source(clean_system):
     openamber.advance_time(seconds=15, step_s=1)
     assert openamber.get_entity("effective_room_temperature") == pytest.approx(5.0, abs=0.05)
     assert openamber.get_entity("effective_room_humidity") == pytest.approx(85.0, abs=0.5)
-    assert openamber.get_widget("ble_source_dropdown")["text"].startswith("BTHome")
+    assert openamber.get_widget("room_temperature_source_dd")["text"].startswith("BTHome")
 
     # The mock values can be changed
     openamber.set_number("mock_ble_1_temperature", 21.5)

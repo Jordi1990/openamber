@@ -1,21 +1,12 @@
 # BLE thermometers without the Bluetooth hardware: the sensor logic (ble_sensor.h), its UI
 # (settings.yaml, ble_sensor_ui.h) and their entities. ble_package.yaml adds ESPHome's BLE
 # stack for the devices; the host simulator adds mock/ble_mock.yaml instead.
-# The source selects also offer "Extern": the number entities external_room_temperature and
-# external_outdoor_humidity below, set from Home Assistant.
+# The paired sensors are extra options of the source selects of core (core/selects.yaml,
+# core/sensor_source.h): "BLE 1" to "BLE 3".
 packages:
   settings: !include settings.yaml
 
 binary_sensor:
-  # F13 is the wired Tr sensor only: with a BLE or external source an unplugged Tr is fine.
-  - id: !extend error_flag_f13
-    lambda: |-
-      if (id(thermostat_mode_select).current_option() != "Intern") return false;
-      if (ble_sensor_source_is_ble() || sensor_source_is_extern(*id(room_temperature_source_select))) return false;
-      if (!id(inside_unit_status_1225_raw).has_state()) return false;
-      const uint16_t raw = (uint16_t) id(inside_unit_status_1225_raw).state;
-      return (raw & 0x0001) != 0;
-
   # B01: BLE is the room temperature source but no reading arrived for the
   # fixed timeout (ble_sensor.h). Clears itself once readings return.
   - id: !extend error_flag_b01
@@ -36,6 +27,19 @@ esphome:
     - priority: 300
       then:
         - lambda: |-
+            // Firmware before the Extern option stored the selects as [Tr|Geen, BLE 1, BLE 2, BLE 3]; Extern now
+            // comes second, before the BLE options. Move such a stored BLE choice once.
+            if (!id(ble_source_options_migrated)) {
+              esphome::select::Select *selects[] = {id(room_temperature_source_select), id(outdoor_humidity_source_select)};
+              for (auto *select : selects) {
+                size_t index = select->active_index().value_or(0);
+                if (index >= 1 && index <= BLE_SENSOR_SLOTS)
+                  select->make_call().set_index(index + 1).perform();
+              }
+              id(ble_source_options_migrated) = true;
+              global_preferences->sync();
+            }
+            sensor_source_label_hook = ble_sensor_source_label;
             ble_sensor_early_start(id(ble_enabled_switch).state);
     - priority: -100
       then:
@@ -57,16 +61,9 @@ interval:
           ble_sensor_update_ui();
 
 select:
-  # Tr is the wired sensor; "BLE n" uses paired slot n (ble_device_mac, _2, _3), "Extern" the
-  # number external_room_temperature. The value is stored by index: new options go last.
-  - platform: template
-    id: room_temperature_source_select
-    name: "Ruimtetemperatuur bron"
-    optimistic: true
-    options: [Tr, BLE 1, BLE 2, BLE 3, Extern]
-    initial_option: Tr
-    restore_value: true
-    entity_category: config
+  # "BLE n" uses paired slot n (ble_device_mac, _2, _3). Added after the core options; stored by index.
+  - id: !extend room_temperature_source_select
+    options: [BLE 1, BLE 2, BLE 3]
     on_value:
       then:
         - if:
@@ -79,19 +76,9 @@ select:
               - component.update: effective_room_temperature
               - component.update: effective_room_humidity
 
-  # Outdoor humidity for the custom defrost (frost point). "BLE n" publishes the
-  # humidity of paired slot n into outdoor_humidity, "Extern" the number external_outdoor_humidity;
-  # "Geen" leaves it empty. The value is stored by index: new options go last.
-  - platform: template
-    id: outdoor_humidity_source_select
-    name: "Luchtvochtigheid buiten bron"
-    optimistic: true
-    options: [Geen, BLE 1, BLE 2, BLE 3, Extern]
-    initial_option: Geen
-    restore_value: true
-    entity_category: config
-    web_server:
-      sorting_group_id: custom_defrost
+  # "BLE n" publishes the humidity of paired slot n into outdoor_humidity.
+  - id: !extend outdoor_humidity_source_select
+    options: [BLE 1, BLE 2, BLE 3]
     on_value:
       then:
         - if:
@@ -128,38 +115,6 @@ switch:
                 ble_sensor_update_ui();
             - component.update: effective_room_temperature
             - component.update: effective_room_humidity
-
-number:
-  # Used when the source select is "Extern". Set from Home Assistant (number.set_value, for example
-  # in an automation). Not stored: unknown after a reboot until Home Assistant sends a value.
-  - platform: template
-    id: external_room_temperature
-    name: "Ruimtetemperatuur extern"
-    icon: mdi:home-thermometer
-    device_class: temperature
-    unit_of_measurement: "°C"
-    mode: box
-    min_value: -40
-    max_value: 80
-    step: 0.1
-    initial_value: .nan
-    optimistic: true
-    entity_category: config
-  - platform: template
-    id: external_outdoor_humidity
-    name: "Luchtvochtigheid buiten extern"
-    icon: mdi:water-percent
-    device_class: humidity
-    unit_of_measurement: "%"
-    mode: box
-    min_value: 0
-    max_value: 100
-    step: 1
-    initial_value: .nan
-    optimistic: true
-    entity_category: config
-    web_server:
-      sorting_group_id: custom_defrost
 
 button:
   - platform: template
@@ -238,6 +193,11 @@ text:
               - component.update: effective_room_humidity
 
 globals:
+  # Set once the stored source selects are in the order with Extern (on_boot above).
+  - id: ble_source_options_migrated
+    type: bool
+    restore_value: true
+    initial_value: 'false'
   # Model of each paired sensor with its MAC (ble_sensor_model_key), so passive
   # scanning still knows it is a thermometer after a reboot.
   - id: ble_device_model
@@ -260,22 +220,13 @@ globals:
     initial_value: 'NAN'
 
 sensor:
-  - platform: template
-    name: "Effectieve ruimtetemperatuur"
-    id: effective_room_temperature
-    unit_of_measurement: "°C"
-    device_class: temperature
-    state_class: measurement
-    accuracy_decimals: 1
-    update_interval: 10s
+  # The BLE options; Tr and Extern come from core.
+  - id: !extend effective_room_temperature
     lambda: |-
       if (ble_sensor_source_is_ble()) {
         return ble_sensor_reading_fresh() ? id(ble_temp_value) : NAN;
       }
-      if (sensor_source_is_extern(*id(room_temperature_source_select))) {
-        return id(external_room_temperature).state;
-      }
-      return id(room_temperature).state;
+      return sensor_source_room_temperature();
 
   - platform: template
     name: "Effectieve luchtvochtigheid"

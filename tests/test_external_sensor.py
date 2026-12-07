@@ -14,10 +14,10 @@ def test_external_room_temperature_source(clean_system):
     assert openamber.get_entity("effective_room_temperature") == pytest.approx(tr, abs=0.05)
 
     # Without paired BLE sensors the dropdown is Tr + Extern.
-    openamber.set_dropdown("ble_source_dropdown", 1)
+    openamber.set_dropdown("room_temperature_source_dd", 1)
     openamber.advance_time(seconds=15, step_s=1)
     assert openamber.get_entity("room_temperature_source_select") == "Extern"
-    assert openamber.get_widget("ble_source_dropdown")["text"] == "Extern"
+    assert openamber.get_widget("room_temperature_source_dd")["text"] == "Extern"
     assert openamber.get_entity("effective_room_temperature") == pytest.approx(21.5, abs=0.05)
 
     # A new value is followed, and stays without a timeout.
@@ -25,7 +25,7 @@ def test_external_room_temperature_source(clean_system):
     openamber.advance_time(seconds=15 * 60, step_s=5)
     assert openamber.get_entity("effective_room_temperature") == pytest.approx(22.3, abs=0.05)
 
-    openamber.set_dropdown("ble_source_dropdown", 0)
+    openamber.set_dropdown("room_temperature_source_dd", 0)
     openamber.advance_time(seconds=15, step_s=1)
     assert openamber.get_entity("room_temperature_source_select") == "Tr"
     assert openamber.get_entity("effective_room_temperature") == pytest.approx(tr, abs=0.05)

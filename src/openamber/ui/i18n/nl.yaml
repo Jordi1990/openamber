@@ -502,7 +502,6 @@ substitutions:
   t_ijsteller: "IJsteller"
   t_ijsaangroei_sinds_de_laatste_defrost: "IJsaangroei sinds de laatste defrost"
   t_gekoppelde_bluetooth_sensor: "Bluetooth-sensor of extern"
-  t_geen_sensor_beschikbaar: "Geen sensor beschikbaar"
   t_buitenvochtigheid: "Buitenvochtigheid"
   t_huidige_meting_van_de_ble_sensor: "Huidige meting van de gekozen sensor"
   t_max_aanvoertemperatuur_zone_1: "Maximale aanvoertemperatuur zone 1"
