@@ -149,6 +149,28 @@ void OpenAmberComponent::update()
     }
   }
 
+  // Defrost on water from the DHW tank: the heat/cool controller keeps the compressor, only the 3-way valve and the
+  // DHW pump relay (tanks with their own pump and heat exchanger) follow its request. The relay feedback is checked
+  // as after a hot switch.
+  const bool defrost_on_dhw_tank = state_ == State::HEAT_COOL && heat_cool_controller_->IsDefrostFromDhwTankActive();
+  if (defrost_on_dhw_tank != defrost_on_dhw_tank_)
+  {
+    defrost_on_dhw_tank_ = defrost_on_dhw_tank;
+    const ThreeWayValvePosition position = defrost_on_dhw_tank ? ThreeWayValvePosition::DHW : ThreeWayValvePosition::HEATING_COOLING;
+    SetThreeWayValve(position);
+    valve_target_position_ = position;
+    const uint32_t now = App.get_loop_component_start_time();
+    hot_switch_valve_started_ms_ = now == 0 ? 1 : now;
+    if (defrost_on_dhw_tank)
+    {
+      id(dhw_pump_relay_switch).turn_on();
+    }
+    else
+    {
+      id(dhw_pump_relay_switch).turn_off();
+    }
+  }
+
   ThreeWayValvePosition current_valve_position = GetThreeWayValvePosition();
   ThreeWayValvePosition desired_valve_position = GetDesiredThreeWayValvePosition();
   State desired_state = modbus_disconnected_error_occurred_ ? State::WAIT_MODBUS_CONNECTION : (desired_valve_position == ThreeWayValvePosition::DHW ? State::DHW_HEAT : State::HEAT_COOL);
@@ -629,6 +651,8 @@ void OpenAmberComponent::simulate_restart()
   defer_state_change_started_ms_ = 0;
   defer_state_change_duration_ms_ = 0;
   deferred_machine_state_ = State::UNKNOWN;
+  // A real restart starts with this false: the valve and the DHW pump relay keep their position for the resume.
+  defrost_on_dhw_tank_ = false;
   setup();
 }
 #endif
@@ -791,6 +815,13 @@ void OpenAmberComponent::ResumeRunningUnits()
 
 void OpenAmberComponent::SetNextState(State state)
 {
+  // A DHW run that ends with the tank at its setpoint (normal end or hot switch) has heated the tank, so it may be
+  // used for a defrost again. A run that is stopped early leaves a cold tank as it was.
+  if (state_ == State::DHW_HEAT && state != State::DHW_HEAT &&
+      id(dhw_temperature_tw_sensor).state >= id(current_dhw_setpoint_sensor).state)
+  {
+    heat_cool_controller_->OnDhwTankHeated();
+  }
   state_ = state;
   const char* txt = StateToString(state);
   id(state_machine_state_main).publish_state(txt);

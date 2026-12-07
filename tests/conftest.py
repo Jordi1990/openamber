@@ -160,6 +160,8 @@ def clean_system(openamber):
                            ("p10", 27.0, 24.0), ("p15", 25.0, 22.0)):
         openamber.set_number(f"heat_curve_{anchor}", z1)
         openamber.set_number(f"heat_curve_z2_{anchor}", z2)
+    openamber.set_number("heat_curve_shift", 0.0)
+    openamber.set_number("heat_curve_z2_shift", 0.0)
     # Mocked Modbus registers now keep injected values, so clear them explicitly
     for reg in ("error_register_2119_raw", "error_register_2120_raw", "error_register_2121_raw", "inside_unit_status_1225_raw"):
         openamber.set_sensor(reg, 0.0)

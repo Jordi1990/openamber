@@ -1,0 +1,6 @@
+# Menu Page: Tapwater Ontdooien
+# ------------------------------------------------------------
+id: panel_dhw_page_ontdooien
+title: "${t_ontdooien}"
+styles: setting_page_style
+widgets: !include page_settings_tab_dhw_ontdooien_content.yaml
