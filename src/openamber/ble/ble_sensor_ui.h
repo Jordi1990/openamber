@@ -122,7 +122,7 @@ static void ble_sensor_update_outdoor_humidity()
     if (ble_sensor_slot_fresh(slot) && !std::isnan(ble_sensor_slots[slot].reading.humidity))
     {
         ble_outdoor_humidity_last = ble_sensor_slots[slot].reading.humidity;
-        ble_outdoor_humidity_last_ms = millis();
+        ble_outdoor_humidity_last_ms = ble_sensor_slots[slot].reading.received_ms;
     }
     float value = !std::isnan(ble_outdoor_humidity_last) &&
                           uint32_t(millis() - ble_outdoor_humidity_last_ms) < BLE_OUTDOOR_HUMIDITY_HOLD_MS

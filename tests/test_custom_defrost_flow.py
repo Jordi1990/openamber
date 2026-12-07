@@ -484,7 +484,7 @@ def test_coil_blocked_defrosts_without_humidity(clean_system):
     assert openamber.get_entity("custom_defrost_status") != "Aangevraagd"
     assert advance_until_state(openamber, "custom_defrost_status", "Aangevraagd", max_s=3 * 60, step=15)
     assert openamber.get_entity("custom_defrost_last_trigger").startswith("Spoel dicht")
-    assert openamber.get_entity("working_mode_switch") == "Geforceerd ontdooien"
+    assert openamber.get_entity("working_mode_switch") == "Geforceerde defrost"
     openamber.set_sensor("evaporating_temperature_te", 2.0)
 
 
@@ -496,8 +496,10 @@ def test_coil_blocked_waits_for_minimum_interval(clean_system):
 
     openamber.set_sensor("evaporation_temperature_tp", -1.5)
     openamber.set_sensor("evaporating_temperature_te", -12.0)
-    openamber.advance_time(seconds=30 * 60, step_s=30)
+    # The runtime counter already has a few minutes from the restart after the defrost
+    openamber.advance_time(seconds=25 * 60, step_s=30)
     openamber.step(ms=50)
+    assert openamber.get_entity("custom_defrost_runtime_sensor") < 35
     assert openamber.get_entity("custom_defrost_status").startswith("Bewaken")
     assert advance_until_state(openamber, "custom_defrost_status", "Aangevraagd", max_s=8 * 60, step=15)
     assert openamber.get_entity("custom_defrost_last_trigger").startswith("Spoel dicht")
