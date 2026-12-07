@@ -168,12 +168,6 @@ async def to_code(config):
                 dt_id = str(getattr(dt["id"], "id", dt["id"]))
                 cg.add(var.register_time_entity(dt_id, cg.RawExpression(dt_id)))
 
-    # Register text entities
-    for tx in CORE.config.get("text", []):
-        if isinstance(tx, dict) and "id" in tx and tx["id"]:
-            tx_id = str(getattr(tx["id"], "id", tx["id"]))
-            cg.add(var.register_text(tx_id, cg.RawExpression(tx_id)))
-
     # Register text sensors
     for ts in CORE.config.get("text_sensor", []):
         if isinstance(ts, dict) and "id" in ts and ts["id"]:

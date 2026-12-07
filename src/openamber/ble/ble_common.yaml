@@ -1,17 +1,17 @@
 # BLE thermometers without the Bluetooth hardware: the sensor logic (ble_sensor.h), its UI
 # (settings.yaml, ble_sensor_ui.h) and their entities. ble_package.yaml adds ESPHome's BLE
 # stack for the devices; the host simulator adds mock/ble_mock.yaml instead.
-# The source selects here also offer the Home Assistant sensors of ha_sensor/ha_sensor.yaml.
+# The source selects also offer "Extern": the number entities external_room_temperature and
+# external_outdoor_humidity below, set from Home Assistant.
 packages:
   settings: !include settings.yaml
-  ha_sensor: !include ../ha_sensor/ha_sensor.yaml
 
 binary_sensor:
-  # F13 is the wired Tr sensor only: with a BLE or Home Assistant source an unplugged Tr is fine.
+  # F13 is the wired Tr sensor only: with a BLE or external source an unplugged Tr is fine.
   - id: !extend error_flag_f13
     lambda: |-
       if (id(thermostat_mode_select).current_option() != "Intern") return false;
-      if (ble_sensor_source_is_ble() || ha_sensor_room_source_selected()) return false;
+      if (ble_sensor_source_is_ble() || sensor_source_is_extern(*id(room_temperature_source_select))) return false;
       if (!id(inside_unit_status_1225_raw).has_state()) return false;
       const uint16_t raw = (uint16_t) id(inside_unit_status_1225_raw).state;
       return (raw & 0x0001) != 0;
@@ -30,10 +30,7 @@ esphome:
     - openamber/ble/ble_format_atc.h
     - openamber/ble/ble_sensor_formats.h
     - openamber/ble/ble_sensor.h
-    # Before ble_sensor_ui.h, which offers the Home Assistant sensors as sources.
-    - openamber/ha_sensor/ha_sensor.h
     - openamber/ble/ble_sensor_ui.h
-    - openamber/ha_sensor/ha_sensor_ui.h
   on_boot:
     # After esp32_ble (350) and the restored source select, before WiFi (250).
     - priority: 300
@@ -60,14 +57,13 @@ interval:
           ble_sensor_update_ui();
 
 select:
-  # Tr is the wired sensor; "BLE n" uses paired slot n (ble_device_mac, _2, _3), "Home Assistant"
-  # the sensor chosen in the device wizard of Home Assistant (ha_sensor/ha_sensor.h). The value is
-  # stored by index: new options go last.
+  # Tr is the wired sensor; "BLE n" uses paired slot n (ble_device_mac, _2, _3), "Extern" the
+  # number external_room_temperature. The value is stored by index: new options go last.
   - platform: template
     id: room_temperature_source_select
     name: "Ruimtetemperatuur bron"
     optimistic: true
-    options: [Tr, BLE 1, BLE 2, BLE 3, Home Assistant]
+    options: [Tr, BLE 1, BLE 2, BLE 3, Extern]
     initial_option: Tr
     restore_value: true
     entity_category: config
@@ -84,14 +80,13 @@ select:
               - component.update: effective_room_humidity
 
   # Outdoor humidity for the custom defrost (frost point). "BLE n" publishes the
-  # humidity of paired slot n into outdoor_humidity, "Home Assistant" that of the sensor
-  # chosen in the device wizard; "Geen" leaves it empty. The option was "Extern" before;
-  # the value is stored by index, so a stored "Extern" comes back as "Geen".
+  # humidity of paired slot n into outdoor_humidity, "Extern" the number external_outdoor_humidity;
+  # "Geen" leaves it empty. The value is stored by index: new options go last.
   - platform: template
     id: outdoor_humidity_source_select
     name: "Luchtvochtigheid buiten bron"
     optimistic: true
-    options: [Geen, BLE 1, BLE 2, BLE 3, Home Assistant]
+    options: [Geen, BLE 1, BLE 2, BLE 3, Extern]
     initial_option: Geen
     restore_value: true
     entity_category: config
@@ -133,6 +128,38 @@ switch:
                 ble_sensor_update_ui();
             - component.update: effective_room_temperature
             - component.update: effective_room_humidity
+
+number:
+  # Used when the source select is "Extern". Set from Home Assistant (number.set_value, for example
+  # in an automation). Not stored: unknown after a reboot until Home Assistant sends a value.
+  - platform: template
+    id: external_room_temperature
+    name: "Ruimtetemperatuur extern"
+    icon: mdi:home-thermometer
+    device_class: temperature
+    unit_of_measurement: "°C"
+    mode: box
+    min_value: -40
+    max_value: 80
+    step: 0.1
+    initial_value: .nan
+    optimistic: true
+    entity_category: config
+  - platform: template
+    id: external_outdoor_humidity
+    name: "Luchtvochtigheid buiten extern"
+    icon: mdi:water-percent
+    device_class: humidity
+    unit_of_measurement: "%"
+    mode: box
+    min_value: 0
+    max_value: 100
+    step: 1
+    initial_value: .nan
+    optimistic: true
+    entity_category: config
+    web_server:
+      sorting_group_id: custom_defrost
 
 button:
   - platform: template
@@ -245,8 +272,8 @@ sensor:
       if (ble_sensor_source_is_ble()) {
         return ble_sensor_reading_fresh() ? id(ble_temp_value) : NAN;
       }
-      if (ha_sensor_room_source_selected()) {
-        return ha_sensor_room_temperature();
+      if (sensor_source_is_extern(*id(room_temperature_source_select))) {
+        return id(external_room_temperature).state;
       }
       return id(room_temperature).state;
 

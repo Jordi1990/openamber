@@ -146,11 +146,6 @@ class OpenAmberClient:
         res = self.send_cmd({"cmd": "set_select", "id": select_id, "option": str(option)})
         return self._check_status(res, f"set_select({select_id}, {option})")
 
-    def set_text(self, text_id: str, value: str) -> bool:
-        """Set the value of a text entity (as Home Assistant does)."""
-        res = self.send_cmd({"cmd": "set_text", "id": text_id, "value": str(value)})
-        return self._check_status(res, f"set_text({text_id}, {value})")
-
     def set_time(self, time_id: str, hour: int, minute: int, second: int = 0) -> bool:
         """Set time on a datetime entity."""
         res = self.send_cmd({"cmd": "set_time", "id": time_id, "hour": int(hour), "minute": int(minute), "second": int(second)})

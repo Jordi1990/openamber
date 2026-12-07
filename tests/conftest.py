@@ -138,12 +138,6 @@ def clean_system(openamber):
     openamber.set_select("outdoor_humidity_source_select", "Geen")
     openamber.set_number("mock_ble_1_temperature", 5.0)
     openamber.set_number("mock_ble_1_humidity", 85.0)
-    # Simulated Home Assistant (mock/ha_mock.yaml): connected, no sensors chosen in the wizard.
-    openamber.set_switch("mock_ha_connected", True)
-    openamber.set_text("mock_ha_wizard_room_temperature", "")
-    openamber.set_text("mock_ha_wizard_outdoor_humidity", "")
-    openamber.set_number("mock_ha_temperature", 20.5)
-    openamber.set_number("mock_ha_humidity", 90.0)
     openamber.set_switch("mixing_valve_zone1_enabled", False)
     openamber.set_switch("mixing_valve_zone2_enabled", False)
     openamber.set_binary_sensor("external_heat_demand_wired", False)

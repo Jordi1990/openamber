@@ -129,20 +129,20 @@ Met een geldige vochtigheid bepaalt de ijsteller wanneer er ontdooid wordt; het 
 bij 4 uur draaitijd. Die werkt ook bij een verkeerde of verlopen sensor. Geeft de sensor geen geldige waarde, dan
 geldt weer het adaptieve interval.
 
-Ondersteund zijn Bluetooth-sensoren en vochtigheidssensoren uit Home Assistant, alleen op de Waveshare-displays.
+Voorlopig worden alleen Bluetooth-sensoren ondersteund, dus alleen op de Waveshare-displays.
 
 De bron staat onder **Defrost → Algemeen**, de andere instellingen onder **Defrost → Luchtvochtigheid**:
 
 | Instelling | Standaard | Betekenis |
 | --- | --- | --- |
-| Bron buitenvochtigheid (Algemeen) | Geen | Een gekoppelde BLE-sensor of een Home Assistant-vochtigheidssensor. Zonder sensor staat hier "Geen sensor beschikbaar". |
+| Bron buitenvochtigheid (Algemeen) | Geen | Een gekoppelde BLE-sensor. Zonder Bluetooth of gekoppelde sensor staat hier "Geen sensor beschikbaar". |
 | Drempel ijsteller | 90 Pa·h | Ontdooien zodra er zoveel ijsaangroei geteld is (zie IJsteller). 0 = uit. |
 
 Op dezelfde pagina staan de actuele vochtigheid en de ijsteller. Zolang er geen sensor gekozen is, zijn de drempel en
 deze waarden grijs en niet te wijzigen.
 
 Er is geen aparte schakelaar: de controle werkt zodra er een geldige vochtigheid is. Zonder geldige waarde (geen
-sensor gekozen, of geen actuele meting van de sensor in de laatste 10 min) doet de vochtigheid niet mee en werkt de
+sensor gekozen, geen meting van de BLE-sensor in de laatste 10 min, of nog geen externe waarde) doet de vochtigheid niet mee en werkt de
 regeling zoals zonder sensor (met het adaptieve interval).
 
 ### Bluetooth-sensor (Waveshare-displays)
@@ -154,18 +154,17 @@ regeling zoals zonder sensor (met het adaptieve interval).
 OpenAmber zet de vochtigheid van die sensor dan in `outdoor_humidity`. Bij het ontkoppelen of uitzetten van Bluetooth
 valt de bron terug op Geen.
 
-### Home Assistant-sensor (Waveshare-displays)
+### Sensor uit Home Assistant (Waveshare-displays)
 
-1. Kies de vochtigheidssensor in Home Assistant, in de wizard van het OpenAmber-apparaat (Home Assistant toont die bij
-   het toevoegen van het apparaat). De kiezer biedt alleen sensoren met device class humidity aan. Kiezen gebeurt
-   alleen in Home Assistant; het display toont de gekozen sensoren onder **Instellingen → Connectiviteit → Home
-   Assistant**.
-2. Kies **Home Assistant** bij **Defrost → Algemeen → Bron buitenvochtigheid** (of in de wizard en in Home Assistant
-   met de select "Luchtvochtigheid buiten bron").
+1. Kies **Extern** bij **Defrost → Algemeen → Bron buitenvochtigheid** (of in Home Assistant met de select
+   "Luchtvochtigheid buiten bron").
+2. Vul in Home Assistant het number **Luchtvochtigheid buiten extern** van het OpenAmber-apparaat met de waarde van je
+   vochtigheidssensor, met een automatisering die `number.set_value` aanroept. Laat die bij elke wijziging van de
+   sensor sturen en ook bij het starten van Home Assistant of elke paar minuten, zodat er na een herstart van
+   OpenAmber snel weer een waarde is.
 
-OpenAmber volgt de sensor via de API van Home Assistant. Het apparaat bewaart de keuze niet: Home Assistant stuurt hem
-na elke verbinding opnieuw. Is de sensor niet beschikbaar of is Home Assistant niet verbonden, dan blijft de laatste
-waarde nog 10 min geldig; daarna doet de vochtigheid niet mee.
+OpenAmber gebruikt de laatst ontvangen waarde. Na een herstart is er geen waarde tot Home Assistant er een stuurt.
+Voor de ruimtetemperatuur werkt het hetzelfde: bron **Extern** en het number **Ruimtetemperatuur extern**.
 
 ### Plaatsing
 

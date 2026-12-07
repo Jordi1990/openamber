@@ -28,7 +28,7 @@ SRC = os.path.join(ROOT, 'src', 'openamber')
 I18N = os.path.join(SRC, 'ui', 'i18n')
 TRANSLATIONS = os.path.join(I18N, 'translations.yaml')
 LANGS = ['nl', 'de', 'en']
-SCAN_DIRS = [os.path.join(SRC, 'ui'), os.path.join(SRC, 'ble'), os.path.join(SRC, 'ha_sensor')]
+SCAN_DIRS = [os.path.join(SRC, 'ui'), os.path.join(SRC, 'ble')]
 
 # ---------------------------------------------------------------- translations.yaml (small, fixed format)
 
