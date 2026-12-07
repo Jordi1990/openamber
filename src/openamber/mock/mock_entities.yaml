@@ -944,7 +944,7 @@ switch:
     # Simulator only: puts the adaptive custom defrost interval back on the minimum (tests start from there).
     optimistic: true
     turn_on_action:
-      - lambda: 'id(custom_defrost_interval_min) = 0;'
+      - lambda: 'id(custom_defrost_interval_min) = 0; id(custom_defrost_ice_threshold_offset) = 0;'
       - switch.turn_off: mock_reset_custom_defrost_interval
     turn_off_action: []
   # Simulator only: call the same controller hooks as the ota on_begin / on_progress / on_error callbacks.

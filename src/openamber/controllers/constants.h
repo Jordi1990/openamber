@@ -251,6 +251,11 @@ static const float CUSTOM_DEFROST_ICE_MELT_TP_C = 1.0f;
 // defrosts, with or without humidity.
 static const float CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K = 8.0f;
 static const uint32_t CUSTOM_DEFROST_COIL_BLOCKED_S = 10 * 60;
+// Adaptive ice threshold: after an ice counter defrost a short 2118 time (little ice) raises the threshold, a long one
+// lowers it, within these limits around the setting. This also corrects a humidity sensor that reads too high.
+static const float CUSTOM_DEFROST_ICE_THRESHOLD_STEP = 10.0f;
+static const float CUSTOM_DEFROST_ICE_THRESHOLD_OFFSET_MIN = -30.0f;
+static const float CUSTOM_DEFROST_ICE_THRESHOLD_OFFSET_MAX = 60.0f;
 static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_UP_MIN = 20;
 static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_DOWN_MIN = 10;
 // The 2118 time of a forced defrost (no pre-phase) shows the amount of ice. On 27/28 Nov 2026 (camera): no frost

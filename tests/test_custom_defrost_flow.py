@@ -325,6 +325,50 @@ def test_ice_counter_triggers_with_humidity(clean_system):
     openamber.set_sensor("outdoor_humidity", 0.0)
 
 
+def _confirm_forced_defrost(openamber, seconds):
+    """The outdoor unit confirms the forced defrost and finishes it after about `seconds` (2118 time)."""
+    openamber.set_binary_sensor("defrost_active_sensor", True)
+    openamber.advance_time(seconds=10, step_s=5)
+    openamber.step(ms=50)
+    assert openamber.get_entity("custom_defrost_status") == "Ontdooien"
+    openamber.advance_time(seconds=seconds - 10, step_s=10)
+    openamber.set_sensor("evaporation_temperature_tp", 8.0)
+    _end_defrost_by_unit(openamber)
+    assert advance_until_state(openamber, "state_machine_state_heat_cool", "Compressor running", max_s=400)
+
+
+def test_ice_threshold_adapts_to_defrost_duration(clean_system):
+    """After an ice counter defrost a short 2118 time raises the threshold in use by 10 Pa·h, a long one lowers it.
+    An interval defrost leaves it alone."""
+    openamber = clean_system
+    _configure(openamber, "OpenAmber")
+    openamber.set_sensor("outdoor_humidity", 100.0)
+    _heat_and_reset_runtime(openamber)
+    assert openamber.get_entity("custom_defrost_ice_threshold_active") == 90
+
+    # Short ice counter defrost (little ice): 100
+    openamber.set_sensor("evaporation_temperature_tp", -1.5)
+    assert advance_until_state(openamber, "custom_defrost_status", "Aangevraagd", max_s=100 * 60, step=30)
+    assert openamber.get_entity("custom_defrost_last_trigger").startswith("IJsteller")
+    _confirm_short_forced_defrost(openamber)
+    assert openamber.get_entity("custom_defrost_ice_threshold_active") == 100
+
+    # Long ice counter defrost (6 min, much ice): back to 90
+    openamber.set_sensor("evaporation_temperature_tp", -1.5)
+    assert advance_until_state(openamber, "custom_defrost_status", "Aangevraagd", max_s=110 * 60, step=30)
+    assert openamber.get_entity("custom_defrost_last_trigger").startswith("IJsteller: 100")
+    _confirm_forced_defrost(openamber, 6 * 60)
+    assert openamber.get_entity("custom_defrost_ice_threshold_active") == 90
+
+    # Without humidity an interval defrost does not change it
+    openamber.set_sensor("outdoor_humidity", 0.0)
+    openamber.set_sensor("evaporation_temperature_tp", -3.0)
+    assert advance_until_state(openamber, "custom_defrost_status", "Aangevraagd", max_s=130 * 60, step=30)
+    assert openamber.get_entity("custom_defrost_last_trigger").startswith("Interval")
+    _confirm_short_forced_defrost(openamber)
+    assert openamber.get_entity("custom_defrost_ice_threshold_active") == 90
+
+
 def test_ice_counter_off_and_without_humidity(clean_system):
     """Threshold 0 switches the ice counter off; without a humidity value nothing is counted."""
     openamber = clean_system

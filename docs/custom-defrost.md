@@ -94,6 +94,12 @@ boven het rijppunt of op/boven 0 °C (dan condenseert er water, geen ijs), dan t
 er na het minimale interval ontdooid. 0 zet de ijsteller uit; met een vochtigheidssensor blijft dan alleen de
 noodgrens van 4 uur over.
 
+De drempel past zich aan, net als het interval: duurt een defrost op de ijsteller (2118-tijd) tot 3 min, dan lag er
+weinig ijs en gaat de drempel 10 Pa·h omhoog; duurt hij langer dan 5 min, dan 10 Pa·h omlaag. De correctie blijft
+tussen −30 en +60 Pa·h rond de ingestelde drempel en wordt onthouden over een herstart. De sensor **Defrost drempel
+ijsteller actueel** toont de drempel die nu geldt. Zo corrigeert de regeling zichzelf als de vochtigheidssensor te hoog
+meet: een sensor die nat is of verzadigd raakt, blijft op 99 % staan en laat de teller ook bij een schone spoel oplopen.
+
 Valt de Bluetooth-sensor weg, dan blijft de laatste geldige vochtigheid 6 uur gebruikt (buitenlucht verandert traag,
 en een sensor met een koude batterij zwijgt vaak 's nachts). Pas daarna valt de regeling terug op het interval.
 
