@@ -168,7 +168,9 @@ private:
     }
     if (*since_ms == 0)
     {
+      // NonZero can store 1 for now == 0; return 0 here so the subtraction cannot wrap.
       *since_ms = NonZero(now);
+      return 0;
     }
     return (now - *since_ms) / 1000;
   }
@@ -548,6 +550,9 @@ public:
     below_interval_tp_since_ms_ = 0;
     coil_blocked_since_ms_ = 0;
     manual_request_ = false;
+    // A defrost cut short by the safety stop says nothing about the amount of ice.
+    request_by_ice_ = false;
+    started_by_ice_ = false;
   }
 
   void RequestManualDefrost()

@@ -124,10 +124,13 @@ static void ble_sensor_update_outdoor_humidity()
         ble_outdoor_humidity_last = ble_sensor_slots[slot].reading.humidity;
         ble_outdoor_humidity_last_ms = ble_sensor_slots[slot].reading.received_ms;
     }
-    float value = !std::isnan(ble_outdoor_humidity_last) &&
-                          uint32_t(millis() - ble_outdoor_humidity_last_ms) < BLE_OUTDOOR_HUMIDITY_HOLD_MS
-                      ? ble_outdoor_humidity_last
-                      : NAN;
+    if (!std::isnan(ble_outdoor_humidity_last) &&
+        uint32_t(millis() - ble_outdoor_humidity_last_ms) >= BLE_OUTDOOR_HUMIDITY_HOLD_MS)
+    {
+        // Drop it once expired, so a millis() wrap cannot make it valid again.
+        ble_outdoor_humidity_last = NAN;
+    }
+    float value = ble_outdoor_humidity_last;
     ble_outdoor_humidity_published = true;
     float current = target->state;
     // Also publish a change between a valid (1-100 %) and an invalid reading, even within the 0.5 % tolerance.

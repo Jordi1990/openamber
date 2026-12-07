@@ -90,7 +90,8 @@ With a humidity sensor OpenAmber counts how much ice grows: the difference betwe
 air and the vapour pressure over ice at Tp (Pa), summed over the compressor time since the last defrost (Pa·h). If the
 coil is above the frost point or at/above 0 °C (then water condenses, not ice), nothing is added. When the counter
 reaches the **Ice counter threshold** (default 90 Pa·h), a defrost is started after the minimum
-interval. 0 turns the ice counter off; with a humidity sensor only the 4 hour emergency limit is left then.
+interval. 0 turns the ice counter off; with a humidity sensor only the coil blocked route and the 4 hour emergency limit
+are left then.
 
 The threshold adapts, like the interval: if an ice counter defrost (2118 time) takes up to 3 min, there was little ice
 and the threshold goes up by 10 Pa·h; if it takes longer than 5 min, it goes down by 10 Pa·h. The correction stays
