@@ -1,6 +1,7 @@
 """Automated tests for the custom (OpenAmber controlled) defrost algorithm.
 Covers both defrost control modes (Buitenunit, OpenAmber) and switching between them,
-the interval route with the adaptive interval (whose 120 min maximum is the safety net), the ice counter with the
+the interval route with the adaptive interval (whose 120 min maximum is the safety net), the coil-blocked route (Ta - Te), the
+BLE outdoor humidity hold, the ice counter with the
 interval only as a 4 h emergency limit and the counter reset when the frost melts during a stop, the outdoor unit's 30 min lock, the return temperature block, the forced defrost request (working mode 4),
 the request timeout (error TO10, no retry) and the settings page in the UI.
 """
@@ -461,6 +462,75 @@ def test_ice_counter_resets_when_frost_melts_while_running(clean_system):
     assert openamber.get_entity("custom_defrost_ice_load_sensor") == 0
     assert openamber.get_entity("current_compressor_frequency") > 0
     openamber.set_sensor("outdoor_humidity", 0.0)
+
+
+def test_coil_blocked_defrosts_without_humidity(clean_system):
+    """An iced-up coil pulls Te far below Ta. With Ta - Te above 8 K for 10 min (after the minimum interval) it
+    defrosts, also without a humidity sensor and before the adaptive interval route would (Tp stays above -2 °C)."""
+    openamber = clean_system
+    _configure(openamber, "OpenAmber")
+    _heat_and_reset_runtime(openamber)
+
+    # Normal Ta - Te (3 K) past the minimum interval: nothing happens, the coil is not cold enough for the interval
+    openamber.set_sensor("evaporation_temperature_tp", -1.5)
+    openamber.set_sensor("evaporating_temperature_te", -3.0)
+    _wait_for_interval(openamber)
+    assert openamber.get_entity("custom_defrost_status") != "Aangevraagd"
+
+    # Ta - Te 12 K: not yet after 9 min, a defrost after 10 min
+    openamber.set_sensor("evaporating_temperature_te", -12.0)
+    openamber.advance_time(seconds=9 * 60, step_s=30)
+    openamber.step(ms=50)
+    assert openamber.get_entity("custom_defrost_status") != "Aangevraagd"
+    assert advance_until_state(openamber, "custom_defrost_status", "Aangevraagd", max_s=3 * 60, step=15)
+    assert openamber.get_entity("custom_defrost_last_trigger").startswith("Spoel dicht")
+    assert openamber.get_entity("working_mode_switch") == "Geforceerd ontdooien"
+    openamber.set_sensor("evaporating_temperature_te", 2.0)
+
+
+def test_coil_blocked_waits_for_minimum_interval(clean_system):
+    """A high Ta - Te right after a defrost does not defrost before the minimum interval."""
+    openamber = clean_system
+    _configure(openamber, "OpenAmber")
+    _heat_and_reset_runtime(openamber)
+
+    openamber.set_sensor("evaporation_temperature_tp", -1.5)
+    openamber.set_sensor("evaporating_temperature_te", -12.0)
+    openamber.advance_time(seconds=30 * 60, step_s=30)
+    openamber.step(ms=50)
+    assert openamber.get_entity("custom_defrost_status").startswith("Bewaken")
+    assert advance_until_state(openamber, "custom_defrost_status", "Aangevraagd", max_s=8 * 60, step=15)
+    assert openamber.get_entity("custom_defrost_last_trigger").startswith("Spoel dicht")
+    assert openamber.get_entity("custom_defrost_runtime_sensor") >= 35
+    openamber.set_sensor("evaporating_temperature_te", 2.0)
+
+
+def test_ble_outdoor_humidity_held_when_sensor_goes_quiet(clean_system):
+    """When the BLE sensor goes quiet the last outdoor humidity is kept for 6 h, then it becomes invalid."""
+    openamber = clean_system
+    openamber.set_switch("ble_enabled_switch", True)
+    openamber.set_select("outdoor_humidity_source_select", "BLE 1")
+    openamber.advance_time(seconds=15, step_s=1)
+    assert openamber.get_entity("outdoor_humidity") == pytest.approx(85.0, abs=0.5)
+
+    # Silent sensor: still 85 % after 1 h (the reading itself times out after 10 min)
+    openamber.set_number("mock_ble_1_temperature", -100)
+    openamber.advance_time(seconds=60 * 60, step_s=60)
+    openamber.step(ms=50)
+    assert openamber.get_entity("outdoor_humidity") == pytest.approx(85.0, abs=0.5)
+    # Gone after 6 h
+    openamber.advance_time(seconds=5 * 60 * 60 + 5 * 60, step_s=300)
+    openamber.step(ms=50)
+    humidity = openamber.get_entity("outdoor_humidity")
+    assert humidity is None or humidity != humidity
+
+    # Back: a fresh reading at once
+    openamber.set_number("mock_ble_1_temperature", 5.0)
+    openamber.advance_time(seconds=15, step_s=1)
+    assert openamber.get_entity("outdoor_humidity") == pytest.approx(85.0, abs=0.5)
+    openamber.set_select("outdoor_humidity_source_select", "Geen")
+    openamber.set_switch("ble_enabled_switch", False)
+    openamber.advance_time(seconds=5, step_s=1)
 
 
 def test_defrost_settings_menu(clean_system):

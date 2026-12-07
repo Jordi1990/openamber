@@ -69,6 +69,8 @@ inline float CustomDefrostIcingRate(float ta, float rh, float tp)
 /// to 0 after a defrost or when the frost has melted (YAML). The interval route then only acts after 4 h compressor
 /// time, as an emergency limit for a wrong sensor value. The compressor time since the last defrost is the
 /// integration sensor "Defrost draaitijd sinds defrost".
+/// Both ways also defrost after the minimum interval when the coil is blocked by ice: Ta - Te above 8 K for 10 min
+/// (normally 3-6 K). That catches a humidity sensor that drops out or reads wrong.
 /// There is no start line on Ta - Tp (Mitsubishi SRK-ZSX): on the Amber Ta - Tp stayed 2.4-3.6 K with and without frost
 /// (camera, 27/28 Nov 2026), so it does not show ice.
 ///
@@ -107,6 +109,7 @@ private:
 
   uint32_t compressor_running_since_ms_ = 0;
   uint32_t below_interval_tp_since_ms_ = 0;
+  uint32_t coil_blocked_since_ms_ = 0;
   // Non-zero while working mode 4 was written and the outdoor unit has not started the defrost yet.
   uint32_t request_started_ms_ = 0;
   uint32_t defrost_started_ms_ = 0;
@@ -270,6 +273,7 @@ private:
   {
     request_started_ms_ = 0;
     below_interval_tp_since_ms_ = 0;
+    coil_blocked_since_ms_ = 0;
     // The readback can still show heating while the mode 4 write is in flight, so write heating in both cases.
     if (IsWorkingModeIndex(WORKING_MODE_FORCED_DEFROST) || IsWorkingModeIndex(WORKING_MODE_HEATING))
     {
@@ -324,6 +328,7 @@ private:
     id(custom_defrost_runtime_sensor).reset();
     id(custom_defrost_ice_load_sensor).reset();
     below_interval_tp_since_ms_ = 0;
+    coil_blocked_since_ms_ = 0;
   }
 
 public:
@@ -345,6 +350,7 @@ public:
       }
       manual_request_ = false;
       below_interval_tp_since_ms_ = 0;
+      coil_blocked_since_ms_ = 0;
       previous_mode_ = mode;
     }
 
@@ -411,6 +417,7 @@ public:
         manual_request_ = false;
       }
       below_interval_tp_since_ms_ = 0;
+      coil_blocked_since_ms_ = 0;
       PublishStatus("Bewaken");
       return;
     }
@@ -425,6 +432,12 @@ public:
     // Once the interval has passed, a coil below -2 °C for 3 min (after the compressor's soft start) defrosts.
     bool cold = compressor_on_s >= COMPRESSOR_SOFT_START_DURATION_S && tp < CUSTOM_DEFROST_INTERVAL_TP_C;
     uint32_t cold_s = HoldSeconds(cold, &below_interval_tp_since_ms_, now);
+    // A coil that ices up blocks the airflow: Te drops far below Ta. This works without humidity, so it also catches a
+    // sensor that drops out or gives a wrong value.
+    float ta_minus_te = ta - id(evaporating_temperature_te).state;
+    bool blocked = compressor_on_s >= COMPRESSOR_SOFT_START_DURATION_S && !std::isnan(ta_minus_te) &&
+                   ta_minus_te > CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K;
+    uint32_t blocked_s = HoldSeconds(blocked, &coil_blocked_since_ms_, now);
     if (manual_request_)
     {
       snprintf(reason, sizeof(reason), "Handmatig");
@@ -432,6 +445,10 @@ public:
     else if (humidity && runtime_min >= GetMinIntervalMinutes() && ice_threshold > 0.0f && ice_load >= ice_threshold)
     {
       snprintf(reason, sizeof(reason), "IJsteller: %.0f >= %.0f Pa·h (Tp %.1f°C)", ice_load, ice_threshold, tp);
+    }
+    else if (runtime_min >= GetMinIntervalMinutes() && blocked_s >= CUSTOM_DEFROST_COIL_BLOCKED_S)
+    {
+      snprintf(reason, sizeof(reason), "Spoel dicht: Ta-Te %.1f K (Tp %.1f°C)", ta_minus_te, tp);
     }
     else if (runtime_min < interval_min)
     {
@@ -469,6 +486,7 @@ public:
   {
     request_started_ms_ = 0;
     below_interval_tp_since_ms_ = 0;
+    coil_blocked_since_ms_ = 0;
     manual_request_ = false;
   }
 

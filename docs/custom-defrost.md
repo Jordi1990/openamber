@@ -28,11 +28,12 @@ alleen jij wisselt de stand.
 
 ## Wanneer wordt er ontdooid
 
-Er wordt alleen ontdooid tijdens verwarmen met draaiende compressor en Ta tot 7 °C. Er zijn twee routes:
+Er wordt alleen ontdooid tijdens verwarmen met draaiende compressor en Ta tot 7 °C. Er zijn drie routes:
 
 | Route | Wanneer |
 | --- | --- |
 | IJsteller | Alleen met vochtigheidssensor: na het minimale interval heeft de ijsteller de drempel bereikt |
+| Spoel dicht | Na het minimale interval ligt Ta − Te 10 min boven 8 K, met of zonder vochtigheidssensor |
 | Interval | Tp ligt 3 min onder −2 °C na het adaptieve interval (maximaal 120 min). Met een geldige vochtigheid pas na 4 uur (noodgrens) |
 
 Het slot van 30 min van de buitenunit geldt altijd. Zonder vochtigheidssensor is het interval nooit langer dan
@@ -40,6 +41,15 @@ Het slot van 30 min van de buitenunit geldt altijd. Zonder vochtigheidssensor is
 ontdooid wordt en is de intervalroute alleen een noodgrens na 4 uur draaitijd, voor een sensor die een geldige maar
 verkeerde waarde geeft. Een vangnet van 120 min gaf op 27/28 november 2026 nog drie defrosts zonder rijp, net vóór de
 ijsteller.
+
+### Spoel dicht
+
+Een spoel die dichtvriest laat weinig lucht meer door, waardoor de verdampingstemperatuur Te (uit de zuigdruk,
+register 2132) ver onder Ta zakt. Normaal ligt Ta − Te tussen 3 en 6 K, met korte pieken bij het starten van de
+compressor. Ligt het na de soft start 10 min boven 8 K (en is het minimale interval voorbij), dan wordt er ontdooid.
+Deze route werkt ook zonder vochtigheidssensor, en vangt dus ook een sensor op die wegvalt of een verkeerde waarde geeft.
+In de praktijk liep Ta − Te bij een dichtvriezende spoel binnen 10 min op van 4 naar 9 K en daarna tot 12–13 K, met Tp
+van −3 naar −13 °C.
 
 ### Firmware 1.18, defrost-methode 4
 
@@ -83,6 +93,9 @@ en de dampdruk boven ijs bij Tp (Pa), opgeteld over de compressortijd sinds de l
 boven het rijppunt of op/boven 0 °C (dan condenseert er water, geen ijs), dan telt er niets bij. Bereikt de teller de **drempel ijsteller** (standaard 90 Pa·h), dan wordt
 er na het minimale interval ontdooid. 0 zet de ijsteller uit; met een vochtigheidssensor blijft dan alleen de
 noodgrens van 4 uur over.
+
+Valt de Bluetooth-sensor weg, dan blijft de laatste geldige vochtigheid 6 uur gebruikt (buitenlucht verandert traag,
+en een sensor met een koude batterij zwijgt vaak 's nachts). Pas daarna valt de regeling terug op het interval.
 
 Ligt Tp 10 min boven +1 °C (met draaiende of stilstaande compressor, buiten een defrost), dan is de rijp gesmolten en
 gaat de teller terug naar 0.

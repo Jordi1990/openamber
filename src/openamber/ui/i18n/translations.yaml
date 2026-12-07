@@ -2605,6 +2605,10 @@
   nl: "Interval"
   de: "Intervall"
   en: "Interval"
+- use: state
+  nl: "Spoel dicht"
+  de: "Verdampfer vereist"
+  en: "Coil blocked"
 - key: t_gekoppelde_bluetooth_sensor
   nl: "Gekoppelde Bluetooth-sensor"
   de: "Gekoppelter Bluetooth-Sensor"

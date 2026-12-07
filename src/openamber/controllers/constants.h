@@ -246,6 +246,11 @@ static const uint32_t CUSTOM_DEFROST_HUMIDITY_EMERGENCY_MIN = 4 * 60;
 // The coil 10 min above this temperature (compressor running or stopped): the frost has melted, the ice counter goes to 0
 // (binary sensor custom_defrost_frost_melted).
 static const float CUSTOM_DEFROST_ICE_MELT_TP_C = 1.0f;
+// An iced-up coil blocks the airflow, so the evaporating temperature Te drops far below Ta: normally Ta - Te is 3-6 K,
+// with short peaks at a compressor start. Above this for CUSTOM_DEFROST_COIL_BLOCKED_S (after the minimum interval) it
+// defrosts, with or without humidity.
+static const float CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K = 8.0f;
+static const uint32_t CUSTOM_DEFROST_COIL_BLOCKED_S = 10 * 60;
 static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_UP_MIN = 20;
 static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_DOWN_MIN = 10;
 // The 2118 time of a forced defrost (no pre-phase) shows the amount of ice. On 27/28 Nov 2026 (camera): no frost
