@@ -1,7 +1,7 @@
 substitutions:
-  device_name: openamber-test
-  device_friendly_name: OpenAmber Test
-  device_project_name: jordi.openamber-test
+  device_name: openamber
+  device_friendly_name: OpenAmber
+  device_project_name: jordi.openamber
   device_model: generic
 
 packages:
