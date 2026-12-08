@@ -356,7 +356,9 @@ def test_ice_threshold_adapts_to_defrost_duration(clean_system):
     # Long ice counter defrost (6 min, much ice): back to 90
     openamber.set_sensor("evaporation_temperature_tp", -1.5)
     assert advance_until_state(openamber, "custom_defrost_status", "Aangevraagd", max_s=110 * 60, step=30)
-    assert openamber.get_entity("custom_defrost_last_trigger").startswith("IJsteller: 100")
+    # The ice load steps in with the integration update, so it can be just past the threshold when the request starts.
+    trigger = openamber.get_entity("custom_defrost_last_trigger")
+    assert trigger.startswith("IJsteller: ") and ">= 100 Pa·h" in trigger
     _confirm_forced_defrost(openamber, 6 * 60)
     assert openamber.get_entity("custom_defrost_ice_threshold_active") == 90
 
