@@ -356,7 +356,9 @@ def test_ice_threshold_adapts_to_defrost_duration(clean_system):
     # Long ice counter defrost (6 min, much ice): back to 90
     openamber.set_sensor("evaporation_temperature_tp", -1.5)
     assert advance_until_state(openamber, "custom_defrost_status", "Aangevraagd", max_s=110 * 60, step=30)
-    assert openamber.get_entity("custom_defrost_last_trigger").startswith("IJsteller: 100")
+    # The ice load steps in with the integration update, so it can be just past the threshold when the request starts.
+    trigger = openamber.get_entity("custom_defrost_last_trigger")
+    assert trigger.startswith("IJsteller: ") and ">= 100 Pa·h" in trigger
     _confirm_forced_defrost(openamber, 6 * 60)
     assert openamber.get_entity("custom_defrost_ice_threshold_active") == 90
 
@@ -509,11 +511,13 @@ def test_ice_counter_resets_when_frost_melts_while_running(clean_system):
 
 
 def test_coil_blocked_defrosts_without_humidity(clean_system):
-    """An iced-up coil pulls Te far below Ta. With Ta - Te above 8 K for 10 min (after the minimum interval) it
-    defrosts, also without a humidity sensor and before the adaptive interval route would (Tp stays above -2 °C)."""
+    """An iced-up coil pulls Te far below Ta. With Ta - Te above the limit for 10 min (after the minimum interval) it
+    defrosts, also without a humidity sensor and before the adaptive interval route would (Tp stays above -2 °C).
+    At 50 Hz the limit is 10 K."""
     openamber = clean_system
     _configure(openamber, "OpenAmber")
     _heat_and_reset_runtime(openamber)
+    openamber.set_number("mock_compressor_frequency_override", 50.0)
 
     # Normal Ta - Te (3 K) past the minimum interval: nothing happens, the coil is not cold enough for the interval
     openamber.set_sensor("evaporation_temperature_tp", -1.5)
@@ -530,6 +534,29 @@ def test_coil_blocked_defrosts_without_humidity(clean_system):
     assert openamber.get_entity("custom_defrost_last_trigger").startswith("Spoel dicht")
     assert openamber.get_entity("working_mode_switch") == "Geforceerde defrost"
     openamber.set_sensor("evaporating_temperature_te", 2.0)
+    openamber.set_number("mock_compressor_frequency_override", -1.0)
+
+
+def test_coil_blocked_limit_grows_with_frequency(clean_system):
+    """With a clean coil Ta - Te grows with the compressor frequency. At 90 Hz the limit is 14.8 K: 12 K does not
+    defrost, 16 K does."""
+    openamber = clean_system
+    _configure(openamber, "OpenAmber")
+    _heat_and_reset_runtime(openamber)
+    openamber.set_number("mock_compressor_frequency_override", 90.0)
+
+    openamber.set_sensor("evaporation_temperature_tp", -1.5)
+    openamber.set_sensor("evaporating_temperature_te", -12.0)
+    _wait_for_interval(openamber)
+    openamber.advance_time(seconds=15 * 60, step_s=30)
+    openamber.step(ms=50)
+    assert openamber.get_entity("custom_defrost_status") != "Aangevraagd"
+
+    openamber.set_sensor("evaporating_temperature_te", -16.0)
+    assert advance_until_state(openamber, "custom_defrost_status", "Aangevraagd", max_s=12 * 60, step=15)
+    assert openamber.get_entity("custom_defrost_last_trigger").startswith("Spoel dicht")
+    openamber.set_sensor("evaporating_temperature_te", 2.0)
+    openamber.set_number("mock_compressor_frequency_override", -1.0)
 
 
 def test_coil_blocked_waits_for_minimum_interval(clean_system):
@@ -537,6 +564,7 @@ def test_coil_blocked_waits_for_minimum_interval(clean_system):
     openamber = clean_system
     _configure(openamber, "OpenAmber")
     _heat_and_reset_runtime(openamber)
+    openamber.set_number("mock_compressor_frequency_override", 50.0)
 
     openamber.set_sensor("evaporation_temperature_tp", -1.5)
     openamber.set_sensor("evaporating_temperature_te", -12.0)
@@ -549,6 +577,7 @@ def test_coil_blocked_waits_for_minimum_interval(clean_system):
     assert openamber.get_entity("custom_defrost_last_trigger").startswith("Spoel dicht")
     assert openamber.get_entity("custom_defrost_runtime_sensor") >= 35
     openamber.set_sensor("evaporating_temperature_te", 2.0)
+    openamber.set_number("mock_compressor_frequency_override", -1.0)
 
 
 def test_ble_outdoor_humidity_held_when_sensor_goes_quiet(clean_system):

@@ -32,7 +32,7 @@ A defrost only happens while heating with the compressor running and Ta up to 7 
 | Route | When |
 | --- | --- |
 | Ice counter | Only with a humidity sensor: after the minimum interval the ice counter has reached the threshold |
-| Coil blocked | After the minimum interval Ta − Te stays above 8 K for 10 min, with or without humidity sensor |
+| Coil blocked | After the minimum interval Ta − Te stays above a limit that grows with the compressor frequency (8 K up to 33 Hz, about 15 K at 90 Hz) for 10 min, with or without humidity sensor |
 | Interval | Tp stays below −2 °C for 3 min after the adaptive interval (at most 120 min). With a valid humidity only after 4 hours (emergency limit) |
 
 The 30 min lock of the outdoor unit always applies. Without a humidity sensor the interval is never longer than
@@ -43,8 +43,11 @@ value. A 120 min safety net still gave defrosts without frost just before the ic
 ### Coil blocked
 
 A coil that ices up lets little air through, so the evaporating temperature Te (from the suction pressure, register
-2132) drops far below Ta. Normally Ta − Te is between 3 and 6 K, with short peaks when the compressor starts. If it
-stays above 8 K for 10 min after the soft start (and the minimum interval has passed), a defrost is started. This
+2132) drops far below Ta. With a clean coil Ta − Te grows with the compressor frequency: about 3.5 K at 40 Hz, 7 K at
+60 Hz and 10–13 K at 90 Hz, with peaks when the compressor starts. So the limit grows with the frequency too:
+max(8 K, 0.12 K/Hz × frequency + 4 K), which is 8 K up to 33 Hz, 11.2 K at 60 Hz and 14.8 K at 90 Hz. If Ta − Te stays
+above it for 10 min after the soft start (and the minimum interval has passed), a defrost is started. A fixed 8 K
+limit started a defrost on a clean coil every time the compressor ran at high frequency after a defrost. This
 route also works without a humidity sensor, so it also catches a sensor that drops out or gives a wrong value. In
 practice Ta − Te on an icing coil rose from 4 to 9 K within 10 min and then to 12–13 K, with Tp falling from −3 to
 −13 °C.
