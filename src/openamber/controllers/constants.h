@@ -227,6 +227,16 @@ static const uint32_t DEFROST_CONTROL_BY_OUTDOOR_UNIT = 1;
 static const uint32_t CUSTOM_DEFROST_MODE_OUTDOOR_UNIT = 0;
 static const uint32_t CUSTOM_DEFROST_MODE_OPENAMBER = 1;
 
+// Which route started a defrost, sent as analytics key dfq with the defrost event. Values are fixed: the analytics
+// backend maps them to labels, so only add new values at the end.
+static const int CUSTOM_DEFROST_TRIGGER_OUTDOOR_UNIT = 0;
+static const int CUSTOM_DEFROST_TRIGGER_ICE_COUNTER = 1;
+static const int CUSTOM_DEFROST_TRIGGER_COIL_BLOCKED = 2;
+static const int CUSTOM_DEFROST_TRIGGER_INTERVAL = 3;
+static const int CUSTOM_DEFROST_TRIGGER_MANUAL = 4;
+// The interval route while a valid humidity is present (the 4 h emergency limit behind the ice counter).
+static const int CUSTOM_DEFROST_TRIGGER_EMERGENCY_LIMIT = 5;
+
 // The coil must stay below CUSTOM_DEFROST_INTERVAL_TP_C this long before a defrost is requested.
 static const uint32_t CUSTOM_DEFROST_CONFIRM_S = 3 * 60;
 // No defrost above this outdoor temperature.

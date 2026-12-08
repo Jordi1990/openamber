@@ -1088,6 +1088,9 @@ script:
       humidity: float
       runtime_min: float
       ice_load: float
+      trigger: int
+      te: float
+      ice_threshold: float
     then: []
   - id: dump_eeprom_parameters
     then: []

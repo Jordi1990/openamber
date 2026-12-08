@@ -196,4 +196,7 @@ enclosure or a wall in between that can be difficult.
 After every defrost OpenAmber sends (with analytics on) one message with these values (the defrost event), plus Ta,
 Tp and humidity at the start, the compressor time and the ice counter since the previous defrost, the defrost control
 and the program version of the outdoor unit (keys `dfa` to `dfg`, `dfi`, `dfk`, `dfn`, `dfo` and `dfp`; execution
-`dfc` and melt time `dfd` are no longer measured and are empty).
+`dfc` and melt time `dfd` are no longer measured and are empty). The event also says which route started the defrost
+(`dfq`: 0 outdoor unit, 1 ice counter, 2 coil blocked, 3 interval, 4 manual, 5 emergency limit, which is the interval
+route while a valid humidity is present), Te at the start (`dfr`) and the ice threshold in use (`dft`, empty when the
+ice counter is off). The 5-minute telemetry carries the adaptive ice threshold as `ys`.

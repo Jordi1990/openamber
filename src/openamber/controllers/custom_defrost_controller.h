@@ -104,7 +104,11 @@ private:
     float humidity = NAN;
     float runtime_min = NAN;
     float ice_load = NAN;
+    // Ice threshold in use when the defrost started (adaptive, NAN when the ice counter is off).
+    float ice_threshold = NAN;
+    float te = NAN;
     int source = 0;
+    int trigger = CUSTOM_DEFROST_TRIGGER_OUTDOOR_UNIT;
   };
 
   uint32_t compressor_running_since_ms_ = 0;
@@ -121,6 +125,8 @@ private:
   // The pending request and the running defrost came from the ice counter route (adapts the ice threshold).
   bool request_by_ice_ = false;
   bool started_by_ice_ = false;
+  // Route of the pending request (CUSTOM_DEFROST_TRIGGER_*), sent with the defrost event.
+  int request_trigger_ = CUSTOM_DEFROST_TRIGGER_OUTDOOR_UNIT;
   float last_published_ice_threshold_ = NAN;
   DefrostEvent event_;
   std::string last_status_;
@@ -309,8 +315,9 @@ private:
   }
 
   /// @brief Writes working mode 4 (forced defrost).
-  void StartRequest(const std::string& reason, uint32_t now)
+  void StartRequest(const std::string& reason, int trigger, uint32_t now)
   {
+    request_trigger_ = trigger;
     ESP_LOGI("amber", "CustomDefrost: requesting forced defrost (%s).", reason.c_str());
     id(custom_defrost_last_trigger).publish_state(reason);
     manual_request_ = false;
@@ -343,9 +350,13 @@ private:
     request_by_ice_ = false;
     request_started_ms_ = 0;
     manual_request_ = false;
+    float ice_threshold = GetIceThreshold();
     event_ = DefrostEvent{id(temperature_outside_ta).state, id(evaporation_temperature_tp).state,
                           id(outdoor_humidity).state, GetRuntimeSeconds() / 60.0f,
-                          id(custom_defrost_ice_load_sensor).state, started_by_openamber_ ? 1 : 0};
+                          id(custom_defrost_ice_load_sensor).state, ice_threshold > 0.0f ? ice_threshold : NAN,
+                          id(evaporating_temperature_te).state, started_by_openamber_ ? 1 : 0,
+                          started_by_openamber_ ? request_trigger_ : CUSTOM_DEFROST_TRIGGER_OUTDOOR_UNIT};
+    request_trigger_ = CUSTOM_DEFROST_TRIGGER_OUTDOOR_UNIT;
     // Fresh thermal power sample at both ends of the integration.
     id(thermal_power).update();
     id(custom_defrost_energy).reset();
@@ -376,7 +387,8 @@ private:
       }
       // Execution and melt time are no longer measured (NAN, the event keys stay for the backend).
       id(send_defrost_event).execute(event_.source, duration_s, NAN, NAN, energy_kj, event_.ta, event_.tp,
-                                     event_.humidity, event_.runtime_min, event_.ice_load);
+                                     event_.humidity, event_.runtime_min, event_.ice_load, event_.trigger, event_.te,
+                                     event_.ice_threshold);
     }
     // The outdoor unit returns to heating by itself but leaves 3999 on 4, which would start a new defrost after 30 min.
     RestoreHeatingWorkingMode();
@@ -483,6 +495,7 @@ public:
 
     char reason[96];
     bool by_ice = false;
+    int trigger = CUSTOM_DEFROST_TRIGGER_INTERVAL;
     uint32_t runtime_min = GetRuntimeSeconds() / 60;
     // With a humidity value the ice counter does the work; the interval route is then only an emergency limit (4 h).
     bool humidity = CustomDefrostValidHumidity(id(outdoor_humidity).state);
@@ -500,15 +513,18 @@ public:
     uint32_t blocked_s = HoldSeconds(blocked, &coil_blocked_since_ms_, now);
     if (manual_request_)
     {
+      trigger = CUSTOM_DEFROST_TRIGGER_MANUAL;
       snprintf(reason, sizeof(reason), "Handmatig");
     }
     else if (humidity && runtime_min >= GetMinIntervalMinutes() && ice_threshold > 0.0f && ice_load >= ice_threshold)
     {
       by_ice = true;
+      trigger = CUSTOM_DEFROST_TRIGGER_ICE_COUNTER;
       snprintf(reason, sizeof(reason), "IJsteller: %.0f >= %.0f Pa·h (Tp %.1f°C)", ice_load, ice_threshold, tp);
     }
     else if (runtime_min >= GetMinIntervalMinutes() && blocked_s >= CUSTOM_DEFROST_COIL_BLOCKED_S)
     {
+      trigger = CUSTOM_DEFROST_TRIGGER_COIL_BLOCKED;
       snprintf(reason, sizeof(reason), "Spoel dicht: Ta-Te %.1f K (Tp %.1f°C)", ta_minus_te, tp);
     }
     else if (runtime_min < interval_min)
@@ -519,6 +535,7 @@ public:
     }
     else if (cold_s >= CUSTOM_DEFROST_CONFIRM_S)
     {
+      trigger = humidity ? CUSTOM_DEFROST_TRIGGER_EMERGENCY_LIMIT : CUSTOM_DEFROST_TRIGGER_INTERVAL;
       snprintf(reason, sizeof(reason), "Interval: %u min draaitijd, Tp %.1f°C", (unsigned) runtime_min, tp);
     }
     else
@@ -532,7 +549,7 @@ public:
       PublishStatus("Geblokkeerd: slot buitenunit (30 min na defrost)");
       return;
     }
-    StartRequest(reason, now);
+    StartRequest(reason, trigger, now);
     request_by_ice_ = by_ice;
   }
 

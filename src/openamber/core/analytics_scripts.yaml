@@ -512,6 +512,7 @@ script:
           root["yl"] = id(custom_defrost_interval_sensor).state;
           root["yn"] = id(outdoor_humidity).state;
           root["yp"] = id(custom_defrost_ice_load_sensor).state;
+          root["ys"] = id(custom_defrost_ice_threshold_active).state;
 
 # One message per defrost, sent by the custom defrost controller when 2118 drops. Not retained: it is an event.
 - id: send_defrost_event
@@ -528,6 +529,9 @@ script:
     humidity: float
     runtime_min: float
     ice_load: float
+    trigger: int
+    te: float
+    ice_threshold: float
   then:
     - if:
         condition:
@@ -548,6 +552,9 @@ script:
                 root["dfi"] = humidity;
                 root["dfk"] = runtime_min;
                 root["dfp"] = ice_load;
+                root["dfq"] = trigger;
+                root["dfr"] = te;
+                root["dft"] = ice_threshold;
                 root["dfn"] = id(defrost_control_select).active_index().value_or(0);
                 root["dfo"] = id(outside_unit_program_version).state;
 
