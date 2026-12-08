@@ -246,10 +246,14 @@ static const uint32_t CUSTOM_DEFROST_HUMIDITY_EMERGENCY_MIN = 4 * 60;
 // The coil 10 min above this temperature (compressor running or stopped): the frost has melted, the ice counter goes to 0
 // (binary sensor custom_defrost_frost_melted).
 static const float CUSTOM_DEFROST_ICE_MELT_TP_C = 1.0f;
-// An iced-up coil blocks the airflow, so the evaporating temperature Te drops far below Ta: normally Ta - Te is 3-6 K,
-// with short peaks at a compressor start. Above this for CUSTOM_DEFROST_COIL_BLOCKED_S (after the minimum interval) it
-// defrosts, with or without humidity.
+// An iced-up coil blocks the airflow, so the evaporating temperature Te drops far below Ta. With a clean coil Ta - Te
+// grows with the compressor frequency (about 3.5 K at 40 Hz, 7 K at 60 Hz and 10-13 K at 90 Hz) and peaks after a
+// compressor start. Above max(CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K, frequency x CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K_PER_HZ +
+// CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_MARGIN_K) for CUSTOM_DEFROST_COIL_BLOCKED_S (after the minimum interval) it defrosts,
+// with or without humidity.
 static const float CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K = 8.0f;
+static const float CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K_PER_HZ = 0.12f;
+static const float CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_MARGIN_K = 4.0f;
 static const uint32_t CUSTOM_DEFROST_COIL_BLOCKED_S = 10 * 60;
 // Adaptive ice threshold: after an ice counter defrost a short 2118 time (little ice) raises the threshold, a long one
 // lowers it, within these limits around the setting. This also corrects a humidity sensor that reads too high.

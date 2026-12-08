@@ -69,8 +69,10 @@ inline float CustomDefrostIcingRate(float ta, float rh, float tp)
 /// to 0 after a defrost or when the frost has melted (YAML). The interval route then only acts after 4 h compressor
 /// time, as an emergency limit for a wrong sensor value. The compressor time since the last defrost is the
 /// integration sensor "Defrost draaitijd sinds defrost".
-/// Both ways also defrost after the minimum interval when the coil is blocked by ice: Ta - Te above 8 K for 10 min
-/// (normally 3-6 K). That catches a humidity sensor that drops out or reads wrong.
+/// Both ways also defrost after the minimum interval when the coil is blocked by ice: Ta - Te above a limit that grows
+/// with the compressor frequency (CoilBlockedLimitK, 8 K up to 33 Hz, about 15 K at 90 Hz) for 10 min. With a clean coil
+/// Ta - Te itself grows with the frequency, so a fixed limit would defrost a clean coil at high frequency. This catches a
+/// humidity sensor that drops out or reads wrong.
 /// There is no start line on Ta - Tp (Mitsubishi SRK-ZSX): on the Amber Ta - Tp stayed 2.4-3.6 K with and without frost
 /// (camera, 27/28 Nov 2026), so it does not show ice.
 ///
@@ -146,6 +148,14 @@ private:
   bool IsCompressorRunning()
   {
     return id(current_compressor_frequency).state > 0;
+  }
+
+  /// @brief Ta - Te above this means a coil blocked by ice, at the current compressor frequency.
+  static float CoilBlockedLimitK(float frequency_hz)
+  {
+    float hz = std::isnan(frequency_hz) ? 0.0f : frequency_hz;
+    return std::max(CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K,
+                    hz * CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K_PER_HZ + CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_MARGIN_K);
   }
 
   bool IsHeatingWithCompressor(bool defrost_active)
@@ -495,8 +505,9 @@ public:
     // A coil that ices up blocks the airflow: Te drops far below Ta. This works without humidity, so it also catches a
     // sensor that drops out or gives a wrong value.
     float ta_minus_te = ta - id(evaporating_temperature_te).state;
+    float blocked_limit = CoilBlockedLimitK(id(current_compressor_frequency).state);
     bool blocked = compressor_on_s >= COMPRESSOR_SOFT_START_DURATION_S && !std::isnan(ta_minus_te) &&
-                   ta_minus_te > CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K;
+                   ta_minus_te > blocked_limit;
     uint32_t blocked_s = HoldSeconds(blocked, &coil_blocked_since_ms_, now);
     if (manual_request_)
     {
@@ -509,7 +520,7 @@ public:
     }
     else if (runtime_min >= GetMinIntervalMinutes() && blocked_s >= CUSTOM_DEFROST_COIL_BLOCKED_S)
     {
-      snprintf(reason, sizeof(reason), "Spoel dicht: Ta-Te %.1f K (Tp %.1f°C)", ta_minus_te, tp);
+      snprintf(reason, sizeof(reason), "Spoel dicht: Ta-Te %.1f > %.1f K (Tp %.1f°C)", ta_minus_te, blocked_limit, tp);
     }
     else if (runtime_min < interval_min)
     {
