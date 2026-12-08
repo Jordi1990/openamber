@@ -1,5 +1,4 @@
 substitutions:
-  room_temperature_source: room_temperature
   # Firmware manifests per update channel. The beta manifest always describes the newest release, beta or
   # stable, so a beta user also gets the final release. Relative firmware paths resolve next to the manifest.
   firmware_manifest_stable_url: http://openamber.nl/openamber.manifest.json
@@ -8,6 +7,10 @@ substitutions:
 # ==============================================================================
 # OpenAmber Core Application Package (Hardware-Independent Business Logic)
 # ==============================================================================
+
+esphome:
+  includes:
+    - openamber/core/sensor_source.h
 
 packages:
   - !include globals.yaml

@@ -786,3 +786,21 @@ sensor:
   device_class: humidity
   web_server:
     sorting_group_id: custom_defrost
+
+# Room temperature of the thermostat from the chosen source (room_temperature_source_select). Packages
+# with their own options extend the lambda (the BLE package).
+- platform: template
+  name: "Effectieve ruimtetemperatuur"
+  id: effective_room_temperature
+  unit_of_measurement: "°C"
+  device_class: temperature
+  state_class: measurement
+  accuracy_decimals: 1
+  update_interval: 10s
+  lambda: return sensor_source_room_temperature();
+
+# Follow the wired sensor right away.
+- id: !extend room_temperature
+  on_value:
+    then:
+      - component.update: effective_room_temperature

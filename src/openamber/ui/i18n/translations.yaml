@@ -21,9 +21,9 @@
   de: "Quelle Raumtemperatur"
   en: "Room temperature source"
 - key: t_bedrade_tr_sensor_of_gekoppelde_bluetoot
-  nl: "Bedrade Tr-sensor of gekoppelde Bluetooth-sensor"
-  de: "Verdrahteter Tr-Fühler oder gekoppelter Bluetooth-Sensor"
-  en: "Wired Tr sensor or paired Bluetooth sensor"
+  nl: "Bedrade Tr-sensor, Bluetooth-sensor of extern"
+  de: "Verdrahteter Tr-Fühler, Bluetooth-Sensor oder extern"
+  en: "Wired Tr sensor, Bluetooth sensor or external"
 - key: t_switchbot_bthome_en_xiaomi_atc_sensoren
   nl: "SwitchBot-, BTHome- en Xiaomi ATC-sensoren via BLE"
   de: "SwitchBot-, BTHome- und Xiaomi-ATC-Sensoren über BLE"
@@ -2610,13 +2610,9 @@
   de: "Verdampfer vereist"
   en: "Coil blocked"
 - key: t_gekoppelde_bluetooth_sensor
-  nl: "Gekoppelde Bluetooth-sensor"
-  de: "Gekoppelter Bluetooth-Sensor"
-  en: "Paired Bluetooth sensor"
-- key: t_geen_sensor_beschikbaar
-  nl: "Geen sensor beschikbaar"
-  de: "Kein Sensor verfügbar"
-  en: "No sensor available"
+  nl: "Bluetooth-sensor of extern"
+  de: "Bluetooth-Sensor oder extern"
+  en: "Bluetooth sensor or external"
 - use: state
   nl: "Fout: defrost startte niet"
   de: "Fehler: Abtauen nicht gestartet"
@@ -2638,9 +2634,9 @@
   de: "Außenfeuchte"
   en: "Outdoor humidity"
 - key: t_huidige_meting_van_de_ble_sensor
-  nl: "Huidige meting van de BLE-sensor"
-  de: "Aktueller Messwert des BLE-Sensors"
-  en: "Current reading of the BLE sensor"
+  nl: "Huidige meting van de gekozen sensor"
+  de: "Aktueller Messwert des gewählten Sensors"
+  en: "Current reading of the selected sensor"
 - key: t_max_aanvoertemperatuur_zone_1
   nl: "Maximale aanvoertemperatuur zone 1"
   de: "Maximale Vorlauftemperatur Zone 1"

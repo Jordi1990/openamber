@@ -2,6 +2,13 @@ esphome:
   includes:
     - openamber/ui/lv_color_inline.h
     - openamber/ui/graph_page.h
+    - openamber/ui/sensor_source_ui.h
+  on_boot:
+    # The source dropdowns, once LVGL is set up (sensor_source_ui.h).
+    - priority: -100
+      then:
+        - lambda: sensor_source_update_ui();
+        - script.execute: update_custom_defrost_humidity_ui
 
 interval:
   # Records one history sample per minute, also while the graph page is closed, so the history is there when it

@@ -1,0 +1,92 @@
+#pragma once
+
+// Source dropdowns of the room temperature (Thermostaat -> Algemeen) and of the outdoor humidity of the custom
+// defrost (Defrost -> Algemeen). They show the options of room_temperature_source_select and
+// outdoor_humidity_source_select (core/sensor_source.h): the first option, the options of other packages and
+// Extern last. Other packages name their own options with sensor_source_label_hook (the BLE package: its
+// paired sensors) and leave out the ones that cannot be chosen now.
+
+static const char *oa_tr(const char *text);
+
+// Writes the dropdown text of `option` into `label`; false leaves the option out.
+using SensorSourceLabelHook = bool (*)(const char *option, char *label, size_t size);
+static SensorSourceLabelHook sensor_source_label_hook = nullptr;
+
+static const size_t SENSOR_SOURCE_MAX_OPTIONS = 8;
+
+struct SensorSourceDropdown
+{
+    // Select index of each dropdown entry.
+    int indexes[SENSOR_SOURCE_MAX_OPTIONS];
+};
+static SensorSourceDropdown sensor_source_room_dropdown;
+static SensorSourceDropdown sensor_source_humidity_dropdown;
+
+static void sensor_source_fill_dropdown(esphome::select::Select &select, lv_obj_t *dd, const char *first,
+                                        SensorSourceDropdown &dropdown)
+{
+    if (dd == nullptr)
+        return;
+    std::string options;
+    unsigned count = 0, selected = 0;
+    size_t active = select.active_index().value_or(0);
+    auto add = [&](size_t index, const char *label) {
+        if (count >= SENSOR_SOURCE_MAX_OPTIONS)
+            return;
+        if (count > 0)
+            options += "\n";
+        options += label;
+        if (index == active)
+            selected = count;
+        dropdown.indexes[count++] = int(index);
+    };
+    add(0, first);
+    esphome::optional<size_t> external;
+    for (size_t i = 1; i < select.size(); i++)
+    {
+        const char *option = select.option_at(i);
+        if (strcmp(option, SENSOR_SOURCE_EXTERN) == 0)
+        {
+            external = i;
+            continue;
+        }
+        char label[64];
+        if (sensor_source_label_hook != nullptr && sensor_source_label_hook(option, label, sizeof(label)))
+            add(i, label);
+    }
+    if (external.has_value())
+        add(*external, oa_tr("Extern"));
+    if (options != lv_dropdown_get_options(dd))
+        lv_dropdown_set_options(dd, options.c_str());
+    if (lv_dropdown_get_selected(dd) != selected)
+        lv_dropdown_set_selected(dd, selected);
+}
+
+static void sensor_source_dropdown_changed(esphome::select::Select &select, lv_obj_t *dd,
+                                           const SensorSourceDropdown &dropdown)
+{
+    unsigned selected = lv_dropdown_get_selected(dd);
+    size_t index = selected < SENSOR_SOURCE_MAX_OPTIONS ? size_t(dropdown.indexes[selected]) : 0;
+    if (select.active_index().value_or(0) != index)
+        select.make_call().set_index(index).perform();
+}
+
+static void sensor_source_update_ui()
+{
+    sensor_source_fill_dropdown(id(room_temperature_source_select), id(room_temperature_source_dd).obj,
+                                oa_tr("Tr (Bedraad)"), sensor_source_room_dropdown);
+    sensor_source_fill_dropdown(id(outdoor_humidity_source_select), id(set_custom_defrost_humidity_source_dd).obj,
+                                oa_tr("Geen"), sensor_source_humidity_dropdown);
+}
+
+static void sensor_source_room_dropdown_changed()
+{
+    sensor_source_dropdown_changed(id(room_temperature_source_select), id(room_temperature_source_dd).obj,
+                                   sensor_source_room_dropdown);
+}
+
+static void sensor_source_humidity_dropdown_changed()
+{
+    sensor_source_dropdown_changed(id(outdoor_humidity_source_select), id(set_custom_defrost_humidity_source_dd).obj,
+                                   sensor_source_humidity_dropdown);
+}

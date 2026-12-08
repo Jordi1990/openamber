@@ -678,10 +678,9 @@ def test_defrost_settings_menu(clean_system):
     openamber.step(ms=50)
 
 
-def test_humidity_page_without_ble_sensor(clean_system):
-    """Without a BLE humidity sensor (the simulator has no BLE) the source on Defrost > Algemeen shows 'Geen sensor
-    beschikbaar' and is disabled, and the settings on Defrost > Luchtvochtigheid are disabled. Only BLE sensors are
-    supported, there is no external option."""
+def test_humidity_page_without_source(clean_system):
+    """Without a chosen humidity source the source on Defrost > Algemeen shows 'Geen' and can be changed (Extern
+    is always offered), and the settings on Defrost > Luchtvochtigheid are disabled."""
     openamber = clean_system
     _configure(openamber, "OpenAmber")
 
@@ -699,9 +698,9 @@ def test_humidity_page_without_ble_sensor(clean_system):
     openamber.step(ms=100)
     assert openamber.is_hidden("set_custom_defrost_humidity_source_row") is False
     source = openamber.get_widget("set_custom_defrost_humidity_source_dd")
-    assert source["text"] == "Geen sensor beschikbaar"
-    assert source["disabled"] is True
-    assert openamber.is_disabled("set_custom_defrost_humidity_source_row")
+    assert source["text"] == "Geen"
+    assert source["disabled"] is False
+    assert not openamber.is_disabled("set_custom_defrost_humidity_source_row")
 
     # Luchtvochtigheid: the settings are disabled
     assert openamber.click("settings_menu_back_btn")

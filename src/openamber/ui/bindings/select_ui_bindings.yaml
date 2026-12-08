@@ -317,3 +317,15 @@
                 selected_index: !lambda |-
                   auto idx = id(defrost_control_select).active_index();
                   return idx.has_value() ? idx.value() : 0;
+
+# ── Source dropdowns: room temperature (Thermostaat) and outdoor humidity (Defrost) ──
+- id: !extend room_temperature_source_select
+  on_value:
+    then:
+      - lambda: sensor_source_update_ui();
+
+- id: !extend outdoor_humidity_source_select
+  on_value:
+    then:
+      - lambda: sensor_source_update_ui();
+      - script.execute: update_custom_defrost_humidity_ui
