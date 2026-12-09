@@ -228,7 +228,8 @@ static const uint32_t CUSTOM_DEFROST_MODE_OUTDOOR_UNIT = 0;
 static const uint32_t CUSTOM_DEFROST_MODE_OPENAMBER = 1;
 
 // The coil must stay below CUSTOM_DEFROST_INTERVAL_TP_C this long before a defrost is requested.
-static const uint32_t CUSTOM_DEFROST_CONFIRM_S = 3 * 60;
+// Long enough to ignore a short Tp dip when the compressor steps up in frequency.
+static const uint32_t CUSTOM_DEFROST_CONFIRM_S = 10 * 60;
 // No defrost above this outdoor temperature.
 static const float CUSTOM_DEFROST_MAX_TA_C = 7.0f;
 // After the adaptive interval a coil below this temperature defrosts.
@@ -244,7 +245,7 @@ static const uint32_t CUSTOM_DEFROST_INTERVAL_MAX_MIN = 120;
 // that gives a valid but wrong value.
 static const uint32_t CUSTOM_DEFROST_HUMIDITY_EMERGENCY_MIN = 4 * 60;
 // The coil 10 min above this temperature (compressor running or stopped): the frost has melted, the ice counter goes to 0
-// (binary sensor custom_defrost_frost_melted).
+// and the runtime since the last defrost go to 0 (binary sensor custom_defrost_frost_melted).
 static const float CUSTOM_DEFROST_ICE_MELT_TP_C = 1.0f;
 // Adaptive ice threshold: after an ice counter defrost a short 2118 time (little ice) raises the threshold, a long one
 // lowers it, within these limits around the setting. This also corrects a humidity sensor that reads too high.

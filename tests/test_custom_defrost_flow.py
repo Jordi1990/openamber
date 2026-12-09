@@ -11,6 +11,7 @@ import pytest
 from helpers import advance_until_state, start_space_heating
 
 INTERVAL_S = 35 * 60
+CONFIRM_S = 10 * 60
 
 
 def _configure(openamber, mode):
@@ -22,7 +23,9 @@ def _configure(openamber, mode):
     openamber.set_switch("mock_reset_custom_defrost_interval", True)
     openamber.advance_time(seconds=5, step_s=5)
     openamber.set_sensor("temperature_outside_ta", 0.0)
-    openamber.set_sensor("evaporation_temperature_tp", 5.0)
+    # Coil just above freezing: no ice growth, not cold enough for the interval route and not warm enough to count as
+    # melted (which would reset the runtime).
+    openamber.set_sensor("evaporation_temperature_tp", 0.5)
     openamber.step(ms=50)
 
 
@@ -76,7 +79,7 @@ def test_outdoor_unit_mode_does_nothing(clean_system):
 
 
 def test_openamber_waits_for_interval_and_cold_coil(clean_system):
-    """OpenAmber waits for the interval, then requests a defrost once Tp stays 3 min below -2 °C."""
+    """OpenAmber waits for the interval, then requests a defrost once Tp stays 10 min below -2 °C."""
     openamber = clean_system
     _configure(openamber, "OpenAmber")
     _heat_and_reset_runtime(openamber)
@@ -94,9 +97,9 @@ def test_openamber_waits_for_interval_and_cold_coil(clean_system):
     openamber.step(ms=50)
     assert openamber.get_entity("custom_defrost_status") == "Bewaken"
 
-    # Tp below -2 °C: the 3 minute confirmation runs first
+    # Tp below -2 °C: the 10 minute confirmation runs first
     openamber.set_sensor("evaporation_temperature_tp", -8.0)
-    openamber.advance_time(seconds=120, step_s=10)
+    openamber.advance_time(seconds=CONFIRM_S - 60, step_s=10)
     openamber.step(ms=50)
     assert openamber.get_entity("custom_defrost_status") == "Bewaken"
     assert openamber.get_entity("working_mode_switch") == "Verwarmen"
@@ -145,7 +148,7 @@ def test_switch_to_outdoor_unit_during_defrost(clean_system):
     _heat_and_reset_runtime(openamber)
     _wait_for_interval(openamber)
     openamber.set_sensor("evaporation_temperature_tp", -8.0)
-    openamber.advance_time(seconds=190, step_s=5)
+    openamber.advance_time(seconds=CONFIRM_S + 10, step_s=5)
     openamber.step(ms=50)
     assert openamber.get_entity("working_mode_switch") == "Geforceerde defrost"
 
@@ -180,7 +183,7 @@ def test_openamber_forced_defrost_flow(clean_system):
     _heat_and_reset_runtime(openamber)
     _wait_for_interval(openamber)
     openamber.set_sensor("evaporation_temperature_tp", -8.0)
-    openamber.advance_time(seconds=190, step_s=5)
+    openamber.advance_time(seconds=CONFIRM_S + 10, step_s=5)
     openamber.step(ms=50)
 
     assert openamber.get_entity("working_mode_switch") == "Geforceerde defrost"
@@ -226,7 +229,7 @@ def test_openamber_request_timeout_raises_error(clean_system):
 
     _wait_for_interval(openamber)
     openamber.set_sensor("evaporation_temperature_tp", -8.0)
-    openamber.advance_time(seconds=190, step_s=5)
+    openamber.advance_time(seconds=CONFIRM_S + 10, step_s=5)
     openamber.step(ms=50)
     assert openamber.get_entity("working_mode_switch") == "Geforceerde defrost"
 
@@ -262,6 +265,7 @@ def _confirm_short_forced_defrost(openamber):
     openamber.advance_time(seconds=80, step_s=10)
     _end_defrost_by_unit(openamber)
     assert advance_until_state(openamber, "state_machine_state_heat_cool", "Compressor running", max_s=400)
+    openamber.set_sensor("evaporation_temperature_tp", 0.5)
 
 
 def test_interval_route_follows_adaptive_interval(clean_system):
@@ -335,6 +339,7 @@ def _confirm_forced_defrost(openamber, seconds):
     openamber.set_sensor("evaporation_temperature_tp", 8.0)
     _end_defrost_by_unit(openamber)
     assert advance_until_state(openamber, "state_machine_state_heat_cool", "Compressor running", max_s=400)
+    openamber.set_sensor("evaporation_temperature_tp", 0.5)
 
 
 def test_ice_threshold_adapts_to_defrost_duration(clean_system):
@@ -408,7 +413,7 @@ def test_max_interval_is_safety_net(clean_system):
 
     assert advance_until_state(openamber, "custom_defrost_status", "Aangevraagd", max_s=12 * 60, step=30)
     assert openamber.get_entity("custom_defrost_last_trigger").startswith("Interval")
-    # The 3 min Tp hold already passed during the interval, so it defrosts right at 120 min.
+    # The 10 min Tp hold already passed during the interval, so it defrosts right at 120 min.
     assert openamber.get_entity("custom_defrost_runtime_sensor") >= 120
     openamber.set_number("custom_defrost_min_runtime", 35.0)
 
@@ -481,6 +486,7 @@ def test_ice_counter_resets_when_frost_melts_during_stop(clean_system):
     openamber.advance_time(seconds=2 * 60, step_s=30)
     openamber.step(ms=50)
     assert openamber.get_entity("custom_defrost_ice_load_sensor") == 0
+    assert openamber.get_entity("custom_defrost_runtime_sensor") == 0
     openamber.set_sensor("outdoor_humidity", 0.0)
 
 
@@ -506,6 +512,8 @@ def test_ice_counter_resets_when_frost_melts_while_running(clean_system):
     openamber.advance_time(seconds=2 * 60, step_s=30)
     openamber.step(ms=50)
     assert openamber.get_entity("custom_defrost_ice_load_sensor") == 0
+    # The runtime since the last defrost restarts too, so the interval and the 4 h emergency limit count from here
+    assert openamber.get_entity("custom_defrost_runtime_sensor") <= 2
     assert openamber.get_entity("current_compressor_frequency") > 0
     openamber.set_sensor("outdoor_humidity", 0.0)
 
@@ -782,7 +790,7 @@ def _request_by_interval(openamber):
     """Heat past the interval with a cold coil until OpenAmber writes working mode 4."""
     _wait_for_interval(openamber)
     openamber.set_sensor("evaporation_temperature_tp", -8.0)
-    assert advance_until_state(openamber, "working_mode_switch", "Geforceerde defrost", max_s=5 * 60, step=5)
+    assert advance_until_state(openamber, "working_mode_switch", "Geforceerde defrost", max_s=CONFIRM_S + 60, step=5)
 
 
 def test_manual_defrost_refused_in_lock_then_requested(clean_system):
@@ -854,7 +862,7 @@ def test_dhw_keeps_compressor_running_during_request(clean_system):
         openamber.set_sensor("dhw_temperature_tw_sensor", 38.0 + minute * 0.25)
         openamber.advance_time(seconds=60, step_s=30)
     openamber.set_sensor("evaporation_temperature_tp", -8.0)
-    assert advance_until_state(openamber, "working_mode_switch", "Geforceerde defrost", max_s=5 * 60, step=5)
+    assert advance_until_state(openamber, "working_mode_switch", "Geforceerde defrost", max_s=CONFIRM_S + 60, step=5)
     assert openamber.get_entity("state_machine_state_dhw") == "Compressor running"
     assert int(openamber.get_entity("compressor_control_select") or 0) > 0
     openamber.advance_time(seconds=60, step_s=10)
