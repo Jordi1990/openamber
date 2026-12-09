@@ -32,7 +32,7 @@ A defrost only happens while heating with the compressor running and Ta up to 7 
 | Route | When |
 | --- | --- |
 | Ice counter | Only with a humidity sensor: after the minimum interval the ice counter has reached the threshold |
-| Interval | Tp stays below −2 °C for 10 min after the adaptive interval (at most 120 min). With a valid humidity only after 4 hours (emergency limit) |
+| Interval | After the adaptive interval (at most 120 min), once Tp has been below −2 °C for 10 min; that time may already run during the interval. With a valid humidity only after 4 hours (emergency limit) |
 
 The 30 min lock of the outdoor unit always applies. Without a humidity sensor the interval is never longer than
 120 min, so the interval route is also the safety net. With a humidity sensor the ice counter decides when to defrost,
@@ -102,8 +102,10 @@ and a sensor with a cold battery often goes quiet at night). Only after that doe
 interval.
 
 If Tp stays above +1 °C for 10 min (with the compressor running or stopped, outside a defrost), the frost has melted
-and the counter goes back to 0. The runtime since the last defrost goes back to 0 too, so the interval and the 4 hour
-emergency limit count from the moment the coil was clean. Otherwise the runtime of a mild day would count as icing
+and the counter goes back to 0. The runtime since the last defrost goes back to 0 too, and again when the coil cools
+down below +1 °C, so the interval and the 4 hour emergency limit count from the moment the coil can ice up again. The
+outdoor unit's 30 min lock uses the same runtime, so after a melt OpenAmber also waits 30 min of compressor time
+before it requests a defrost (also a manual one); the coil is clean then anyway. Otherwise the runtime of a mild day would count as icing
 time, and the first cold minutes after it would start a defrost on a clean coil.
 
 The sensor **Defrost ijsgroei** (ice growth, Pa) shows the current vapour pressure difference (0 when not heating with

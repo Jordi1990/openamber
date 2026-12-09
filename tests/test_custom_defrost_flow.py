@@ -297,7 +297,7 @@ def test_interval_route_follows_adaptive_interval(clean_system):
 
     assert advance_until_state(openamber, "custom_defrost_status", "Aangevraagd", max_s=20 * 60, step=30)
     assert openamber.get_entity("custom_defrost_last_trigger").startswith("Interval")
-    assert openamber.get_entity("custom_defrost_runtime_sensor") >= 55
+    assert openamber.get_entity("custom_defrost_runtime_sensor") >= 30
     _confirm_short_forced_defrost(openamber)
 
 
@@ -512,8 +512,15 @@ def test_ice_counter_resets_when_frost_melts_while_running(clean_system):
     openamber.advance_time(seconds=2 * 60, step_s=30)
     openamber.step(ms=50)
     assert openamber.get_entity("custom_defrost_ice_load_sensor") == 0
-    # The runtime since the last defrost restarts too, so the interval and the 4 h emergency limit count from here
+    # The runtime since the last defrost restarts too, and again once the coil cools down after a long warm spell
     assert openamber.get_entity("custom_defrost_runtime_sensor") <= 2
+    openamber.advance_time(seconds=60 * 60, step_s=60)
+    openamber.step(ms=50)
+    assert openamber.get_entity("custom_defrost_runtime_sensor") >= 30
+    openamber.set_sensor("evaporation_temperature_tp", -1.5)
+    openamber.advance_time(seconds=10, step_s=5)
+    openamber.step(ms=50)
+    assert openamber.get_entity("custom_defrost_runtime_sensor") <= 1
     assert openamber.get_entity("current_compressor_frequency") > 0
     openamber.set_sensor("outdoor_humidity", 0.0)
 

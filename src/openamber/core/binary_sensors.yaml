@@ -1077,8 +1077,9 @@ binary_sensor:
     sorting_group_id: error_codes
 
 # Coil above +1 °C for 10 min outside a defrost (compressor running or stopped): the frost has melted, so the ice
-# counter and the runtime since the last defrost go back to 0. Otherwise the runtime of a mild day counts as icing time,
-# and the first cold minutes after it start an interval (or 4 h emergency) defrost on a clean coil.
+# counter and the runtime since the last defrost go back to 0, and the runtime goes to 0 again when the coil cools down.
+# Otherwise the runtime of a mild day counts as icing time, and the first cold minutes after it start an interval (or
+# 4 h emergency) defrost on a clean coil.
 - platform: template
   id: custom_defrost_frost_melted
   internal: true
@@ -1096,5 +1097,14 @@ binary_sensor:
         if (id(custom_defrost_runtime_sensor).state > 0.0f) {
           ESP_LOGI("amber", "CustomDefrost: coil above %.0f°C for 10 min, runtime since defrost %.0f -> 0 min.",
                    CUSTOM_DEFROST_ICE_MELT_TP_C, id(custom_defrost_runtime_sensor).state);
+          id(custom_defrost_runtime_sensor).reset();
+        }
+  # The runtime keeps counting while the coil stays warm, so restart it again once the coil cools down: the interval and
+  # the 4 h emergency limit then count from the moment the coil can ice up again.
+  on_release:
+    - lambda: |-
+        if (id(custom_defrost_runtime_sensor).state > 0.0f) {
+          ESP_LOGI("amber", "CustomDefrost: coil cooled down after melting, runtime since defrost %.0f -> 0 min.",
+                   id(custom_defrost_runtime_sensor).state);
           id(custom_defrost_runtime_sensor).reset();
         }
