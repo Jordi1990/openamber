@@ -228,7 +228,8 @@ static const uint32_t CUSTOM_DEFROST_MODE_OUTDOOR_UNIT = 0;
 static const uint32_t CUSTOM_DEFROST_MODE_OPENAMBER = 1;
 
 // The coil must stay below CUSTOM_DEFROST_INTERVAL_TP_C this long before a defrost is requested.
-static const uint32_t CUSTOM_DEFROST_CONFIRM_S = 3 * 60;
+// Long enough to ignore a short Tp dip when the compressor steps up in frequency.
+static const uint32_t CUSTOM_DEFROST_CONFIRM_S = 10 * 60;
 // No defrost above this outdoor temperature.
 static const float CUSTOM_DEFROST_MAX_TA_C = 7.0f;
 // After the adaptive interval a coil below this temperature defrosts.
@@ -244,26 +245,18 @@ static const uint32_t CUSTOM_DEFROST_INTERVAL_MAX_MIN = 120;
 // that gives a valid but wrong value.
 static const uint32_t CUSTOM_DEFROST_HUMIDITY_EMERGENCY_MIN = 4 * 60;
 // The coil 10 min above this temperature (compressor running or stopped): the frost has melted, the ice counter goes to 0
-// (binary sensor custom_defrost_frost_melted).
+// and the runtime since the last defrost go to 0 (binary sensor custom_defrost_frost_melted).
 static const float CUSTOM_DEFROST_ICE_MELT_TP_C = 1.0f;
-// An iced-up coil blocks the airflow, so the evaporating temperature Te drops far below Ta. With a clean coil Ta - Te
-// grows with the compressor frequency (about 3.5 K at 40 Hz, 7 K at 60 Hz and 10-13 K at 90 Hz) and peaks after a
-// compressor start. Above max(CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K, frequency x CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K_PER_HZ +
-// CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_MARGIN_K) for CUSTOM_DEFROST_COIL_BLOCKED_S (after the minimum interval) it defrosts,
-// with or without humidity.
-static const float CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K = 8.0f;
-static const float CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K_PER_HZ = 0.12f;
-static const float CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_MARGIN_K = 4.0f;
-static const uint32_t CUSTOM_DEFROST_COIL_BLOCKED_S = 10 * 60;
 // Adaptive ice threshold: after an ice counter defrost a short 2118 time (little ice) raises the threshold, a long one
 // lowers it, within these limits around the setting. This also corrects a humidity sensor that reads too high.
 static const float CUSTOM_DEFROST_ICE_THRESHOLD_STEP = 10.0f;
 static const float CUSTOM_DEFROST_ICE_THRESHOLD_OFFSET_MIN = -30.0f;
 static const float CUSTOM_DEFROST_ICE_THRESHOLD_OFFSET_MAX = 60.0f;
 static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_UP_MIN = 20;
-static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_DOWN_MIN = 10;
-// The 2118 time of a forced defrost (no pre-phase) shows the amount of ice. On 27/28 Nov 2026 (camera): no frost
-// 2:14-2:30, light frost 2:45-3:30, clearly white 3:45-4:15. Up to 3 min is short (+20 min). Over 5 min means
-// more ice than the heaviest frost seen then, so the interval was too long (-10 min).
+// The 2118 time of a forced defrost (no pre-phase) shows the amount of ice. With camera images of the coil: no frost
+// 2:14-2:30, light frost 2:45-3:30, clearly white 3:45-4:15, a coil iced shut 5:15-5:30. Up to 3 min is short
+// (interval +20 min). Over 4:30 is heavy: the interval was far too long, so it goes back to the minimum interval.
 static const uint32_t CUSTOM_DEFROST_SHORT_DEFROST_S = 3 * 60;
+static const uint32_t CUSTOM_DEFROST_HEAVY_DEFROST_S = 4 * 60 + 30;
+// For the adaptive ice threshold: over 5 min means more ice than the heaviest frost seen with the camera.
 static const uint32_t CUSTOM_DEFROST_LONG_DEFROST_S = 5 * 60;
