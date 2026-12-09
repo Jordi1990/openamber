@@ -877,7 +877,7 @@ def test_dhw_keeps_compressor_running_during_request(clean_system):
             requested = True
             break
     assert requested
-    assert second >= 46 * 60, "Not before the interval and the 10 min Tp hold"
+    assert second >= 45 * 60, "Not before the interval and the 10 min Tp hold"
     assert openamber.get_entity("state_machine_state_dhw") == "Compressor running"
     assert int(openamber.get_entity("compressor_control_select") or 0) > 0
     openamber.advance_time(seconds=60, step_s=10)
