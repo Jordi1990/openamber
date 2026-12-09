@@ -865,11 +865,13 @@ def test_dhw_keeps_compressor_running_during_request(clean_system):
     _run_dhw_unit_defrost(openamber)
 
     # The tank warms up slowly, so DHW keeps heating with the compressor (no backup heater for a slow rise)
+    # The coil turns cold during the interval, so the 10 min Tp hold has passed when the interval ends.
     for minute in range(36):
+        if minute == 24:
+            openamber.set_sensor("evaporation_temperature_tp", -8.0)
         openamber.set_sensor("dhw_temperature_tw_sensor", 38.0 + minute * 0.25)
         openamber.advance_time(seconds=60, step_s=30)
-    openamber.set_sensor("evaporation_temperature_tp", -8.0)
-    assert advance_until_state(openamber, "working_mode_switch", "Geforceerde defrost", max_s=CONFIRM_S + 60, step=5)
+    assert advance_until_state(openamber, "working_mode_switch", "Geforceerde defrost", max_s=3 * 60, step=5)
     assert openamber.get_entity("state_machine_state_dhw") == "Compressor running"
     assert int(openamber.get_entity("compressor_control_select") or 0) > 0
     openamber.advance_time(seconds=60, step_s=10)
