@@ -28,7 +28,6 @@
 #include "esp_heap_caps.h"
 #include "mbedtls/ssl.h"
 #include "mbedtls/net_sockets.h"
-#include "mbedtls/ctr_drbg.h"
 #include "mbedtls/x509_crt.h"
 #include "mbedtls/pk.h"
 
@@ -44,10 +43,13 @@ static EEBusShipListener *active_listener = nullptr;
 // Custom RNG for mbedTLS using the ESP32 hardware RNG directly.  This avoids
 // the mbedTLS entropy pool, which in ESP-IDF uses a lazily-created FreeRTOS
 // mutex and can assert (xQueueSemaphoreTake) when triggered during early boot.
+// mbedTLS 4 (ESP-IDF 6+) has no RNG callbacks; it uses the PSA RNG instead.
+#if !EEBUS_MBEDTLS_PSA
 static int esp_mbedtls_rng(void *, unsigned char *buf, size_t len) {
   esp_fill_random(buf, len);
   return 0;
 }
+#endif
 
 // Write the whole buffer, retrying on WANT_WRITE and continuing on partial
 // writes.  Larger WS frames (the ~1.4 KB discovery reply) need this, otherwise
@@ -122,7 +124,9 @@ void EEBusShipListener::teardown() {
   mbedtls_ssl_config_free(&this->ssl_conf_);
   mbedtls_x509_crt_free(&this->own_cert_);
   mbedtls_pk_free(&this->own_key_);
+#if !EEBUS_MBEDTLS_PSA
   mbedtls_ctr_drbg_free(&this->ctr_drbg_);
+#endif
   this->ready_ = false;
 }
 
@@ -178,9 +182,12 @@ bool EEBusShipListener::begin(const EEBusCertificateStore &cert, uint16_t port) 
   mbedtls_ssl_config_init(&this->ssl_conf_);
   mbedtls_x509_crt_init(&this->own_cert_);
   mbedtls_pk_init(&this->own_key_);
+#if !EEBUS_MBEDTLS_PSA
   mbedtls_ctr_drbg_init(&this->ctr_drbg_);
+#endif
   this->ready_ = true;
 
+#if !EEBUS_MBEDTLS_PSA
   const unsigned char pers[] = "eebus-ship";
   if (mbedtls_ctr_drbg_seed(&this->ctr_drbg_, esp_mbedtls_rng, nullptr, pers,
                             sizeof(pers)) != 0) {
@@ -189,6 +196,7 @@ bool EEBusShipListener::begin(const EEBusCertificateStore &cert, uint16_t port) 
     active_listener = nullptr;
     return false;
   }
+#endif
 
   if (mbedtls_ssl_config_defaults(&this->ssl_conf_, MBEDTLS_SSL_IS_SERVER,
                                   MBEDTLS_SSL_TRANSPORT_STREAM,
@@ -199,7 +207,9 @@ bool EEBusShipListener::begin(const EEBusCertificateStore &cert, uint16_t port) 
     return false;
   }
   mbedtls_ssl_conf_authmode(&this->ssl_conf_, MBEDTLS_SSL_VERIFY_OPTIONAL);
+#if !EEBUS_MBEDTLS_PSA
   mbedtls_ssl_conf_rng(&this->ssl_conf_, mbedtls_ctr_drbg_random, &this->ctr_drbg_);
+#endif
   mbedtls_ssl_conf_read_timeout(&this->ssl_conf_, 4000);
 
   // Force TLS 1.2 and set an explicit (non-empty) signature-algorithm list;
@@ -217,10 +227,14 @@ bool EEBusShipListener::begin(const EEBusCertificateStore &cert, uint16_t port) 
     active_listener = nullptr;
     return false;
   }
-  ret = mbedtls_pk_parse_key(&this->own_key_,
-                             reinterpret_cast<const unsigned char *>(cert.get_key_pem().c_str()),
-                             cert.get_key_pem().size() + 1, nullptr, 0,
+  const auto *key_pem = reinterpret_cast<const unsigned char *>(cert.get_key_pem().c_str());
+  const size_t key_pem_len = cert.get_key_pem().size() + 1;
+#if EEBUS_MBEDTLS_PSA
+  ret = mbedtls_pk_parse_key(&this->own_key_, key_pem, key_pem_len, nullptr, 0);
+#else
+  ret = mbedtls_pk_parse_key(&this->own_key_, key_pem, key_pem_len, nullptr, 0,
                              mbedtls_ctr_drbg_random, &this->ctr_drbg_);
+#endif
   if (ret != 0) {
     ESP_LOGE(TAG, "Failed to parse private key: -0x%04x", static_cast<unsigned>(-ret));
     this->teardown();
