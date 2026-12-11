@@ -91,6 +91,20 @@ static const uint32_t DEFROST_PREPHASE_MAX_S = 330;
 static const float DEFROST_STANDBY_FREQUENCY_MARGIN_HZ = 5.0f;
 // After 2118 drops the unit switches the 4-way valve back and restarts the fan within 30 s.
 static const uint32_t DEFROST_RECOVERY_PHASE_S = 30;
+// Defrost on water from the DHW tank ("Ontdooien via tapwatervat"), as the original controller: only when the
+// heating circuit is too cold to defrost on (Tuo at the start of the defrost at or below this) ...
+static const float DEFROST_DHW_TANK_MAX_START_TUO_C = 22.5f;
+// ... and the tank is warm enough to help and not hotter than this.
+static const float DEFROST_DHW_TANK_MIN_TEMPERATURE_C = 30.0f;
+static const float DEFROST_DHW_TANK_MAX_TEMPERATURE_C = 60.0f;
+// Tw can hide a cold tank (cold water below the sensor, or a tank with a loading module that takes its water from
+// the cold side). The return temperature shows it: once the valve has had its travel time and the tank water has
+// reached the unit, Tui must be above its value at the start of the defrost. If not, the defrost goes back to the
+// heating circuit and the tank is not used again until after a DHW run.
+static const uint32_t DEFROST_DHW_TANK_CHECK_TIME_S = 90;
+// After using the DHW tank for a defrost the zone pumps wait this long before starting: the 3-way valve travel time
+// plus one update, as the main component moves the valve back in its next update after the controller drops the tank.
+static const uint32_t DEFROST_DHW_TANK_VALVE_RETURN_TIME_S = THREE_WAY_VALVE_SWITCH_TIME_S + 5;
 static const uint32_t FREQUENCY_CHANGE_INTERVAL_DOWN_S = 10;
 static const uint32_t FREQUENCY_CHANGE_INTERVAL_UP_S = 5 * 60;
 
@@ -214,7 +228,8 @@ static const uint32_t CUSTOM_DEFROST_MODE_OUTDOOR_UNIT = 0;
 static const uint32_t CUSTOM_DEFROST_MODE_OPENAMBER = 1;
 
 // The coil must stay below CUSTOM_DEFROST_INTERVAL_TP_C this long before a defrost is requested.
-static const uint32_t CUSTOM_DEFROST_CONFIRM_S = 3 * 60;
+// Long enough to ignore a short Tp dip when the compressor steps up in frequency.
+static const uint32_t CUSTOM_DEFROST_CONFIRM_S = 10 * 60;
 // No defrost above this outdoor temperature.
 static const float CUSTOM_DEFROST_MAX_TA_C = 7.0f;
 // After the adaptive interval a coil below this temperature defrosts.
@@ -230,12 +245,18 @@ static const uint32_t CUSTOM_DEFROST_INTERVAL_MAX_MIN = 120;
 // that gives a valid but wrong value.
 static const uint32_t CUSTOM_DEFROST_HUMIDITY_EMERGENCY_MIN = 4 * 60;
 // The coil 10 min above this temperature (compressor running or stopped): the frost has melted, the ice counter goes to 0
-// (binary sensor custom_defrost_frost_melted).
+// and the runtime since the last defrost go to 0 (binary sensor custom_defrost_frost_melted).
 static const float CUSTOM_DEFROST_ICE_MELT_TP_C = 1.0f;
+// Adaptive ice threshold: after an ice counter defrost a short 2118 time (little ice) raises the threshold, a long one
+// lowers it, within these limits around the setting. This also corrects a humidity sensor that reads too high.
+static const float CUSTOM_DEFROST_ICE_THRESHOLD_STEP = 10.0f;
+static const float CUSTOM_DEFROST_ICE_THRESHOLD_OFFSET_MIN = -30.0f;
+static const float CUSTOM_DEFROST_ICE_THRESHOLD_OFFSET_MAX = 60.0f;
 static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_UP_MIN = 20;
-static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_DOWN_MIN = 10;
-// The 2118 time of a forced defrost (no pre-phase) shows the amount of ice. On 27/28 Nov 2026 (camera): no frost
-// 2:14-2:30, light frost 2:45-3:30, clearly white 3:45-4:15. Up to 3 min is short (+20 min). Over 5 min means
-// more ice than the heaviest frost seen then, so the interval was too long (-10 min).
+// The 2118 time of a forced defrost (no pre-phase) shows the amount of ice. With camera images of the coil: no frost
+// 2:14-2:30, light frost 2:45-3:30, clearly white 3:45-4:15, a coil iced shut 5:15-5:30. Up to 3 min is short
+// (interval +20 min). Over 4:30 is heavy: the interval was far too long, so it goes back to the minimum interval.
 static const uint32_t CUSTOM_DEFROST_SHORT_DEFROST_S = 3 * 60;
+static const uint32_t CUSTOM_DEFROST_HEAVY_DEFROST_S = 4 * 60 + 30;
+// For the adaptive ice threshold: over 5 min means more ice than the heaviest frost seen with the camera.
 static const uint32_t CUSTOM_DEFROST_LONG_DEFROST_S = 5 * 60;

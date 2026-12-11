@@ -82,6 +82,7 @@ obj:
           - !include settings/page_settings_tab_dhw_schema.yaml
           - !include settings/page_settings_tab_dhw_legionella.yaml
           - !include settings/page_settings_tab_dhw_winter.yaml
+          - !include settings/page_settings_tab_dhw_ontdooien.yaml
           - !include settings/page_settings_tab_bijverwarmen.yaml
           - !include settings/page_settings_tab_bijverwarmen_algemeen.yaml
           - !include settings/page_settings_tab_bijverwarmen_verwarmen.yaml

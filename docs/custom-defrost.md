@@ -1,174 +1,200 @@
-# Defrost-regeling
+# Defrost control
 
-OpenAmber kan zelf bepalen wanneer de buitenunit ontdooit. Alle defrost-instellingen staan onder
-**Instellingen → Geavanceerd → Defrost**:
+OpenAmber can decide by itself when the outdoor unit defrosts. All defrost settings are under
+**Settings → Advanced → Defrost**:
 
-| Tegel | Inhoud | Zichtbaar |
+| Tile | Contents | Visible |
 | --- | --- | --- |
-| Algemeen | Defrost controle; bij OpenAmber ook het minimale interval en de bron buitenvochtigheid | altijd |
-| Luchtvochtigheid | Drempel ijsteller, actuele vochtigheid en ijsteller | bij OpenAmber |
-| Starttemperaturen unit | EEPROM-starttemperaturen van de buitenunit | bij Buitenunit |
-| Einde defrost | EEPROM exit-temperatuur en maximale ontdooitijd | bij Buitenunit |
-| Status | Status, draaitijd en laatste defrostduur | bij OpenAmber |
+| General | Defrost control; with OpenAmber also the minimum interval and the outdoor humidity source | always |
+| Humidity | Ice counter threshold, current humidity and ice counter | with OpenAmber |
+| Unit start temperatures | EEPROM start temperatures of the outdoor unit | with Outdoor unit |
+| End of defrost | EEPROM exit temperature and maximum defrost time | with Outdoor unit |
+| Status | Status, runtime and last defrost duration | with OpenAmber |
 
-| Defrost controle | Wat er gebeurt |
+| Defrost control | What happens |
 | --- | --- |
-| Buitenunit | De unit ontdooit zelf (standaard). OpenAmber houdt alleen statistiek bij. |
-| OpenAmber | 3274 staat op master. OpenAmber start de defrost door werkmodus 4 te schrijven tijdens verwarmen met draaiende compressor. |
+| Outdoor unit | The unit defrosts by itself (default). OpenAmber only keeps statistics. |
+| OpenAmber | 3274 is set to master. OpenAmber starts a defrost by writing working mode 4 while heating with the compressor running. |
 
-De stand wordt onthouden, ook na een herstart of update. OpenAmber schrijft 3274 net als de frequentietabellen:
-één keer bij het initialiseren van de regeling (opstarten, herstart, update) en direct bij elke wissel van de stand.
-Daarna wordt 3274 niet steeds opnieuw geschreven. Een Modbus-schrijfactie op 3274 wijzigt alleen het RAM van de
-buitenunit, niet het EEPROM; na een stroomonderbreking van alleen de buitenunit staat 3274 weer op de EEPROM-waarde
-tot OpenAmber opnieuw initialiseert of je de stand wisselt. Je kunt altijd wisselen, ook vanuit Home Assistant
-(bijvoorbeeld naar Buitenunit als je niet thuis bent). Een defrost
-die al loopt maakt eerst af; daarna zet OpenAmber werkmodus 4 terug naar verwarmen. Start een
-geforceerde defrost niet, dan stopt de regeling met fout TO10 (zie Blokkades). De controle blijft bij OpenAmber;
-alleen jij wisselt de stand.
+The mode is remembered, also after a restart or update. OpenAmber writes 3274 the same way as the frequency tables:
+once when the control initialises (boot, restart, update) and immediately on every mode change. After that 3274 is
+not rewritten. A Modbus write to 3274 only changes the RAM of the outdoor unit, not its EEPROM; after a power cut of
+only the outdoor unit, 3274 is back at its EEPROM value until OpenAmber initialises again or you change the mode. You
+can change the mode at any time, also from Home Assistant (for example to Outdoor unit when you are away). A defrost
+that is already running finishes first; after that OpenAmber sets working mode 4 back to heating. If a forced defrost
+does not start, the control stops with error TO10 (see Blocks). The control stays with OpenAmber; only you change the
+mode.
 
-## Wanneer wordt er ontdooid
+## When does it defrost
 
-Er wordt alleen ontdooid tijdens verwarmen met draaiende compressor en Ta tot 7 °C. Er zijn twee routes:
+A defrost only happens while heating with the compressor running and Ta up to 7 °C. There are two routes:
 
-| Route | Wanneer |
+| Route | When |
 | --- | --- |
-| IJsteller | Alleen met vochtigheidssensor: na het minimale interval heeft de ijsteller de drempel bereikt |
-| Interval | Tp ligt 3 min onder −2 °C na het adaptieve interval (maximaal 120 min). Met een geldige vochtigheid pas na 4 uur (noodgrens) |
+| Ice counter | Only with a humidity sensor: after the minimum interval the ice counter has reached the threshold |
+| Interval | After the adaptive interval (at most 120 min), once Tp has been below −2 °C for 10 min; that time may already run during the interval. With a valid humidity only after 4 hours (emergency limit) |
 
-Het slot van 30 min van de buitenunit geldt altijd. Zonder vochtigheidssensor is het interval nooit langer dan
-120 min, dus dan is de intervalroute ook het vangnet. Met een vochtigheidssensor bepaalt de ijsteller wanneer er
-ontdooid wordt en is de intervalroute alleen een noodgrens na 4 uur draaitijd, voor een sensor die een geldige maar
-verkeerde waarde geeft. Een vangnet van 120 min gaf op 27/28 november 2026 nog drie defrosts zonder rijp, net vóór de
-ijsteller.
+The 30 min lock of the outdoor unit always applies. Without a humidity sensor the interval is never longer than
+120 min, so the interval route is also the safety net. With a humidity sensor the ice counter decides when to defrost,
+and the interval route is only an emergency limit after 4 hours of runtime, for a sensor that gives a valid but wrong
+value. A 120 min safety net still gave defrosts without frost just before the ice counter would have triggered.
 
-### Firmware 1.18, defrost-methode 4
+### No route on Ta − Te
 
-De buitenunit-firmware 1.18 kent een stand 3275 = 4. Die vraagt een defrost aan als de verdampingstemperatuur Te
-(uit de zuigdruk, register 2132) per Ta-band te ver onder Ta ligt, na een minimum-interval en met een tijdvangnet.
-Dat is dezelfde soort startlijn als hieronder, alleen met Te in plaats van Tp, en zonder vochtigheid. De parameters
-(3270, 3312, 3314, 3414–3421) staan op de Amber op 0, waardoor de unit met 3275 = 4 bijna continu zou ontdooien.
-Zet die stand dus niet aan.
+An earlier version also defrosted when Ta − Te (Te from the suction pressure, register 2132) stayed high, because a
+coil that ices up lets little air through. On the Amber Ta − Te also grows with the compressor frequency on a clean
+coil (about 3.5 K at 40 Hz, 7 K at 60 Hz and 10–13 K at 90 Hz), so a fixed limit defrosted clean coils at high
+frequency, and a limit that grows with the frequency needs tuning per unit. That route has been removed. Instead the
+interval reacts hard to a heavy defrost (see Interval), so a coil that iced up once is not left that long again.
 
-### Geen startlijn
+### Firmware 1.18, defrost method 4
 
-Mitsubishi (technische handleiding SRK20-35ZSX-W, 17-SRK-T-228, hoofdstuk 17c) start een defrost als Tp een tijd
-een vast verschil onder Ta ligt. Op de Amber werkt dat niet: met camerabeelden van de spoel (27/28 november 2026)
-bleef Ta − Tp tussen 2,4 en 3,6 K, met én zonder rijp; bij de zwaarste rijp was het verschil juist het kleinst.
-Ta − Tp zegt op de Amber dus niets over ijs, en die route is weggelaten.
+Outdoor unit firmware 1.18 has a mode 3275 = 4. It requests a defrost when the evaporating temperature Te (from the
+suction pressure, register 2132) is too far below Ta for each Ta band, after a minimum interval and with a time safety
+net. That is the same kind of start line as below, only with Te instead of Tp, and without humidity. The parameters
+(3270, 3312, 3314, 3414–3421) are 0 on the Amber, so with 3275 = 4 the unit would defrost almost continuously. Do not
+enable that mode.
+
+### No start line
+
+Mitsubishi (technical manual SRK20-35ZSX-W, 17-SRK-T-228, chapter 17c) starts a defrost when Tp stays a fixed
+difference below Ta for some time. On the Amber that does not work: with camera images of the coil, Ta − Tp stayed
+between 2.4 and 3.6 K, with and without frost; with the heaviest frost the difference was actually the smallest.
+So on the Amber Ta − Tp says nothing about ice, and that route has been left out.
 
 ### Interval
 
-Na het adaptieve interval is een spoel onder −2 °C genoeg. Het interval past zich aan op de duur van de vorige
-defrost die OpenAmber zelf startte, net als de Smart-stand van de buitenunit met 3341 = 0:
+After the adaptive interval a coil below −2 °C is enough. The interval adapts to the duration of the previous defrost
+that OpenAmber started itself, like the Smart mode of the outdoor unit with 3341 = 0:
 
-| Duur laatste defrost | Volgend interval |
+| Duration of last defrost | Next interval |
 | --- | --- |
-| tot 3 min (weinig ijs) | +20 min, maximaal 120 min |
-| 3 tot 5 min | gelijk |
-| langer dan 5 min | −10 min |
-| tot de maximale defrosttijd (3278) | terug naar het minimale interval |
+| up to 3 min (little ice) | +20 min, at most 120 min |
+| 3 to 4:30 min | unchanged |
+| longer than 4:30 min (heavy) | back to the minimum interval |
 
-De duur is de 2118-tijd van de geforceerde defrost. Die zegt veel over de hoeveelheid ijs: op 27/28 november 2026
-(camerabeelden van de spoel) duurde een defrost zonder rijp 2:14–2:30, met lichte rijp 2:45–3:30 en met duidelijk witte
-rijp 3:45–4:15. Langer dan 5 min betekent meer ijs dan toen bij de zwaarste rijp, dus dan was het interval te lang.
+The duration is the 2118 time of the forced defrost. It says a lot about the amount of ice: with camera images of the
+coil, a defrost without frost took 2:14–2:30, with light frost 2:45–3:30, with clearly white frost 3:45–4:15 and on a
+coil that had iced shut 5:15–5:30. Longer than 4:30 means the interval was far too long, so it starts again at the
+minimum and then grows by 20 min per short defrost.
 
-Het interval begint op het minimale interval (35 min, instelbaar van 30 tot 120 min) en is nooit korter dan 30 min. Zo ontdooit de regeling bij
-vochtig weer vaker dan bij droog weer. Een defrost die de buitenunit zelf
-startte, past het interval niet aan.
+The interval starts at the minimum interval (35 min, adjustable from 30 to 120 min) and is never shorter than 30 min.
+So the control defrosts more often in humid weather than in dry weather. A defrost that the outdoor unit started by
+itself does not change the interval.
 
-### IJsteller
+### Ice counter
 
-Met een vochtigheidssensor telt OpenAmber hoeveel ijs er groeit: het verschil tussen de dampdruk van de buitenlucht
-en de dampdruk boven ijs bij Tp (Pa), opgeteld over de compressortijd sinds de laatste defrost (Pa·h). Ligt de spoel
-boven het rijppunt of op/boven 0 °C (dan condenseert er water, geen ijs), dan telt er niets bij. Bereikt de teller de **drempel ijsteller** (standaard 90 Pa·h), dan wordt
-er na het minimale interval ontdooid. 0 zet de ijsteller uit; met een vochtigheidssensor blijft dan alleen de
-noodgrens van 4 uur over.
+With a humidity sensor OpenAmber counts how much ice grows: the difference between the vapour pressure of the outdoor
+air and the vapour pressure over ice at Tp (Pa), summed over the compressor time since the last defrost (Pa·h). If the
+coil is above the frost point or at/above 0 °C (then water condenses, not ice), nothing is added. When the counter
+reaches the **Ice counter threshold** (default 90 Pa·h), a defrost is started after the minimum
+interval. 0 turns the ice counter off; with a humidity sensor only the 4 hour emergency limit is left then.
 
-Ligt Tp 10 min boven +1 °C (met draaiende of stilstaande compressor, buiten een defrost), dan is de rijp gesmolten en
-gaat de teller terug naar 0.
+The threshold adapts, like the interval: if an ice counter defrost (2118 time) takes up to 3 min, there was little ice
+and the threshold goes up by 10 Pa·h; if it takes longer than 5 min, it goes down by 10 Pa·h. The correction stays
+between −30 and +60 Pa·h around the configured threshold and is remembered over a restart. The sensor **Defrost
+drempel ijsteller actueel** (current ice counter threshold) shows the threshold that applies now. This way the control
+corrects itself when the humidity sensor reads too high: a sensor that gets wet or saturated stays at 99 % and lets
+the counter rise even with a clean coil.
 
-De sensor **Defrost ijsgroei** (Pa) toont het dampdrukverschil van dit moment (0 als er niet verwarmd wordt met de
-compressor); **Defrost ijsteller** is daar de integraal van, en **Defrost draaitijd sinds defrost** de integraal van de
-tijd met draaiende compressor. Beide worden onthouden over een herstart en gaan na elke defrost naar 0.
-Zonder dat bleef de teller na een stop op een zachte dag staan, en ontdooide de regeling later een schone spoel.
+If the Bluetooth sensor drops out, the last valid humidity keeps being used for 6 hours (outdoor air changes slowly,
+and a sensor with a cold battery often goes quiet at night). Only after that does the control fall back to the
+interval.
 
-Ter indicatie (november 2026, Ta −1 tot −3 °C): bij 90–95 % RV groeide de teller met 60–100 Pa per uur en lag er na
-48 min zichtbaar ijs (uitvoering ±4 min). Bij 80 % RV was dat 25–50 Pa per uur en bleef de spoel na 48 min schoon
-(uitvoering ±2 min). Daaruit kwam eerst 70 Pa·h, maar dat ging in de praktijk te vroeg af (uitvoering 90 s, bij
-66 Pa·h nog geen rijp te zien). Met 90 Pa·h wordt het ±65–70 min bij mist en bij 80 % RV 2 tot 3,5 uur. In de nacht van 27/28 november 2026 (Ta −1 tot −3 °C) bereikte de teller 90 Pa·h na
-74–118 min, en lag er bij alle zeven defrosts op de ijsteller zichtbaar rijp (2118-tijd 3:15–4:15).
+If Tp stays above +1 °C for 10 min (with the compressor running or stopped, outside a defrost), the frost has melted
+and the counter goes back to 0. The runtime since the last defrost goes back to 0 too, and again when the coil cools
+down below +1 °C, so the interval and the 4 hour emergency limit count from the moment the coil can ice up again. The
+outdoor unit's 30 min lock uses the same runtime, so after a melt OpenAmber also waits 30 min of compressor time
+before it requests a defrost (also a manual one); the coil is clean then anyway. Otherwise the runtime of a mild day would count as icing
+time, and the first cold minutes after it would start a defrost on a clean coil.
 
-## Instellingen
+The sensor **Defrost ijsgroei** (ice growth, Pa) shows the current vapour pressure difference (0 when not heating with
+the compressor); **Defrost ijsteller** (ice counter) is its integral, and **Defrost draaitijd sinds defrost** (runtime
+since defrost) the integral of the time with the compressor running. Both are remembered over a restart and go to 0
+after every defrost. Without that, the counter stayed put after a stop on a mild day, and the control later defrosted
+a clean coil.
 
-Alleen wat het moment van ontdooien bepaalt is instelbaar: de defrost controle, het minimale interval en de drempel ijsteller. De overige waarden (maximale Ta, maximaal
-interval en bevestigingstijd) staan vast in `controllers/constants.h`.
+As an indication (Ta −1 to −3 °C): at 90–95 % RH the counter grew by 60–100 Pa per hour and there was visible ice
+after 48 min (execution about 4 min). At 80 % RH that was 25–50 Pa per hour and the coil was still clean after 48 min
+(execution about 2 min). That first gave 70 Pa·h, but in practice that triggered too early (execution 90 s, no frost
+visible at 66 Pa·h). With 90 Pa·h it is about 65–70 min in fog and 2 to 3.5 hours at 80 % RH. In a night with Ta −1
+to −3 °C the counter reached 90 Pa·h after 74–118 min, and all seven ice counter defrosts showed visible frost (2118
+time 3:15–4:15).
 
-## Blokkades
+## Settings
 
-- **Slot van de buitenunit.** Na een geforceerde defrost voert de unit een nieuwe pas uit na 30 min
-  compressortijd. OpenAmber vraagt in die tijd niets aan (een handmatige aanvraag wordt dan geweigerd). De tijd komt uit
-  de eigen draaitijdteller, zodat dit niet van de firmware van de buitenunit afhangt.
-- **Handmatig forceren.** Onder **Defrost → Status** staat de knop "Forceren" (alleen op het display). Die werkt
-  alleen tijdens verwarmen met draaiende compressor en buiten het slot van 30 min; anders wordt hij geweigerd (in de
-  log). De aanvraag gaat bij de volgende gelegenheid uit als trigger "Handmatig" en vervalt als het verwarmen met de
-  compressor stopt.
-- **Bevestiging.** Zet de unit 2118 niet binnen 120 s aan, dan neemt OpenAmber werkmodus 4 terug en gaat de regeling
-  in fout **TO10 - Defrost start timeout**, zonder nieuwe poging. Net als de andere timeoutfouten stopt dat de
-  warmtepomp tot je de fout reset ("Reset systeem timeout fouten" of de resetknop bij de storingen). Er wordt geen
-  nieuwe defrost aangevraagd zolang TO10 actief is. Stopt de compressor voordat de defrost begint, dan neemt OpenAmber
-  werkmodus 4 terug zonder fout.
-- **Tijdens de aanvraag** houden de verwarmings- en tapwaterregeling de compressor aan en schrijven ze geen werkmodus;
-  zodra 2118 opkomt, gaan ze verder zoals bij elke defrost.
+Only what decides the moment of defrosting is adjustable: the defrost control, the minimum interval and the ice
+counter threshold. The other values (maximum Ta, maximum interval and confirmation time) are fixed in
+`controllers/constants.h`.
 
-Na de defrost zet OpenAmber werkmodus 4 direct terug naar verwarmen. Anders zou de unit 30 min later opnieuw
-ontdooien.
+## Blocks
 
-## Optionele vochtigheidssensor
+- **Outdoor unit lock.** After a forced defrost the unit only does a new one after 30 min of compressor time.
+  OpenAmber requests nothing during that time (a manual request is refused then). The time comes from OpenAmber's own
+  runtime counter, so this does not depend on the outdoor unit firmware.
+- **Manual force.** Under **Defrost → Status** there is a "Force" button (display only). It only works
+  while heating with the compressor running and outside the 30 min lock; otherwise it is refused (in the log). The
+  request goes out at the next opportunity as trigger "Manual" and lapses when heating with the compressor
+  stops.
+- **Confirmation.** If the unit does not set 2118 within 120 s, OpenAmber takes back working mode 4 and the control
+  goes into error **TO10 - Defrost start timeout**, without a retry. Like the other timeout errors this stops the heat
+  pump until you reset the error ("Reset systeem timeout fouten" or the reset button with the faults). No new defrost
+  is requested while TO10 is active. If the compressor stops before the defrost begins, OpenAmber takes back working
+  mode 4 without an error.
+- **During the request** the heating and DHW control keep the compressor on and write no working mode; as soon as
+  2118 comes up, they continue as with any defrost.
 
-Met een geldige vochtigheid bepaalt de ijsteller wanneer er ontdooid wordt; het interval is dan alleen een noodgrens
-bij 4 uur draaitijd. Die werkt ook bij een verkeerde of verlopen sensor. Geeft de sensor geen geldige waarde, dan
-geldt weer het adaptieve interval.
+After the defrost OpenAmber sets working mode 4 straight back to heating. Otherwise the unit would defrost again
+30 min later.
 
-Voorlopig worden alleen Bluetooth-sensoren ondersteund, dus alleen op de Waveshare-displays.
+## Optional humidity sensor
 
-De bron staat onder **Defrost → Algemeen**, de andere instellingen onder **Defrost → Luchtvochtigheid**:
+With a valid humidity the ice counter decides when to defrost; the interval is then only an emergency limit at
+4 hours of runtime. That limit also works with a wrong or stale sensor. If the sensor gives no valid value, the
+adaptive interval applies again.
 
-| Instelling | Standaard | Betekenis |
+For now only Bluetooth sensors are supported, so only on the Waveshare displays.
+
+The source is under **Defrost → General**, the other settings under **Defrost → Humidity**:
+
+| Setting | Default | Meaning |
 | --- | --- | --- |
-| Bron buitenvochtigheid (Algemeen) | Geen | Een gekoppelde BLE-sensor. Zonder Bluetooth of gekoppelde sensor staat hier "Geen sensor beschikbaar". |
-| Drempel ijsteller | 90 Pa·h | Ontdooien zodra er zoveel ijsaangroei geteld is (zie IJsteller). 0 = uit. |
+| Outdoor humidity source (General) | None | A paired BLE sensor. Without Bluetooth or a paired sensor this shows "No sensor available". |
+| Ice counter threshold | 90 Pa·h | Defrost as soon as this much ice growth has been counted (see Ice counter). 0 = off. |
 
-Op dezelfde pagina staan de actuele vochtigheid en de ijsteller. Zolang er geen sensor gekozen is, zijn de drempel en
-deze waarden grijs en niet te wijzigen.
+The same page shows the current humidity and the ice counter. As long as no sensor is selected, the threshold and
+these values are greyed out and cannot be changed.
 
-Er is geen aparte schakelaar: de controle werkt zodra er een geldige vochtigheid is. Zonder geldige waarde (geen
-sensor gekozen, of geen meting van de BLE-sensor in de laatste 10 min) doet de vochtigheid niet mee en werkt de
-regeling zoals zonder sensor (met het adaptieve interval).
+There is no separate switch: the control works as soon as there is a valid humidity. Without a valid value (no sensor
+selected, or no reading from the BLE sensor in the last 10 min and no held value from the last 6 hours) the humidity
+is not used and the control works as without a sensor (with the adaptive interval).
 
-### Bluetooth-sensor (Waveshare-displays)
+### Bluetooth sensor (Waveshare displays)
 
-1. Zet Bluetooth aan onder **Instellingen → Connectiviteit → Bluetooth** en koppel de sensor (SwitchBot, BTHome of
-   Xiaomi met ATC-firmware). Er zijn drie plekken voor sensoren, samen met de ruimtesensor.
-2. Kies de sensor bij **Defrost → Algemeen → Bron buitenvochtigheid** (of in Home Assistant met de
-   select "Luchtvochtigheid buiten bron").
-OpenAmber zet de vochtigheid van die sensor dan in `outdoor_humidity`. Bij het ontkoppelen of uitzetten van Bluetooth
-valt de bron terug op Geen.
+1. Turn on Bluetooth under **Settings → Connectivity → Bluetooth** and pair the sensor (SwitchBot, BTHome or
+   Xiaomi with ATC firmware). There are three slots for sensors, shared with the room sensor.
+2. Select the sensor under **Defrost → General → Outdoor humidity source** (or in Home Assistant with the select
+   "Luchtvochtigheid buiten bron").
 
-### Plaatsing
+OpenAmber then puts the humidity of that sensor in `outdoor_humidity`. When the sensor is unpaired or Bluetooth is
+turned off, the source falls back to None.
 
-Plaats de sensor in de aanzuiglucht van de buitenunit, beschut tegen regen en zon, en niet in de uitblaas (die lucht
-is afgekoeld en altijd bijna 100 %). Een BLE-sensor moet binnen bereik van het display blijven; met een metalen
-omkasting of een muur ertussen kan dat lastig zijn.
+### Placement
 
-## Meten van een defrost
+Place the sensor in the intake air of the outdoor unit, sheltered from rain and sun, and not in the exhaust air (that
+air has been cooled and is always close to 100 %). Do not lay it flat on an open surface: dew, rain and frost make it
+read 99–100 % for hours. Hang it in a radiation shield or under an overhang, at about 1.5 m, on the shaded side. A BLE sensor has to stay within range of the display; with a metal
+enclosure or a wall in between that can be difficult.
 
-- **Defrostduur** (sensor "Laatste defrostduur"): hoe lang 2118 hoog was. Bij een defrost op eigen initiatief zet de
-  buitenunit 2118 ongeveer 5 minuten vóór de echte defrost al aan (voorfase), dus dan zit die voorfase erin. Een
-  geforceerde defrost heeft geen voorfase; alleen die past het interval aan.
-- **Energie uit water:** warmte die de defrost uit het water haalde, in kJ: de integraal van het thermisch vermogen
-  tijdens de defrost. Het thermisch vermogen wordt eens per minuut berekend, dus dit is een grove waarde.
+## Measuring a defrost
 
-Na elke defrost stuurt OpenAmber (met analytics aan) één bericht met deze waarden (het defrost-event), plus Ta, Tp en
-vochtigheid bij de start, de compressortijd en de ijsteller sinds de vorige defrost, de defrost controle en de
-programmaversie van de buitenunit (sleutels `dfa` t/m `dfg`, `dfi`, `dfk`, `dfn`, `dfo` en `dfp`; uitvoering `dfc` en
-smelttijd `dfd` worden niet meer gemeten en zijn leeg).
+- **Defrost duration** (sensor "Laatste defrostduur", last defrost duration): how long 2118 was high. With a defrost
+  the outdoor unit starts by itself, it sets 2118 about 5 minutes before the actual defrost (pre-phase), so that
+  pre-phase is included. A forced defrost has no pre-phase; only a forced defrost adapts the interval.
+- **Energy from water:** heat the defrost took from the water, in kJ: the integral of the thermal power during the
+  defrost. The thermal power is calculated once per minute, so this is a rough value.
+
+After every defrost OpenAmber sends (with analytics on) one message with these values (the defrost event), plus Ta,
+Tp and humidity at the start, the compressor time and the ice counter since the previous defrost, the defrost control
+and the program version of the outdoor unit (keys `dfa` to `dfg`, `dfi`, `dfk`, `dfn`, `dfo` and `dfp`; execution
+`dfc` and melt time `dfd` are no longer measured and are empty).

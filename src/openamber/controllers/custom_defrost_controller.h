@@ -70,7 +70,8 @@ inline float CustomDefrostIcingRate(float ta, float rh, float tp)
 /// time, as an emergency limit for a wrong sensor value. The compressor time since the last defrost is the
 /// integration sensor "Defrost draaitijd sinds defrost".
 /// There is no start line on Ta - Tp (Mitsubishi SRK-ZSX): on the Amber Ta - Tp stayed 2.4-3.6 K with and without frost
-/// (camera, 27/28 Nov 2026), so it does not show ice.
+/// (camera images of the coil), so it does not show ice. Ta - Te does not work either: with a clean coil it grows with
+/// the compressor frequency, so no fixed limit separates a blocked coil from a clean one at high frequency.
 ///
 /// Modes (defrost_control_select), switchable at any time:
 ///  - Buitenunit: the outdoor unit decides itself, only statistics are kept here.
@@ -115,6 +116,10 @@ private:
   bool defrost_active_previous_ = false;
   bool manual_request_ = false;
   bool started_by_openamber_ = false;
+  // The pending request and the running defrost came from the ice counter route (adapts the ice threshold).
+  bool request_by_ice_ = false;
+  bool started_by_ice_ = false;
+  float last_published_ice_threshold_ = NAN;
   DefrostEvent event_;
   std::string last_status_;
 
@@ -161,7 +166,9 @@ private:
     }
     if (*since_ms == 0)
     {
+      // NonZero can store 1 for now == 0; return 0 here so the subtraction cannot wrap.
       *since_ms = NonZero(now);
+      return 0;
     }
     return (now - *since_ms) / 1000;
   }
@@ -204,14 +211,12 @@ private:
     }
   }
 
-  /// @brief Short defrost = little ice, so wait longer next time. Long defrost = wait shorter. Same rule as the
-  /// outdoor unit's Smart mode, on the 2118 time of a forced defrost.
+  /// @brief Short defrost = little ice, so wait longer next time. Heavy defrost = the interval was far too long, so
+  /// start again at the minimum interval. On the 2118 time of a forced defrost.
   void AdaptInterval(uint32_t duration_s)
   {
     uint32_t interval = GetIntervalMinutes();
-    float max_time_min = id(max_defrost_time).state;
-    uint32_t max_defrost_s = std::isnan(max_time_min) ? 8 * 60 : (uint32_t)(max_time_min * 60.0f);
-    if (duration_s + 10 >= max_defrost_s)
+    if (duration_s > CUSTOM_DEFROST_HEAVY_DEFROST_S)
     {
       interval = GetMinIntervalMinutes();
     }
@@ -219,13 +224,54 @@ private:
     {
       interval += CUSTOM_DEFROST_INTERVAL_STEP_UP_MIN;
     }
-    else if (duration_s > CUSTOM_DEFROST_LONG_DEFROST_S)
-    {
-      interval = interval > CUSTOM_DEFROST_INTERVAL_STEP_DOWN_MIN ? interval - CUSTOM_DEFROST_INTERVAL_STEP_DOWN_MIN : 0;
-    }
     id(custom_defrost_interval_min) = ClampInterval(interval);
     PublishInterval();
     ESP_LOGI("amber", "CustomDefrost: defrost took %u s, interval is now %u min.", (unsigned) duration_s, (unsigned) GetIntervalMinutes());
+  }
+
+  // ── Ice threshold: the setting plus a correction learned from the 2118 time of ice counter defrosts ──
+
+  /// @brief The threshold in use, 0 when the ice counter is off.
+  float GetIceThreshold()
+  {
+    float setting = id(custom_defrost_ice_threshold).state;
+    if (std::isnan(setting) || setting <= 0.0f)
+    {
+      return 0.0f;
+    }
+    float offset = std::min(std::max(id(custom_defrost_ice_threshold_offset), CUSTOM_DEFROST_ICE_THRESHOLD_OFFSET_MIN),
+                            CUSTOM_DEFROST_ICE_THRESHOLD_OFFSET_MAX);
+    return std::max(setting + offset, 10.0f);
+  }
+
+  void PublishIceThreshold()
+  {
+    float threshold = GetIceThreshold();
+    if (threshold != last_published_ice_threshold_)
+    {
+      last_published_ice_threshold_ = threshold;
+      id(custom_defrost_ice_threshold_active).publish_state(threshold);
+    }
+  }
+
+  /// @brief Short defrost = little ice at the threshold, so wait for more next time; long defrost = less. Same rule as
+  /// the interval, so a humidity sensor that reads too high (or low) corrects itself.
+  void AdaptIceThreshold(uint32_t duration_s)
+  {
+    float offset = id(custom_defrost_ice_threshold_offset);
+    if (duration_s <= CUSTOM_DEFROST_SHORT_DEFROST_S)
+    {
+      offset += CUSTOM_DEFROST_ICE_THRESHOLD_STEP;
+    }
+    else if (duration_s > CUSTOM_DEFROST_LONG_DEFROST_S)
+    {
+      offset -= CUSTOM_DEFROST_ICE_THRESHOLD_STEP;
+    }
+    id(custom_defrost_ice_threshold_offset) =
+        std::min(std::max(offset, CUSTOM_DEFROST_ICE_THRESHOLD_OFFSET_MIN), CUSTOM_DEFROST_ICE_THRESHOLD_OFFSET_MAX);
+    PublishIceThreshold();
+    ESP_LOGI("amber", "CustomDefrost: ice counter defrost took %u s, ice threshold is now %.0f Pa·h.", (unsigned) duration_s,
+             GetIceThreshold());
   }
 
   // ── Compressor time since the last defrost (integration sensor, reset by a defrost) ──
@@ -284,6 +330,8 @@ private:
   {
     defrost_started_ms_ = NonZero(now);
     started_by_openamber_ = request_started_ms_ != 0;
+    started_by_ice_ = started_by_openamber_ && request_by_ice_;
+    request_by_ice_ = false;
     request_started_ms_ = 0;
     manual_request_ = false;
     event_ = DefrostEvent{id(temperature_outside_ta).state, id(evaporation_temperature_tp).state,
@@ -313,6 +361,10 @@ private:
       {
         AdaptInterval((uint32_t) duration_s);
       }
+      if (started_by_ice_)
+      {
+        AdaptIceThreshold((uint32_t) duration_s);
+      }
       // Execution and melt time are no longer measured (NAN, the event keys stay for the backend).
       id(send_defrost_event).execute(event_.source, duration_s, NAN, NAN, energy_kj, event_.ta, event_.tp,
                                      event_.humidity, event_.runtime_min, event_.ice_load);
@@ -321,6 +373,7 @@ private:
     RestoreHeatingWorkingMode();
     defrost_started_ms_ = 0;
     started_by_openamber_ = false;
+    started_by_ice_ = false;
     id(custom_defrost_runtime_sensor).reset();
     id(custom_defrost_ice_load_sensor).reset();
     below_interval_tp_since_ms_ = 0;
@@ -349,6 +402,7 @@ public:
     }
 
     PublishInterval();
+    PublishIceThreshold();
     uint32_t compressor_on_s = HoldSeconds(IsCompressorRunning(), &compressor_running_since_ms_, now);
 
     if (defrost_active && !defrost_active_previous_)
@@ -416,11 +470,12 @@ public:
     }
 
     char reason[96];
+    bool by_ice = false;
     uint32_t runtime_min = GetRuntimeSeconds() / 60;
     // With a humidity value the ice counter does the work; the interval route is then only an emergency limit (4 h).
     bool humidity = CustomDefrostValidHumidity(id(outdoor_humidity).state);
     uint32_t interval_min = humidity ? CUSTOM_DEFROST_HUMIDITY_EMERGENCY_MIN : GetIntervalMinutes();
-    float ice_threshold = id(custom_defrost_ice_threshold).state;
+    float ice_threshold = GetIceThreshold();
     float ice_load = id(custom_defrost_ice_load_sensor).state;
     // Once the interval has passed, a coil below -2 °C for 3 min (after the compressor's soft start) defrosts.
     bool cold = compressor_on_s >= COMPRESSOR_SOFT_START_DURATION_S && tp < CUSTOM_DEFROST_INTERVAL_TP_C;
@@ -431,6 +486,7 @@ public:
     }
     else if (humidity && runtime_min >= GetMinIntervalMinutes() && ice_threshold > 0.0f && ice_load >= ice_threshold)
     {
+      by_ice = true;
       snprintf(reason, sizeof(reason), "IJsteller: %.0f >= %.0f Pa·h (Tp %.1f°C)", ice_load, ice_threshold, tp);
     }
     else if (runtime_min < interval_min)
@@ -455,6 +511,7 @@ public:
       return;
     }
     StartRequest(reason, now);
+    request_by_ice_ = by_ice;
   }
 
   /// @brief True while working mode 4 is written and the outdoor unit has not started the defrost yet. The heat/cool and
@@ -470,6 +527,9 @@ public:
     request_started_ms_ = 0;
     below_interval_tp_since_ms_ = 0;
     manual_request_ = false;
+    // A defrost cut short by the safety stop says nothing about the amount of ice.
+    request_by_ice_ = false;
+    started_by_ice_ = false;
   }
 
   void RequestManualDefrost()
