@@ -788,33 +788,6 @@ sensor:
   web_server:
     sorting_group_id: custom_defrost
 
-# Flow calibration (backup element). Result of the last run and the flow it gives for the current pump speed.
-- platform: template
-  id: flow_cal_min_pwm
-  name: "Flowkalibratie minimum PWM"
-  unit_of_measurement: "%"
-  accuracy_decimals: 0
-  entity_category: diagnostic
-  update_interval: 60s
-  lambda: 'return id(flow_cal_min_pwm_pct);'
-  web_server:
-    sorting_group_id: diagnostic
-
-- platform: template
-  id: flow_cal_calculated_flow
-  name: "Berekend debiet (flowkalibratie)"
-  unit_of_measurement: "L/min"
-  device_class: volume_flow_rate
-  accuracy_decimals: 1
-  state_class: measurement
-  entity_category: diagnostic
-  update_interval: 15s
-  lambda: |-
-    if (!id(internal_pump_active).state) return 0.0f;
-    return FlowCalibrationFlowAtPwm(id(pump_p0_current_pwm_sensor).state);
-  web_server:
-    sorting_group_id: diagnostic
-
 # Flow from the selected source ("Debietbron"): external GPIO flow sensor, pump curve from the flow calibration or
 # pump feedback. Used for thermal power and COP.
 - platform: template

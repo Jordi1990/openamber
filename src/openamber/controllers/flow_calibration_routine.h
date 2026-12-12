@@ -27,6 +27,14 @@
 
 using namespace esphome;
 
+/// @brief "Pomp P0 PID minimum PWM" for a minimum pump PWM found by the flow calibration: the minimum plus a margin.
+inline float FlowCalibrationPidMinPwm(float min_pwm)
+{
+  const float max_pwm = id(pump_p0_pid_max_pwm).state;
+  const float target = std::ceil(min_pwm + FLOW_CAL_MIN_PWM_MARGIN_PCT);
+  return std::max(FLOW_CAL_MIN_PWM_SEARCH_START_PCT, std::min(std::isfinite(max_pwm) ? max_pwm : 100.0f, target));
+}
+
 enum class FlowCalibrationState
 {
   IDLE,
@@ -67,7 +75,6 @@ private:
   float flow_lpm_[FLOW_CAL_STEP_COUNT];
   float search_pwm_ = 0.0f;
   float min_pwm_found_ = NAN;
-  std::string last_result_;
 
   // ── Outputs ────────────────────────────────────────────────────────────────
 
@@ -238,7 +245,6 @@ private:
     StopPumps();
 
     const float power_w = BACKUP_HEATER_POWER_W;
-    std::string text;
     uint32_t valid_steps = 0;
     for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++)
     {
@@ -251,29 +257,15 @@ private:
       }
       ESP_LOGI("amber", "FLOW_CAL: PWM %.0f%%: dT pump only %.3f K, element on %.3f K, rise %.3f K -> %.2f L/min",
                FLOW_CAL_STEP_PWM[i], offset_dt_[i], heater_dt_[i], rise, flow_lpm_[i]);
-      char buf[32];
-      if (std::isfinite(flow_lpm_[i]))
-        snprintf(buf, sizeof(buf), "%s%.0f%%: %.1f", i == 0 ? "" : " | ", FLOW_CAL_STEP_PWM[i], flow_lpm_[i]);
-      else
-        snprintf(buf, sizeof(buf), "%s%.0f%%: -", i == 0 ? "" : " | ", FLOW_CAL_STEP_PWM[i]);
-      text += buf;
     }
-    text += " L/min";
-    const float pid_min_pwm = ApplyMinimumPwm();
-    if (std::isfinite(min_pwm_found_))
-    {
-      char buf[64];
-      snprintf(buf, sizeof(buf), "\nMin. PWM %.0f%% (P0 PID min. %.0f%%)", min_pwm_found_, pid_min_pwm);
-      text += buf;
-    }
+    ApplyMinimumPwm();
 
     const float avg_voltage = voltage_count_ > 0 ? voltage_sum_ / voltage_count_ : NAN;
     ESP_LOGI("amber", "FLOW_CAL: element %.0f W; outdoor unit voltage avg %.1f V", power_w, avg_voltage);
 
     if (valid_steps == 0)
     {
-      last_result_ = "Mislukt: geen geldige stap";
-      id(flow_cal_result_text).publish_state(last_result_);
+      id(flow_cal_last_error) = "Mislukt: geen geldige stap";
       ESP_LOGW("amber", "FLOW_CAL: no valid step, keeping the previous calibration.");
       return;
     }
@@ -282,27 +274,21 @@ private:
     {
       id(flow_cal_flow_lpm)[i] = std::isfinite(flow_lpm_[i]) ? flow_lpm_[i] : 0.0f;
     }
-    last_result_ = text;
-    id(flow_cal_result_text).publish_state(last_result_);
+    id(flow_cal_last_error) = "";
   }
 
-  /// Publishes the minimum PWM found and writes it, plus a margin, to "Pomp P0 PID minimum PWM". Returns the value
-  /// written, or NAN when no minimum was found.
-  float ApplyMinimumPwm()
+  /// Stores the minimum PWM found and writes it, plus a margin, to "Pomp P0 PID minimum PWM".
+  void ApplyMinimumPwm()
   {
     if (!std::isfinite(min_pwm_found_))
     {
-      return NAN;
+      return;
     }
     id(flow_cal_min_pwm_pct) = min_pwm_found_;
-    id(flow_cal_min_pwm).publish_state(min_pwm_found_);
-    const float max_pwm = id(pump_p0_pid_max_pwm).state;
-    float target = std::ceil(min_pwm_found_ + FLOW_CAL_MIN_PWM_MARGIN_PCT);
-    target = std::max(FLOW_CAL_MIN_PWM_SEARCH_START_PCT, std::min(std::isfinite(max_pwm) ? max_pwm : 100.0f, target));
+    const float target = FlowCalibrationPidMinPwm(min_pwm_found_);
     ESP_LOGI("amber", "FLOW_CAL: minimum PWM %.0f%%, Pomp P0 PID minimum PWM %.0f%% -> %.0f%%",
              min_pwm_found_, id(pump_p0_pid_min_pwm).state, target);
     id(pump_p0_pid_min_pwm).make_call().set_value(target).perform();
-    return target;
   }
 
   void Abort(const std::string &reason)
@@ -310,8 +296,7 @@ private:
     ESP_LOGW("amber", "FLOW_CAL: aborted (%s)", reason.c_str());
     SetHeater(false);
     StopPumps();
-    last_result_ = "Afgebroken: " + reason;
-    id(flow_cal_result_text).publish_state(last_result_);
+    id(flow_cal_last_error) = "Afgebroken: " + reason;
     requested_to_stop_ = false;
     routine_start_time_ms_ = 0;
     SetNextState(FlowCalibrationState::IDLE);
@@ -417,6 +402,7 @@ public:
   {
     if (!IsIdle()) return;
     StartRoutine();
+    id(flow_cal_last_error) = "";
     for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++)
     {
       offset_dt_[i] = NAN;
@@ -654,6 +640,37 @@ inline bool FlowCalibrationAvailable()
     if (flow > 0.0f) return true;
   }
   return false;
+}
+
+/// @brief Result of the last flow calibration for the service screen: an error of the last run, and the stored
+/// flow per step and minimum PWM. "-" when there is nothing to show.
+inline std::string FlowCalibrationResultText()
+{
+  std::string text = id(flow_cal_last_error);
+  if (FlowCalibrationAvailable())
+  {
+    if (!text.empty()) text += "\n";
+    const auto &flow = id(flow_cal_flow_lpm);
+    for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++)
+    {
+      char buf[32];
+      if (flow[i] > 0.0f)
+        snprintf(buf, sizeof(buf), "%s%.0f%%: %.1f", i == 0 ? "" : " | ", FLOW_CAL_STEP_PWM[i], flow[i]);
+      else
+        snprintf(buf, sizeof(buf), "%s%.0f%%: -", i == 0 ? "" : " | ", FLOW_CAL_STEP_PWM[i]);
+      text += buf;
+    }
+    text += " L/min";
+  }
+  const float min_pwm = id(flow_cal_min_pwm_pct);
+  if (std::isfinite(min_pwm))
+  {
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%sMin. PWM %.0f%% (P0 PID min. %.0f%%)", text.empty() ? "" : "\n", min_pwm,
+             FlowCalibrationPidMinPwm(min_pwm));
+    text += buf;
+  }
+  return text.empty() ? std::string("-") : text;
 }
 
 /// @brief Flow (L/min) at a pump P0 PWM (%) from the stored flow calibration, interpolated between the measured

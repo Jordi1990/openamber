@@ -1430,8 +1430,7 @@
           lv_obj_set_style_text_color(id(service_flow_cal_start_btn_lbl), lv_color_hex(0x4B5563), LV_PART_MAIN);
           lv_label_set_text(id(service_flow_cal_start_btn_lbl), str_sprintf(oa_tr("Starten (~%lu min)"), duration_min).c_str());
         }
-        const std::string result = id(flow_cal_result_text).has_state() ? id(flow_cal_result_text).state : std::string("-");
-        lv_label_set_text(id(service_flow_cal_result_val), result.empty() ? "-" : result.c_str());
+        lv_label_set_text(id(service_flow_cal_result_val), FlowCalibrationResultText().c_str());
         for (lv_obj_t *lbl : {id(service_flow_cal_status_val), id(service_flow_cal_time_val), id(service_flow_cal_start_btn_lbl),
                               id(service_flow_cal_result_val)}) {
           lv_obj_send_event(lbl, lvgl::lv_update_event, nullptr);

@@ -139,12 +139,3 @@ text_sensor:
   entity_category: diagnostic
   web_server:
     sorting_group_id: custom_defrost
-
-- platform: template
-  id: flow_cal_result_text
-  name: "Flowkalibratie resultaat"
-  icon: "mdi:pump"
-  update_interval: never
-  entity_category: diagnostic
-  web_server:
-    sorting_group_id: diagnostic

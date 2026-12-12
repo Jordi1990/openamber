@@ -41,6 +41,11 @@ globals:
     type: std::array<float, 5>
     restore_value: yes
     initial_value: '{0.0f, 0.0f, 0.0f, 0.0f, 0.0f}'
+  # Why the last flow calibration run failed or was aborted (empty: it succeeded or never ran).
+  - id: flow_cal_last_error
+    type: std::string
+    restore_value: no
+    initial_value: '""'
   # Lowest pump P0 PWM at which the flow switch made during the last flow calibration (NAN: not measured).
   - id: flow_cal_min_pwm_pct
     type: float

@@ -578,21 +578,3 @@ switch:
   entity_category: config
   web_server:
     sorting_group_id: manual_control
-
-# Flow calibration with the backup element: only in maintenance mode, takes about an hour.
-- platform: template
-  id: flow_calibration_switch
-  name: "Flowkalibratie"
-  icon: "mdi:pump"
-  entity_category: config
-  disabled_by_default: true
-  web_server:
-    sorting_group_id: manual_control
-  lambda: |-
-    return id(amber_ctrl).is_flow_calibration_running();
-  turn_on_action:
-    - lambda: |-
-        id(amber_ctrl).start_flow_calibration_routine();
-  turn_off_action:
-    - lambda: |-
-        id(amber_ctrl).stop_flow_calibration_routine();
