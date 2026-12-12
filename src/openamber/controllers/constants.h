@@ -216,6 +216,30 @@ static const uint32_t DEAERATION_EXTENDED_HIGH_SPEED_DURATION_S = 2 * 60;
 static const uint32_t DEAERATION_EXTENDED_LOW_SPEED_DURATION_S = 60;
 
 // ============================================================================
+// FLOW CALIBRATION ROUTINE
+// ============================================================================
+// The backup element (EE) sits between Tui and Tuo, so with the compressor off and the element on,
+// flow = P / (rho * c * (dT_on - dT_off)), where dT_off is Tuo - Tui with the pump only (sensor offset plus any
+// heat loss in the condenser). Both are measured per pump step, so the offset and the loss drop out.
+
+static const uint32_t FLOW_CAL_STEP_COUNT = 5;
+static const float FLOW_CAL_STEP_PWM[FLOW_CAL_STEP_COUNT] = {100.0f, 85.0f, 70.0f, 55.0f, 40.0f};
+static const uint32_t FLOW_CAL_PUMP_START_TIMEOUT_S = 2 * 60;
+static const uint32_t FLOW_CAL_CIRCULATION_S = 5 * 60;       // Mix the water before the first offset step
+static const uint32_t FLOW_CAL_OFFSET_SETTLE_S = 2 * 60;     // Pump only, per step
+static const uint32_t FLOW_CAL_OFFSET_MEASURE_S = 2 * 60;
+static const uint32_t FLOW_CAL_HEATER_SETTLE_S = 4 * 60;     // Element on, per step
+static const uint32_t FLOW_CAL_HEATER_MEASURE_S = 3 * 60;
+static const uint32_t FLOW_CAL_FINAL_SETTLE_S = 4 * 60;      // Element off again, offset drift check at the first step
+static const uint32_t FLOW_CAL_FINAL_MEASURE_S = 2 * 60;
+static const uint32_t FLOW_CAL_SAMPLE_INTERVAL_S = 15;       // Tuo/Tui are read every 15 s
+static const uint32_t FLOW_CAL_MIN_SAMPLES = 5;
+static const float FLOW_CAL_MIN_HEATER_DELTA_T_K = 0.3f;     // Smaller rise: flow too high to measure
+static const float FLOW_CAL_MAX_TUO_C = 55.0f;               // Abort above this supply temperature
+// Same water constants as the "Thermisch vermogen" sensor: 998 kg/m3 * 4190 J/(kg K) / 60000 -> W per (L/min * K).
+static const float FLOW_CAL_W_PER_LPM_K = 998.0f * 4190.0f / 60000.0f;
+
+// ============================================================================
 // CUSTOM DEFROST
 // ============================================================================
 

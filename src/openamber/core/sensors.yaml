@@ -787,3 +787,31 @@ sensor:
   device_class: humidity
   web_server:
     sorting_group_id: custom_defrost
+
+# Flow calibration (backup element). Result of the last run and the flow it gives for the current pump speed.
+- platform: template
+  id: flow_cal_tuo_tui_offset
+  name: "Flowkalibratie Tuo-Tui offset"
+  unit_of_measurement: "K"
+  accuracy_decimals: 2
+  state_class: measurement
+  entity_category: diagnostic
+  update_interval: 60s
+  lambda: 'return id(flow_cal_offset_k);'
+  web_server:
+    sorting_group_id: diagnostic
+
+- platform: template
+  id: flow_cal_calculated_flow
+  name: "Berekend debiet (flowkalibratie)"
+  unit_of_measurement: "L/min"
+  device_class: volume_flow_rate
+  accuracy_decimals: 1
+  state_class: measurement
+  entity_category: diagnostic
+  update_interval: 15s
+  lambda: |-
+    if (!id(internal_pump_active).state) return 0.0f;
+    return FlowCalibrationFlowAtPwm(id(pump_p0_current_pwm_sensor).state);
+  web_server:
+    sorting_group_id: diagnostic

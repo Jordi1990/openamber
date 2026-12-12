@@ -1,0 +1,153 @@
+"""Flow calibration routine (backup element between Tui and Tuo).
+
+Covers:
+1. The routine only starts in maintenance mode.
+2. A full run with simulated water physics: Tuo - Tui = sensor offset + element power / (rho * c * flow(PWM)).
+   The calculated flow per step matches the simulated flow, the pump-only offset is reported, and the element is
+   off and the pumps stopped at the end.
+3. Losing flow while the element is on switches the element off right away.
+4. Leaving maintenance mode stops the routine and the element.
+5. Applying the measured offset shifts the Tui offset.
+"""
+
+from helpers import advance_until_state, enter_maintenance, leave_maintenance
+
+SENSOR_OFFSET_K = -0.12          # Tuo reads 0.12 K below Tui with the pump only
+HEATER_POWER_W = 2800.0
+W_PER_LPM_K = 998.0 * 4190.0 / 60000.0
+TUI_C = 30.0
+
+
+def simulated_flow_lpm(pwm):
+    """Simple pump curve: 24 L/min at 100 %, 9 L/min at 40 %."""
+    return 24.0 * (0.25 + 0.75 * (pwm - 40.0) / 60.0) if pwm >= 40.0 else 0.0
+
+
+def publish_water_temperatures(openamber):
+    pwm = openamber.get_entity("pump_p0_current_pwm_sensor") or 0.0
+    heater_on = openamber.get_entity("backup_heater_element_relay") is True
+    tuo = TUI_C + SENSOR_OFFSET_K
+    flow = simulated_flow_lpm(pwm)
+    if heater_on and flow > 0:
+        tuo += HEATER_POWER_W / (W_PER_LPM_K * flow)
+    openamber.set_sensor("inlet_temperature_tui", TUI_C)
+    openamber.set_sensor("outlet_temperature_tuo", tuo)
+
+
+def run_with_physics(openamber, seconds, step_s=5, stop_when=None):
+    waited = 0
+    while waited < seconds:
+        publish_water_temperatures(openamber)
+        openamber.advance_time(seconds=step_s, step_s=step_s)
+        openamber.step(ms=20)
+        waited += step_s
+        if stop_when is not None and stop_when():
+            return True
+    return False
+
+
+def start_calibration(openamber):
+    openamber.advance_time(seconds=20, step_s=5)
+    openamber.step(ms=50)
+    openamber.set_number("flow_cal_heater_power", HEATER_POWER_W)
+    enter_maintenance(openamber)
+    assert openamber.set_switch("flow_calibration_switch", True) is True
+    openamber.step(ms=50)
+    assert openamber.get_entity("flow_calibration_switch") is True
+    assert openamber.get_entity("pump_p0_relay_switch") is True
+
+
+def test_flow_calibration_only_in_maintenance(clean_system):
+    openamber = clean_system
+    openamber.advance_time(seconds=20, step_s=5)
+    openamber.step(ms=50)
+    assert openamber.get_entity("state_machine_state_main") == "Heat/Cool"
+
+    openamber.set_switch("flow_calibration_switch", True)
+    openamber.step(ms=50)
+
+    assert openamber.get_entity("flow_calibration_switch") is False
+    assert openamber.get_entity("backup_heater_element_relay") is False
+
+
+def test_flow_calibration_full_run(clean_system):
+    openamber = clean_system
+    start_calibration(openamber)
+
+    heater_seen = {"on": False}
+
+    def done():
+        if openamber.get_entity("backup_heater_element_relay") is True:
+            heater_seen["on"] = True
+        return openamber.get_entity("flow_calibration_switch") is False
+
+    finished = run_with_physics(openamber, seconds=2 * 3600, stop_when=done)
+    assert finished, f"Routine did not finish (routine: {openamber.get_entity('state_machine_state_routine')})"
+    assert heater_seen["on"], "Element never switched on"
+
+    assert openamber.get_entity("backup_heater_element_relay") is False
+    assert openamber.get_entity("pump_p0_relay_switch") is False
+    assert openamber.get_entity("state_machine_state_routine") == "Inactief"
+
+    result = openamber.get_entity("flow_cal_result_text")
+    assert result.startswith("100%: 24.0"), result
+    assert "40%: 6.0" in result, result
+
+    openamber.advance_time(seconds=65, step_s=5)
+    openamber.step(ms=50)
+    offset = openamber.get_entity("flow_cal_tuo_tui_offset")
+    assert abs(offset - SENSOR_OFFSET_K) < 0.01, offset
+
+    # Calculated flow at an intermediate pump speed: linear between the 85 % and 70 % steps.
+    openamber.set_switch("pump_p0_relay_switch", True)
+    openamber.set_number("pump_control_pwm_number", 1000 - 775)  # 77.5 %
+    openamber.advance_time(seconds=20, step_s=5)
+    openamber.step(ms=50)
+    expected = (simulated_flow_lpm(85.0) + simulated_flow_lpm(70.0)) / 2
+    flow = openamber.get_entity("flow_cal_calculated_flow")
+    assert abs(flow - expected) < 0.2, (flow, expected)
+
+    # Applying the offset moves Tui by the measured Tuo - Tui (rounded to the 0.1 step).
+    openamber.set_number("tui_offset", 0.0)
+    openamber.press_button("flow_cal_apply_offset_button")
+    openamber.step(ms=50)
+    assert abs(openamber.get_entity("tui_offset") - (-0.1)) < 1e-3
+
+    leave_maintenance(openamber)
+
+
+def test_flow_calibration_flow_loss_switches_element_off(clean_system):
+    openamber = clean_system
+    start_calibration(openamber)
+
+    reached = run_with_physics(
+        openamber, seconds=3600,
+        stop_when=lambda: openamber.get_entity("backup_heater_element_relay") is True)
+    assert reached, "Element never switched on"
+
+    openamber.set_switch("mock_pump_flow_missing", True)
+    openamber.advance_time(seconds=10, step_s=5)
+    openamber.step(ms=50)
+    assert openamber.get_entity("backup_heater_element_relay") is False
+
+    openamber.set_switch("mock_pump_flow_missing", False)
+    openamber.set_switch("flow_calibration_switch", False)
+    openamber.step(ms=50)
+    leave_maintenance(openamber)
+
+
+def test_leaving_maintenance_stops_flow_calibration(clean_system):
+    openamber = clean_system
+    start_calibration(openamber)
+
+    reached = run_with_physics(
+        openamber, seconds=3600,
+        stop_when=lambda: openamber.get_entity("backup_heater_element_relay") is True)
+    assert reached, "Element never switched on"
+
+    leave_maintenance(openamber, resume=False)
+    assert openamber.get_entity("flow_calibration_switch") is False
+    assert openamber.get_entity("backup_heater_element_relay") is False
+    openamber.press_button("controlled_stop_resume_button")
+    openamber.step(ms=50)
+    assert advance_until_state(openamber, "state_machine_state_main", "Heat/Cool", max_s=300, step=5)

@@ -51,3 +51,28 @@ button:
                   - globals.set:
                       id: controlled_stop_active
                       value: 'false'
+  # Shifts the Tui offset by the Tuo - Tui the flow calibration measured with the pump only, so both read the same.
+  # The offset number has 0.1 °C steps. In cold weather part of the measured difference can be heat lost in the
+  # idle condenser, not sensor error.
+  - platform: template
+    id: flow_cal_apply_offset_button
+    name: "Flowkalibratie: Tui-offset toepassen"
+    disabled_by_default: true
+    entity_category: config
+    web_server:
+      sorting_group_id: manual_control
+    on_press:
+      - lambda: |-
+          const float measured = id(flow_cal_offset_k);
+          if (measured == 0.0f || !std::isfinite(measured)) {
+            ESP_LOGW("amber", "FLOW_CAL: no measured offset to apply.");
+            return;
+          }
+          float target = id(tui_offset).state + measured;
+          target = std::round(target * 10.0f) / 10.0f;
+          target = std::max(-5.0f, std::min(5.0f, target));
+          ESP_LOGI("amber", "FLOW_CAL: Tui offset %.1f -> %.1f (measured Tuo-Tui %.3f K)", id(tui_offset).state, target, measured);
+          id(tui_offset).make_call().set_value(target).perform();
+          // The next run measures against the new offset.
+          id(flow_cal_offset_k) = 0.0f;
+          id(flow_cal_tuo_tui_offset).publish_state(0.0f);

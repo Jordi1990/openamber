@@ -1620,3 +1620,20 @@ number:
   entity_category: config
   web_server:
     sorting_group_id: custom_defrost
+
+# Power of the backup element during the flow calibration. Nominal 3 kW at 230 V; in practice about 2.8 kW.
+- platform: template
+  id: flow_cal_heater_power
+  name: "Flowkalibratie vermogen backup element"
+  unit_of_measurement: "W"
+  device_class: power
+  min_value: 1000
+  max_value: 4000
+  step: 50
+  initial_value: 2800
+  mode: box
+  restore_value: true
+  optimistic: true
+  entity_category: config
+  web_server:
+    sorting_group_id: manual_control

@@ -32,6 +32,7 @@ esphome:
     - openamber/controllers/heat_cool_controller.h
     - openamber/controllers/routine_controller.h
     - openamber/controllers/deaeration_routine.h
+    - openamber/controllers/flow_calibration_routine.h
     - openamber/controllers/openamber_component.h
   build_flags:
     - "-Wl,--wrap=_ZN7esphome6millisEv"

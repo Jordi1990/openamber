@@ -24,6 +24,7 @@
 #include "mixing_valve_actuator.h"
 #include "heat_cool_controller.h"
 #include "deaeration_routine.h"
+#include "flow_calibration_routine.h"
 
 using namespace esphome;
 
@@ -48,6 +49,7 @@ OpenAmberComponent::OpenAmberComponent()
   dhw_controller_->SetCustomDefrostController(custom_defrost_controller_);
   heat_cool_controller_->SetCustomDefrostController(custom_defrost_controller_);
   deaeration_routine_ = new DeaerationRoutine();
+  flow_calibration_routine_ = new FlowCalibrationRoutine();
 }
 
 OpenAmberComponent::~OpenAmberComponent()
@@ -55,6 +57,7 @@ OpenAmberComponent::~OpenAmberComponent()
   delete dhw_controller_;
   delete heat_cool_controller_;
   delete deaeration_routine_;
+  delete flow_calibration_routine_;
   delete custom_defrost_controller_;
   delete pump_controller_;
   delete compressor_controller_;
@@ -442,6 +445,10 @@ void OpenAmberComponent::update()
         {
           deaeration_routine_->Stop();
         }
+        if (!flow_calibration_routine_->IsIdle())
+        {
+          flow_calibration_routine_->Stop();
+        }
         // The controlled stop is still active, so after re-initialization the heat pump goes back to standby.
         SetNextState(State::WAIT_MODBUS_CONNECTION);
         break;
@@ -451,6 +458,10 @@ void OpenAmberComponent::update()
       if (!deaeration_routine_->IsIdle())
       {
         deaeration_routine_->UpdateStateMachine();
+      }
+      if (!flow_calibration_routine_->IsIdle())
+      {
+        flow_calibration_routine_->UpdateStateMachine();
       }
       break;
     }
@@ -523,7 +534,7 @@ bool OpenAmberComponent::is_maintenance_state() const
 
 void OpenAmberComponent::start_deaeration_routine(bool extended)
 {
-  if (state_ == State::MAINTENANCE && deaeration_routine_->IsIdle())
+  if (state_ == State::MAINTENANCE && deaeration_routine_->IsIdle() && flow_calibration_routine_->IsIdle())
   {
     deaeration_routine_->Start(extended);
   }
@@ -585,6 +596,32 @@ std::string OpenAmberComponent::get_deaeration_phase_text() const
 uint32_t OpenAmberComponent::get_deaeration_duration_seconds(bool extended) const
 {
   return deaeration_routine_->GetTotalDurationS(extended);
+}
+
+void OpenAmberComponent::start_flow_calibration_routine()
+{
+  if (state_ == State::MAINTENANCE && deaeration_routine_->IsIdle() && flow_calibration_routine_->IsIdle())
+  {
+    flow_calibration_routine_->Start();
+  }
+}
+
+void OpenAmberComponent::stop_flow_calibration_routine()
+{
+  if (!flow_calibration_routine_->IsIdle())
+  {
+    flow_calibration_routine_->Stop();
+  }
+}
+
+bool OpenAmberComponent::is_flow_calibration_running() const
+{
+  return !flow_calibration_routine_->IsIdle();
+}
+
+uint32_t OpenAmberComponent::get_flow_calibration_remaining_seconds() const
+{
+  return flow_calibration_routine_->GetRemainingSeconds();
 }
 
 void OpenAmberComponent::on_ota_started()
