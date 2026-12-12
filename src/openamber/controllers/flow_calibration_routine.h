@@ -267,6 +267,7 @@ private:
     {
       id(flow_cal_last_error) = "Mislukt: geen geldige stap";
       ESP_LOGW("amber", "FLOW_CAL: no valid step, keeping the previous calibration.");
+      id(flow_cal_save_script).execute();
       return;
     }
 
@@ -275,6 +276,7 @@ private:
       id(flow_cal_flow_lpm)[i] = std::isfinite(flow_lpm_[i]) ? flow_lpm_[i] : 0.0f;
     }
     id(flow_cal_last_error) = "";
+    id(flow_cal_save_script).execute();
   }
 
   /// Stores the minimum PWM found and writes it, plus a margin, to "Pomp P0 PID minimum PWM".

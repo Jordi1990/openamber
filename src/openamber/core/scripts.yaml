@@ -3,6 +3,14 @@ script:
   mode: restart
   then: []
 
+# Writes the flow calibration (flow per step, minimum PWM, P0 PID minimum) to flash right away instead of at the
+# next flash_write_interval (5 min), so a reboot right after a run does not lose it. The restored globals store
+# their new value within about 1 s, hence the delay.
+- id: flow_cal_save_script
+  then:
+    - delay: 2s
+    - lambda: 'global_preferences->sync();'
+
 - id: apply_pid_settings
   then:
     - lambda: |-
