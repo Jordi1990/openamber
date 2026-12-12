@@ -757,7 +757,8 @@ sensor:
   lambda: |-
     if (id(custom_defrost_heating_with_compressor).state <= 0.0f) return 0.0f;
     const float rate = CustomDefrostIcingRate(id(temperature_outside_ta).state, id(outdoor_humidity).state,
-                                              id(evaporation_temperature_tp).state);
+                                              id(evaporation_temperature_tp).state,
+                                              id(custom_defrost_ice_max_tp).state);
     return std::isnan(rate) ? 0.0f : rate;
   web_server:
     sorting_group_id: custom_defrost

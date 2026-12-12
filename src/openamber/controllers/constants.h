@@ -247,10 +247,6 @@ static const uint32_t CUSTOM_DEFROST_HUMIDITY_EMERGENCY_MIN = 4 * 60;
 // The coil 10 min above this temperature (compressor running or stopped): the frost has melted, the ice counter goes to 0
 // and the runtime since the last defrost go to 0 (binary sensor custom_defrost_frost_melted).
 static const float CUSTOM_DEFROST_ICE_MELT_TP_C = 1.0f;
-// The ice counter only counts while the coil is below this temperature. Just below 0 °C a large part of the fins is
-// still above freezing because the coil temperature is measured at its coldest point, so condensate drains off as water
-// and a saturated humidity sensor would count ice that never forms.
-static const float CUSTOM_DEFROST_ICE_MAX_TP_C = -1.0f;
 // Adaptive ice threshold: after an ice counter defrost a short 2118 time (little ice) raises the threshold, a long one
 // lowers it, within these limits around the setting. This also corrects a humidity sensor that reads too high.
 static const float CUSTOM_DEFROST_ICE_THRESHOLD_STEP = 10.0f;

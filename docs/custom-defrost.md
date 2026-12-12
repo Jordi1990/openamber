@@ -86,8 +86,9 @@ itself does not change the interval.
 
 With a humidity sensor OpenAmber counts how much ice grows: the difference between the vapour pressure of the outdoor
 air and the vapour pressure over ice at Tp (Pa), summed over the compressor time since the last defrost (Pa·h). If the
-coil is above the frost point or not below −1 °C, nothing is added: Tp is measured at the coldest point of the coil,
-so just below 0 °C much of the fins is still above freezing and condensate drains off as water instead of freezing. When the counter
+coil is above the frost point or not below the **Ice counter Tp limit** (default −1 °C), nothing is added: Tp is
+measured at the coldest point of the coil, so just below 0 °C much of the fins is still above freezing and condensate
+drains off as water instead of freezing. When the counter
 reaches the **Ice counter threshold** (default 90 Pa·h), a defrost is started after the minimum
 interval. 0 turns the ice counter off; with a humidity sensor only the 4 hour emergency limit is left then.
 
@@ -163,6 +164,7 @@ The source is under **Defrost → General**, the other settings under **Defrost 
 | --- | --- | --- |
 | Outdoor humidity source (General) | None | A paired BLE sensor. Without Bluetooth or a paired sensor this shows "No sensor available". |
 | Ice counter threshold | 90 Pa·h | Defrost as soon as this much ice growth has been counted (see Ice counter). 0 = off. |
+| Ice counter Tp limit | −1 °C | The ice counter only counts while Tp is below this (−3 to 0 °C). Lower it if the coil stays clean at this Tp. |
 
 The same page shows the current humidity and the ice counter. As long as no sensor is selected, the threshold and
 these values are greyed out and cannot be changed.

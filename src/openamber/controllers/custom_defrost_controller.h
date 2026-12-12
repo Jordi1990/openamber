@@ -44,15 +44,15 @@ inline bool CustomDefrostValidHumidity(float rh)
 }
 
 /// @brief Vapour pressure excess of the outdoor air over ice at the coil temperature, in Pa (sensor "Defrost ijsgroei").
-/// This drives frost growth on the coil: 0 when the coil is above the frost point or not below
-/// CUSTOM_DEFROST_ICE_MAX_TP_C (water condenses and drains there, no ice), NAN without a valid humidity.
-inline float CustomDefrostIcingRate(float ta, float rh, float tp)
+/// This drives frost growth on the coil: 0 when the coil is above the frost point or not below max_tp (setting
+/// "Defrost ijsteller grens Tp"; water condenses and drains there, no ice), NAN without a valid humidity.
+inline float CustomDefrostIcingRate(float ta, float rh, float tp, float max_tp)
 {
-  if (std::isnan(ta) || std::isnan(tp) || !CustomDefrostValidHumidity(rh))
+  if (std::isnan(ta) || std::isnan(tp) || std::isnan(max_tp) || !CustomDefrostValidHumidity(rh))
   {
     return NAN;
   }
-  if (tp >= CUSTOM_DEFROST_ICE_MAX_TP_C)
+  if (tp >= std::min(max_tp, 0.0f))
   {
     return 0.0f;
   }
