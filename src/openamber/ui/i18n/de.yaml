@@ -461,6 +461,7 @@ substitutions:
   t_1_u: "1 h"
   t_6_u: "6 h"
   t_24_u: "24 h"
+  t_onderhoud: "Wartung"
   t_ip_adres: "IP-Adresse"
   t_mac_adres: "MAC-Adresse"
   t_netwerk_ssid: "Netzwerk (SSID)"
@@ -518,3 +519,4 @@ substitutions:
   t_starten: "Starten"
   t_laatste_resultaat: "Letztes Ergebnis"
   t_tui_offset_toepassen: "Tui-Offset übernehmen"
+  t_zet_eerst_de_onderhoudsmodus_aan_via_alg: "Zuerst den Wartungsmodus unter Allgemein einschalten."

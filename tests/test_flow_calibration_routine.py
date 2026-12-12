@@ -162,11 +162,15 @@ def test_flow_calibration_from_service_screen(clean_system):
 
     assert openamber.click("nav_service")
     openamber.step(ms=100)
+    assert openamber.click("service_tab_maintenance_tools")
+    openamber.step(ms=100)
     assert openamber.get_widget("service_tab_flow_calibration").get("disabled") is True
+    assert openamber.is_visible("service_maintenance_tools_hint")
 
     enter_maintenance(openamber)
     openamber.step(ms=100)
     assert openamber.get_widget("service_tab_flow_calibration").get("disabled") is False
+    assert openamber.is_hidden("service_maintenance_tools_hint")
 
     assert openamber.click("service_tab_flow_calibration")
     openamber.step(ms=100)

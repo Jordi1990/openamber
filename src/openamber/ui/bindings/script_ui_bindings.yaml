@@ -1528,6 +1528,11 @@
           for (lv_obj_t *tab : maint_tabs) {
             lvgl::LvglComponent::lv_obj_set_state_value(tab, LV_STATE_DISABLED, !maint);
           }
+          if (maint) {
+            lv_obj_add_flag(id(service_maintenance_tools_hint), LV_OBJ_FLAG_HIDDEN);
+          } else {
+            lv_obj_remove_flag(id(service_maintenance_tools_hint), LV_OBJ_FLAG_HIDDEN);
+          }
         }
 
 - id: update_home_pump_tile_state

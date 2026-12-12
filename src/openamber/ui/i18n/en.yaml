@@ -461,6 +461,7 @@ substitutions:
   t_1_u: "1 h"
   t_6_u: "6 h"
   t_24_u: "24 h"
+  t_onderhoud: "Maintenance"
   t_ip_adres: "IP address"
   t_mac_adres: "MAC address"
   t_netwerk_ssid: "Network (SSID)"
@@ -518,3 +519,4 @@ substitutions:
   t_starten: "Start"
   t_laatste_resultaat: "Last result"
   t_tui_offset_toepassen: "Apply Tui offset"
+  t_zet_eerst_de_onderhoudsmodus_aan_via_alg: "Turn on maintenance mode under General first."

@@ -2383,7 +2383,8 @@
   nl: "Geen"
   de: "Keine"
   en: "None"
-- use: state
+- key: t_onderhoud
+  use: state
   nl: "Onderhoud"
   de: "Wartung"
   en: "Maintenance"
@@ -2698,3 +2699,7 @@
 - nl: "Geen gemeten offset (Tui-offset nu %.1f)"
   de: "Kein gemessener Offset (Tui-Offset jetzt %.1f)"
   en: "No measured offset (Tui offset now %.1f)"
+- key: t_zet_eerst_de_onderhoudsmodus_aan_via_alg
+  nl: "Zet eerst de onderhoudsmodus aan via Algemeen."
+  de: "Zuerst den Wartungsmodus unter Allgemein einschalten."
+  en: "Turn on maintenance mode under General first."
