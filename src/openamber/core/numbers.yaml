@@ -1601,3 +1601,22 @@ number:
   entity_category: config
   web_server:
     sorting_group_id: custom_defrost
+
+- platform: template
+  id: custom_defrost_ice_max_tp
+  name: "Defrost ijsteller grens Tp"
+  # The ice counter only counts while Tp is below this. Tp is measured at the coldest point of the coil, so just below
+  # 0 °C much of the fins is still above freezing and condensate drains off as water; a saturated humidity sensor
+  # would count ice that never forms. Lower = only colder coils count.
+  optimistic: True
+  restore_value: True
+  initial_value: -1
+  min_value: -3
+  max_value: 0
+  step: 0.5
+  mode: box
+  unit_of_measurement: "°C"
+  icon: "mdi:thermometer-low"
+  entity_category: config
+  web_server:
+    sorting_group_id: custom_defrost
