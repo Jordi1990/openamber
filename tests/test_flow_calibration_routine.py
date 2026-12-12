@@ -151,3 +151,43 @@ def test_leaving_maintenance_stops_flow_calibration(clean_system):
     openamber.press_button("controlled_stop_resume_button")
     openamber.step(ms=50)
     assert advance_until_state(openamber, "state_machine_state_main", "Heat/Cool", max_s=300, step=5)
+
+
+def test_flow_calibration_from_service_screen(clean_system):
+    """The service overview has a Flowkalibratie tile, usable only in maintenance mode; its page starts and stops
+    the routine."""
+    openamber = clean_system
+    openamber.advance_time(seconds=20, step_s=5)
+    openamber.step(ms=50)
+
+    assert openamber.click("nav_service")
+    openamber.step(ms=100)
+    assert openamber.get_widget("service_tab_flow_calibration").get("disabled") is True
+
+    enter_maintenance(openamber)
+    openamber.step(ms=100)
+    assert openamber.get_widget("service_tab_flow_calibration").get("disabled") is False
+
+    assert openamber.click("service_tab_flow_calibration")
+    openamber.step(ms=100)
+    assert openamber.is_visible("service_flow_cal_panel")
+    assert openamber.is_hidden("service_flow_cal_lock_hint")
+    assert openamber.get_label("service_flow_cal_start_btn_lbl").startswith("Starten (~")
+
+    assert openamber.click("service_flow_cal_start_btn")
+    openamber.step(ms=100)
+    assert openamber.get_entity("flow_calibration_switch") is True
+    assert openamber.get_label("service_flow_cal_start_btn_lbl") == "Stoppen"
+    openamber.advance_time(seconds=10, step_s=5)
+    openamber.step(ms=100)
+    assert openamber.get_label("service_flow_cal_status_val").startswith("Flowkalibratie")
+
+    assert openamber.click("service_flow_cal_start_btn")
+    openamber.step(ms=100)
+    assert openamber.get_entity("flow_calibration_switch") is False
+    assert openamber.get_entity("backup_heater_element_relay") is False
+    assert openamber.get_label("service_flow_cal_status_val") == "Inactief"
+
+    assert openamber.click("service_menu_back_btn")
+    openamber.step(ms=100)
+    leave_maintenance(openamber)

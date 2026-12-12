@@ -624,6 +624,21 @@ uint32_t OpenAmberComponent::get_flow_calibration_remaining_seconds() const
   return flow_calibration_routine_->GetRemainingSeconds();
 }
 
+int OpenAmberComponent::get_flow_calibration_progress_percent() const
+{
+  return flow_calibration_routine_->GetProgressPercent();
+}
+
+std::string OpenAmberComponent::get_flow_calibration_phase_text() const
+{
+  return flow_calibration_routine_->GetPhaseText();
+}
+
+uint32_t OpenAmberComponent::get_flow_calibration_duration_seconds() const
+{
+  return FlowCalibrationRoutine::GetTotalDurationS();
+}
+
 void OpenAmberComponent::on_ota_started()
 {
   if (!ota_in_progress_)

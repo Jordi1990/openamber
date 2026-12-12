@@ -2665,3 +2665,36 @@
   nl: "Beveiliging"
   de: "Schutz"
   en: "Protection"
+- key: t_flowkalibratie
+  nl: "Flowkalibratie"
+  de: "Durchflusskalibrierung"
+  en: "Flow calibration"
+- key: t_meet_het_debiet_per_pompstand_met_het_ba
+  nl: "Meet het debiet per pompstand met het backup-element (compressor uit)."
+  de: "Misst den Durchfluss je Pumpenstufe mit dem Heizstab (Kompressor aus)."
+  en: "Measures the flow per pump speed with the backup element (compressor off)."
+- key: t_flowkalibratie_is_alleen_beschikbaar_in
+  nl: "Flowkalibratie is alleen beschikbaar in onderhoudsmodus."
+  de: "Die Durchflusskalibrierung ist nur im Wartungsmodus verfügbar."
+  en: "Flow calibration is only available in maintenance mode."
+- key: t_starten
+  nl: "Starten"
+  de: "Starten"
+  en: "Start"
+- nl: "Starten (~%lu min)"
+  de: "Starten (~%lu Min.)"
+  en: "Start (~%lu min)"
+- key: t_laatste_resultaat
+  nl: "Laatste resultaat"
+  de: "Letztes Ergebnis"
+  en: "Last result"
+- key: t_tui_offset_toepassen
+  nl: "Tui-offset toepassen"
+  de: "Tui-Offset übernehmen"
+  en: "Apply Tui offset"
+- nl: "Tuo-Tui met alleen pomp: %+.2f K (Tui-offset nu %.1f)"
+  de: "Tuo-Tui nur mit Pumpe: %+.2f K (Tui-Offset jetzt %.1f)"
+  en: "Tuo-Tui with pump only: %+.2f K (Tui offset now %.1f)"
+- nl: "Geen gemeten offset (Tui-offset nu %.1f)"
+  de: "Kein gemessener Offset (Tui-Offset jetzt %.1f)"
+  en: "No measured offset (Tui offset now %.1f)"

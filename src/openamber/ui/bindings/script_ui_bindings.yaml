@@ -199,6 +199,9 @@
         if (tab_index == 9) {
           id(update_service_warnings_ui).execute();
         }
+        if (tab_index == 10) {
+          id(update_service_flow_calibration_ui).execute();
+        }
 
 - id: nav_select_tab
   mode: restart
@@ -1386,6 +1389,49 @@
           lv_obj_send_event(id(service_deaeration_extended_btn_lbl), lvgl::lv_update_event, nullptr);
         }
 
+- id: update_service_flow_calibration_ui
+  mode: restart
+  then:
+    - lambda: |-
+        const bool running = id(amber_ctrl).is_flow_calibration_running();
+        const uint32_t duration_min = (id(amber_ctrl).get_flow_calibration_duration_seconds() + 30UL) / 60UL;
+        if (running) {
+          const uint32_t remaining = id(amber_ctrl).get_flow_calibration_remaining_seconds();
+          const int pct = id(amber_ctrl).get_flow_calibration_progress_percent();
+          lv_label_set_text(id(service_flow_cal_status_val), id(amber_ctrl).get_flow_calibration_phase_text().c_str());
+          lv_obj_set_style_text_color(id(service_flow_cal_status_val), lv_color_hex(0x166534), LV_PART_MAIN);
+          lv_label_set_text(id(service_flow_cal_time_val), str_sprintf(oa_tr("Nog %02lu:%02lu (%d%%)"), remaining / 60UL, remaining % 60UL, pct).c_str());
+          lv_obj_set_style_text_color(id(service_flow_cal_time_val), lv_color_hex(0x1F3B68), LV_PART_MAIN);
+          lv_bar_set_value(id(service_flow_cal_progress_bar), pct, LV_ANIM_ON);
+          lv_obj_set_style_bg_color(id(service_flow_cal_start_btn), lv_color_hex(0x1F3B68), LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(service_flow_cal_start_btn_lbl), lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+          lv_label_set_text(id(service_flow_cal_start_btn_lbl), oa_tr("Stoppen"));
+        } else {
+          lv_label_set_text(id(service_flow_cal_status_val), oa_tr("Inactief"));
+          lv_obj_set_style_text_color(id(service_flow_cal_status_val), lv_color_hex(0x6B7280), LV_PART_MAIN);
+          lv_label_set_text(id(service_flow_cal_time_val), oa_tr("Resterend: -"));
+          lv_obj_set_style_text_color(id(service_flow_cal_time_val), lv_color_hex(0x6B7280), LV_PART_MAIN);
+          lv_bar_set_value(id(service_flow_cal_progress_bar), 0, LV_ANIM_OFF);
+          lv_obj_set_style_bg_color(id(service_flow_cal_start_btn), lv_color_hex(0xE8ECF1), LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(service_flow_cal_start_btn_lbl), lv_color_hex(0x4B5563), LV_PART_MAIN);
+          lv_label_set_text(id(service_flow_cal_start_btn_lbl), str_sprintf(oa_tr("Starten (~%lu min)"), duration_min).c_str());
+        }
+        const std::string result = id(flow_cal_result_text).has_state() ? id(flow_cal_result_text).state : std::string("-");
+        lv_label_set_text(id(service_flow_cal_result_val), result.empty() ? "-" : result.c_str());
+        const float offset = id(flow_cal_offset_k);
+        if (offset != 0.0f && std::isfinite(offset)) {
+          lv_label_set_text(id(service_flow_cal_offset_val), str_sprintf(oa_tr("Tuo-Tui met alleen pomp: %+.2f K (Tui-offset nu %.1f)"), offset, id(tui_offset).state).c_str());
+        } else {
+          lv_label_set_text(id(service_flow_cal_offset_val), str_sprintf(oa_tr("Geen gemeten offset (Tui-offset nu %.1f)"), id(tui_offset).state).c_str());
+        }
+        const bool can_apply = !running && offset != 0.0f && std::isfinite(offset);
+        lvgl::LvglComponent::lv_obj_set_state_value(id(service_flow_cal_apply_offset_btn), LV_STATE_DISABLED, !can_apply);
+        lv_obj_set_style_opa(id(service_flow_cal_apply_offset_btn), static_cast<uint8_t>(can_apply ? 255.0f : 102.0f), LV_PART_MAIN);
+        for (lv_obj_t *lbl : {id(service_flow_cal_status_val), id(service_flow_cal_time_val), id(service_flow_cal_start_btn_lbl),
+                              id(service_flow_cal_result_val), id(service_flow_cal_offset_val)}) {
+          lv_obj_send_event(lbl, lvgl::lv_update_event, nullptr);
+        }
+
 - id: update_service_mode_ui
   mode: restart
   then:
@@ -1406,6 +1452,7 @@
           lvgl::LvglComponent::lv_obj_set_state_value(id(service_bottom_plate_heater_switch_ui), LV_STATE_CHECKED, (id(bottom_plate_heater_manual_switch).state));
           id(update_service_valve_ui).execute();
           id(update_service_deaeration_ui).execute();
+          id(update_service_flow_calibration_ui).execute();
           lv_label_set_text(id(service_p0_pwm_slider_value), str_sprintf("%.0f %%", id(pump_p0_current_pwm_sensor).state).c_str());
           lv_obj_send_event(id(service_p0_pwm_slider_value), lvgl::lv_update_event, nullptr);
           lv_label_set_text(id(service_fan_slider_value), str_sprintf("%.0f RPM", id(fan_speed_manual_number).state).c_str());
@@ -1442,7 +1489,11 @@
             lv_obj_add_flag(id(service_deaeration_lock_hint), LV_OBJ_FLAG_HIDDEN);
             lvgl::LvglComponent::lv_obj_set_state_value(id(service_deaeration_short_btn), LV_STATE_DISABLED, false);
             lvgl::LvglComponent::lv_obj_set_state_value(id(service_deaeration_extended_btn), LV_STATE_DISABLED, false);
+            lv_obj_add_flag(id(service_flow_cal_lock_hint), LV_OBJ_FLAG_HIDDEN);
+            lvgl::LvglComponent::lv_obj_set_state_value(id(service_flow_cal_start_btn), LV_STATE_DISABLED, false);
           } else {
+            lv_obj_remove_flag(id(service_flow_cal_lock_hint), LV_OBJ_FLAG_HIDDEN);
+            lvgl::LvglComponent::lv_obj_set_state_value(id(service_flow_cal_start_btn), LV_STATE_DISABLED, true);
             if (id(service_mode_enabled).state) {
               lv_obj_remove_flag(id(service_maintenance_lock_hint), LV_OBJ_FLAG_HIDDEN);
               lv_obj_remove_flag(id(service_deaeration_lock_hint), LV_OBJ_FLAG_HIDDEN);
@@ -1465,8 +1516,9 @@
         {
           // Manual control pages in the service overview are only usable in maintenance mode;
           // menu_tile_disabled_style greys the tile out.
-          lv_obj_t* maint_tabs[5] = {
+          lv_obj_t* maint_tabs[6] = {
             id(service_tab_deaeration),
+            id(service_tab_flow_calibration),
             id(service_tab_compressor),
             id(service_tab_pumps),
             id(service_tab_valve),

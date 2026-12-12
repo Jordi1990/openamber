@@ -379,6 +379,14 @@ public:
     return elapsed >= total ? 0 : total - elapsed;
   }
 
+  int GetProgressPercent() const
+  {
+    if (IsIdle() || routine_start_time_ms_ == 0) return 0;
+    const uint32_t elapsed = (App.get_loop_component_start_time() - routine_start_time_ms_) / 1000UL;
+    const int pct = (int) (elapsed * 100UL / GetTotalDurationS());
+    return pct > 100 ? 100 : pct;
+  }
+
   void Start()
   {
     if (!IsIdle()) return;

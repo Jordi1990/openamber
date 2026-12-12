@@ -1,0 +1,165 @@
+# Menu Page: Flowkalibratie
+# ------------------------------------------------------------
+id: service_flow_calibration_page
+title: "${t_flowkalibratie}"
+styles: setting_page_style
+widgets:
+  - obj:
+      id: service_flow_cal_panel
+      width: 100%
+      height: SIZE_CONTENT
+      bg_opa: 0%
+      border_opa: 0%
+      pad_all: 0
+      layout:
+        type: FLEX
+        flex_flow: COLUMN
+        flex_align_main: START
+        flex_align_cross: CENTER
+        pad_row: 8
+      widgets:
+        - obj:
+            id: service_flow_cal_header
+            styles: setting_row_style
+            widgets:
+              - label:
+                  id: service_flow_cal_title
+                  text: "${t_flowkalibratie}"
+                  text_color: 0x1F2933
+                  text_font: font_text_24
+                  align: TOP_LEFT
+              - label:
+                  id: service_flow_cal_desc
+                  width: 100%
+                  text: "${t_meet_het_debiet_per_pompstand_met_het_ba}"
+                  text_color: 0x6B7280
+                  text_font: font_text_20
+                  long_mode: WRAP
+                  align: TOP_LEFT
+                  y: 38
+
+        - label:
+            id: service_flow_cal_lock_hint
+            pad_left: 18
+            width: 100%
+            text: "${t_flowkalibratie_is_alleen_beschikbaar_in}"
+            text_color: 0x9CA3AF
+            text_font: font_text_20
+            long_mode: WRAP
+            align: TOP_LEFT
+
+        - obj:
+            id: service_flow_cal_status_box
+            styles: setting_row_style
+            height: 84
+            scrollbar_mode: "OFF"
+            scrollable: false
+            widgets:
+              - label:
+                  id: service_flow_cal_status_val
+                  width: 62%
+                  long_mode: DOT
+                  text: "${t_inactief}"
+                  text_color: 0x6B7280
+                  text_font: font_text_20
+                  align: TOP_LEFT
+              - label:
+                  id: service_flow_cal_time_val
+                  text: "${t_resterend}"
+                  text_color: 0x6B7280
+                  text_font: font_text_20
+                  align: TOP_RIGHT
+              - bar:
+                  id: service_flow_cal_progress_bar
+                  width: 100%
+                  height: 10
+                  align: BOTTOM_MID
+                  min_value: 0
+                  max_value: 100
+                  value: 0
+                  bg_color: 0xD1D5DB
+                  radius: 5
+                  indicator:
+                    bg_color: 0x1F3B68
+                    radius: 5
+
+        - obj:
+            id: service_flow_cal_start_btn
+            width: 100%
+            height: 50
+            bg_color: 0xE8ECF1
+            bg_opa: 100%
+            radius: 10
+            border_opa: 0%
+            scrollbar_mode: "OFF"
+            scrollable: false
+            on_click:
+              - lambda: |-
+                  if (id(amber_ctrl).is_maintenance_state()) {
+                    if (id(amber_ctrl).is_flow_calibration_running()) {
+                      id(amber_ctrl).stop_flow_calibration_routine();
+                    } else {
+                      id(amber_ctrl).start_flow_calibration_routine();
+                    }
+                  }
+                  id(update_service_mode_ui).execute();
+            widgets:
+              - label:
+                  id: service_flow_cal_start_btn_lbl
+                  text: "${t_starten}"
+                  text_color: 0x4B5563
+                  text_font: font_text_20
+                  align: CENTER
+
+        - obj:
+            id: service_flow_cal_result_box
+            styles: setting_row_style
+            height: SIZE_CONTENT
+            scrollbar_mode: "OFF"
+            scrollable: false
+            widgets:
+              - label:
+                  id: service_flow_cal_result_title
+                  text: "${t_laatste_resultaat}"
+                  text_color: 0x1F2933
+                  text_font: font_text_24
+                  align: TOP_LEFT
+              - label:
+                  id: service_flow_cal_result_val
+                  width: 100%
+                  y: 38
+                  text: "-"
+                  text_color: 0x4B5563
+                  text_font: font_text_20
+                  long_mode: WRAP
+                  align: TOP_LEFT
+              - label:
+                  id: service_flow_cal_offset_val
+                  width: 100%
+                  y: 96
+                  text: "-"
+                  text_color: 0x6B7280
+                  text_font: font_text_20
+                  long_mode: WRAP
+                  align: TOP_LEFT
+
+        - obj:
+            id: service_flow_cal_apply_offset_btn
+            width: 100%
+            height: 50
+            bg_color: 0xE8ECF1
+            bg_opa: 100%
+            radius: 10
+            border_opa: 0%
+            scrollbar_mode: "OFF"
+            scrollable: false
+            on_click:
+              - button.press: flow_cal_apply_offset_button
+              - script.execute: update_service_flow_calibration_ui
+            widgets:
+              - label:
+                  id: service_flow_cal_apply_offset_btn_lbl
+                  text: "${t_tui_offset_toepassen}"
+                  text_color: 0x4B5563
+                  text_font: font_text_20
+                  align: CENTER

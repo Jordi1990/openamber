@@ -61,6 +61,27 @@ widgets:
               - label: { id: service_tab_deaeration_lbl, text: "${t_ontluchten}", long_mode: WRAP, styles: menu_tile_label_style }
 
         - obj:
+            id: service_tab_flow_calibration
+            styles: menu_tile_style
+            scrollable: false
+            pressed:
+              styles: menu_tile_pressed_style
+            disabled:
+              styles: menu_tile_disabled_style
+            state:
+              disabled: true
+            on_click:
+              - lvgl.menu.set_page:
+                  id: service_menu
+                  page: service_flow_calibration_page
+              - script.execute:
+                  id: service_select_tab
+                  tab_index: 10
+            widgets:
+              - label: { text: "\U000F029A", styles: menu_tile_icon_style }
+              - label: { id: service_tab_flow_calibration_lbl, text: "${t_flowkalibratie}", long_mode: WRAP, styles: menu_tile_label_style }
+
+        - obj:
             id: service_tab_compressor
             styles: menu_tile_style
             scrollable: false

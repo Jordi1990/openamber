@@ -151,3 +151,10 @@
             if (colon == std::string::npos) return x;
             std::string head = x.substr(0, colon);
             return std::string(oa_tr(head.c_str())) + x.substr(colon);
+
+# ── Service: flow calibration result ──
+- id: !extend flow_cal_result_text
+  on_value:
+    then:
+      - lambda: |-
+          id(update_service_flow_calibration_ui).execute();
