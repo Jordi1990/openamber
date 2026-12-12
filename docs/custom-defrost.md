@@ -85,13 +85,16 @@ itself does not change the interval.
 ### Ice counter
 
 With a humidity sensor OpenAmber counts how much ice grows: the difference between the vapour pressure of the outdoor
-air and the vapour pressure over ice at Tp (Pa), summed over the compressor time since the last defrost (Pa·h). If the
-coil is above the frost point or at/above 0 °C (then water condenses, not ice), nothing is added. When the counter
+air and the vapour pressure over ice at the fin surface (Pa), summed over the compressor time since the last defrost
+(Pa·h). The fins are warmer than the refrigerant, so the surface is taken as Tp + 1 K. If the surface is above the
+frost point or at/above 0 °C (then water condenses, not ice), nothing is added. Without that offset, Tp just below
+0 °C (−0.1 to −0.5 °C) at 99 % RH gave three ice counter defrosts in one night on a clean, wet coil (90 s each). When the counter
 reaches the **Ice counter threshold** (default 90 Pa·h), a defrost is started after the minimum
 interval. 0 turns the ice counter off; with a humidity sensor only the 4 hour emergency limit is left then.
 
 The threshold adapts, like the interval: if an ice counter defrost (2118 time) takes up to 3 min, there was little ice
-and the threshold goes up by 10 Pa·h; if it takes longer than 5 min, it goes down by 10 Pa·h. The correction stays
+and the threshold goes up by 10 Pa·h, or by 30 Pa·h when it takes at most 2 min (no ice at all; the outdoor unit's
+shortest defrost is 90 s); if it takes longer than 5 min, it goes down by 10 Pa·h. The correction stays
 between −30 and +60 Pa·h around the configured threshold and is remembered over a restart. The sensor **Defrost
 drempel ijsteller actueel** (current ice counter threshold) shows the threshold that applies now. This way the control
 corrects itself when the humidity sensor reads too high: a sensor that gets wet or saturated stays at 99 % and lets

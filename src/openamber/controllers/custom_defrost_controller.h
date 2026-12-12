@@ -43,20 +43,22 @@ inline bool CustomDefrostValidHumidity(float rh)
   return !std::isnan(rh) && rh >= 1.0f && rh <= 100.0f;
 }
 
-/// @brief Vapour pressure excess of the outdoor air over ice at the coil temperature, in Pa (sensor "Defrost ijsgroei").
-/// This drives frost growth on the coil: 0 when the coil is above the frost point or at/above 0 °C (water condenses
-/// there, no ice), NAN without a valid humidity.
+/// @brief Vapour pressure excess of the outdoor air over ice at the fin surface, in Pa (sensor "Defrost ijsgroei").
+/// The fins are warmer than the refrigerant, so the surface is taken as Tp + CUSTOM_DEFROST_FIN_OFFSET_K. This drives
+/// frost growth on the coil: 0 when the surface is above the frost point or at/above 0 °C (water condenses there, no
+/// ice), NAN without a valid humidity.
 inline float CustomDefrostIcingRate(float ta, float rh, float tp)
 {
   if (std::isnan(ta) || std::isnan(tp) || !CustomDefrostValidHumidity(rh))
   {
     return NAN;
   }
-  if (tp >= 0.0f)
+  const float surface = tp + CUSTOM_DEFROST_FIN_OFFSET_K;
+  if (surface >= 0.0f)
   {
     return 0.0f;
   }
-  return std::max(0.0f, rh / 100.0f * CustomDefrostVapourPressureWater(ta) - CustomDefrostVapourPressureIce(tp));
+  return std::max(0.0f, rh / 100.0f * CustomDefrostVapourPressureWater(ta) - CustomDefrostVapourPressureIce(surface));
 }
 
 /// @brief Decides when the outdoor unit should defrost.
@@ -259,7 +261,11 @@ private:
   void AdaptIceThreshold(uint32_t duration_s)
   {
     float offset = id(custom_defrost_ice_threshold_offset);
-    if (duration_s <= CUSTOM_DEFROST_SHORT_DEFROST_S)
+    if (duration_s <= CUSTOM_DEFROST_NO_ICE_DEFROST_S)
+    {
+      offset += CUSTOM_DEFROST_ICE_THRESHOLD_STEP_NO_ICE;
+    }
+    else if (duration_s <= CUSTOM_DEFROST_SHORT_DEFROST_S)
     {
       offset += CUSTOM_DEFROST_ICE_THRESHOLD_STEP;
     }
