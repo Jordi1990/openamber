@@ -11,9 +11,8 @@
 #include <cstdio>
 #include <cstring>
 
-// SHA-1, required for the Sec-WebSocket-Accept handshake.  ESP-IDF provides
-// mbedtls SHA-1; include it directly (the header is available via mbedtls).
-#include "mbedtls/sha1.h"
+// SHA-1, required for the Sec-WebSocket-Accept handshake (mbedTLS 3 or PSA).
+#include "crypto_compat.h"
 
 namespace esphome {
 namespace eebus {
@@ -37,8 +36,7 @@ bool eebus_websocket_server_response(const std::string &req, std::string &respon
   std::string input = key + kGUID;
 
   uint8_t digest[20];
-  int ret = mbedtls_sha1(reinterpret_cast<const unsigned char *>(input.data()), input.size(), digest);
-  if (ret != 0)
+  if (!eebus_sha1(reinterpret_cast<const uint8_t *>(input.data()), input.size(), digest))
     return false;
 
   static const char b64[] =

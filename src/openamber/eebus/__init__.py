@@ -136,6 +136,7 @@ def FILTER_SOURCE_FILES() -> list[str]:
     return [
         "cert.cpp",
         "cert.h",
+        "crypto_compat.h",
         "eebus_component.cpp",
         "eebus_component.h",
         "eebus_lpc.cpp",
@@ -166,11 +167,22 @@ async def to_code(config):
         # These must be set during code generation. ESPHome initializes its
         # sdkconfig map after importing external component modules, so module-level
         # calls are silently discarded.
-        esp32.add_idf_sdkconfig_option("CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY", True)
+        idf_ver = esp32.idf_version()
+        # Renamed in ESP-IDF 5.4; IDF 6 still maps the old name but warns on every configure.
+        if idf_ver >= cv.Version(5, 4, 0):
+            esp32.add_idf_sdkconfig_option("CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM", True)
+        else:
+            esp32.add_idf_sdkconfig_option("CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY", True)
         esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_HARDWARE_AES", False)
         esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN", 8192)
         esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN", 8192)
         esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_PEM_WRITE_C", True)
+        if idf_ver >= cv.Version(6, 0, 0):
+            # mbedTLS 4 (IDF 6+) makes X.509 certificate writing opt-in; it is
+            # needed to create the self-signed EEBUS certificate (cert.cpp).
+            esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_PK_WRITE_C", True)
+            esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_X509_CREATE_C", True)
+            esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_X509_CRT_WRITE_C", True)
         for _req in (
             "require_mbedtls_tls",
             "require_mbedtls_tls_server",
