@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -31,6 +32,7 @@ enum class FlowCalibrationState
   IDLE,
   STARTING_PUMP,
   CIRCULATING,
+  MIN_PWM_SEARCH,
   OFFSET_SETTLE,
   OFFSET_MEASURE,
   HEATER_SETTLE,
@@ -65,6 +67,8 @@ private:
   float heater_dt_[FLOW_CAL_STEP_COUNT];
   float flow_lpm_[FLOW_CAL_STEP_COUNT];
   float final_offset_dt_ = NAN;
+  float search_pwm_ = 0.0f;
+  float min_pwm_found_ = NAN;
   std::string last_result_;
 
   // ── Outputs ────────────────────────────────────────────────────────────────
@@ -235,7 +239,7 @@ private:
     SetHeater(false);
     StopPumps();
 
-    const float power_w = id(flow_cal_heater_power).state;
+    const float power_w = BACKUP_HEATER_POWER_W;
     std::string text;
     uint32_t valid_steps = 0;
     for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++)
@@ -257,6 +261,13 @@ private:
       text += buf;
     }
     text += " L/min";
+    const float pid_min_pwm = ApplyMinimumPwm();
+    if (std::isfinite(min_pwm_found_))
+    {
+      char buf[64];
+      snprintf(buf, sizeof(buf), "\nMin. PWM %.0f%% (P0 PID min. %.0f%%)", min_pwm_found_, pid_min_pwm);
+      text += buf;
+    }
 
     const float avg_voltage = voltage_count_ > 0 ? voltage_sum_ / voltage_count_ : NAN;
     ESP_LOGI("amber", "FLOW_CAL: offset Tuo-Tui at %.0f%%: start %.3f K, end %.3f K; element %.0f W; outdoor unit voltage avg %.1f V",
@@ -281,6 +292,25 @@ private:
     id(flow_cal_result_text).publish_state(last_result_);
   }
 
+  /// Publishes the minimum PWM found and writes it, plus a margin, to "Pomp P0 PID minimum PWM". Returns the value
+  /// written, or NAN when no minimum was found.
+  float ApplyMinimumPwm()
+  {
+    if (!std::isfinite(min_pwm_found_))
+    {
+      return NAN;
+    }
+    id(flow_cal_min_pwm_pct) = min_pwm_found_;
+    id(flow_cal_min_pwm).publish_state(min_pwm_found_);
+    const float max_pwm = id(pump_p0_pid_max_pwm).state;
+    float target = std::ceil(min_pwm_found_ + FLOW_CAL_MIN_PWM_MARGIN_PCT);
+    target = std::max(FLOW_CAL_MIN_PWM_SEARCH_START_PCT, std::min(std::isfinite(max_pwm) ? max_pwm : 100.0f, target));
+    ESP_LOGI("amber", "FLOW_CAL: minimum PWM %.0f%%, Pomp P0 PID minimum PWM %.0f%% -> %.0f%%",
+             min_pwm_found_, id(pump_p0_pid_min_pwm).state, target);
+    id(pump_p0_pid_min_pwm).make_call().set_value(target).perform();
+    return target;
+  }
+
   void Abort(const std::string &reason)
   {
     ESP_LOGW("amber", "FLOW_CAL: aborted (%s)", reason.c_str());
@@ -302,6 +332,7 @@ private:
       case FlowCalibrationState::IDLE:                  return "Idle";
       case FlowCalibrationState::STARTING_PUMP:         return "Starting pump";
       case FlowCalibrationState::CIRCULATING:           return "Circulating";
+      case FlowCalibrationState::MIN_PWM_SEARCH:        return "Minimum PWM search";
       case FlowCalibrationState::OFFSET_SETTLE:         return "Offset settle";
       case FlowCalibrationState::OFFSET_MEASURE:        return "Offset measure";
       case FlowCalibrationState::HEATER_SETTLE:         return "Element settle";
@@ -347,6 +378,9 @@ public:
         return "Flowkalibratie: pomp starten...";
       case FlowCalibrationState::CIRCULATING:
         return "Flowkalibratie: rondpompen";
+      case FlowCalibrationState::MIN_PWM_SEARCH:
+        snprintf(buf, sizeof(buf), "Flowkalibratie: minimum PWM %.0f%%", search_pwm_);
+        return std::string(buf);
       case FlowCalibrationState::OFFSET_SETTLE:
       case FlowCalibrationState::OFFSET_MEASURE:
         snprintf(buf, sizeof(buf), "Flowkalibratie: offset %.0f%% (%u/%u)", pwm, (unsigned) step_ + 1, (unsigned) FLOW_CAL_STEP_COUNT);
@@ -365,7 +399,7 @@ public:
 
   static uint32_t GetTotalDurationS()
   {
-    return FLOW_CAL_CIRCULATION_S +
+    return FLOW_CAL_CIRCULATION_S + FLOW_CAL_MIN_PWM_SEARCH_ESTIMATE_S +
            FLOW_CAL_STEP_COUNT * (FLOW_CAL_OFFSET_SETTLE_S + FLOW_CAL_OFFSET_MEASURE_S) +
            FLOW_CAL_STEP_COUNT * (FLOW_CAL_HEATER_SETTLE_S + FLOW_CAL_HEATER_MEASURE_S) +
            FLOW_CAL_FINAL_SETTLE_S + FLOW_CAL_FINAL_MEASURE_S;
@@ -398,12 +432,14 @@ public:
       flow_lpm_[i] = NAN;
     }
     final_offset_dt_ = NAN;
+    min_pwm_found_ = NAN;
+    search_pwm_ = 0.0f;
     voltage_sum_ = 0.0f;
     voltage_count_ = 0;
     step_ = 0;
     routine_start_time_ms_ = App.get_loop_component_start_time();
     ESP_LOGI("amber", "FLOW_CAL: starting (about %lu min, element %.0f W)",
-             (unsigned long) (GetTotalDurationS() / 60), id(flow_cal_heater_power).state);
+             (unsigned long) (GetTotalDurationS() / 60), BACKUP_HEATER_POWER_W);
     SetHeater(false);
     StartPumps();
     SetPwmDutyCycle(FLOW_CAL_STEP_PWM[0]);
@@ -476,10 +512,41 @@ public:
       {
         if (PhaseElapsed(FLOW_CAL_CIRCULATION_S))
         {
-          step_ = 0;
-          SetPwmDutyCycle(FLOW_CAL_STEP_PWM[step_]);
-          EnterPhase(FlowCalibrationState::OFFSET_SETTLE);
+          search_pwm_ = FLOW_CAL_MIN_PWM_SEARCH_START_PCT;
+          SetPwmDutyCycle(search_pwm_);
+          EnterPhase(FlowCalibrationState::MIN_PWM_SEARCH);
         }
+        break;
+      }
+
+      case FlowCalibrationState::MIN_PWM_SEARCH:
+      {
+        // Pump only: raise the PWM until the flow switch reports flow. That is the lowest speed the pump can run
+        // at with the flow switch made.
+        const bool first_step = search_pwm_ <= FLOW_CAL_MIN_PWM_SEARCH_START_PCT;
+        if (!PhaseElapsed(first_step ? FLOW_CAL_MIN_PWM_FIRST_STEP_S : FLOW_CAL_MIN_PWM_STEP_S))
+        {
+          break;
+        }
+        if (flow)
+        {
+          min_pwm_found_ = search_pwm_;
+          ESP_LOGI("amber", "FLOW_CAL: flow switch made at PWM %.0f%%", min_pwm_found_);
+        }
+        else if (search_pwm_ + FLOW_CAL_MIN_PWM_SEARCH_STEP_PCT <= FLOW_CAL_MIN_PWM_SEARCH_END_PCT)
+        {
+          search_pwm_ += FLOW_CAL_MIN_PWM_SEARCH_STEP_PCT;
+          SetPwmDutyCycle(search_pwm_);
+          EnterPhase(FlowCalibrationState::MIN_PWM_SEARCH);
+          break;
+        }
+        else
+        {
+          ESP_LOGW("amber", "FLOW_CAL: no flow switch up to PWM %.0f%%, minimum PWM unknown", search_pwm_);
+        }
+        step_ = 0;
+        SetPwmDutyCycle(FLOW_CAL_STEP_PWM[step_]);
+        EnterPhase(FlowCalibrationState::OFFSET_SETTLE);
         break;
       }
 
@@ -506,6 +573,14 @@ public:
         offset_dt_[step_] = flow ? SampleAverage() : NAN;
         ESP_LOGI("amber", "FLOW_CAL: PWM %.0f%% pump only: Tuo-Tui %.3f K (%u samples)",
                  FLOW_CAL_STEP_PWM[step_], offset_dt_[step_], (unsigned) sample_count_);
+        // Steps below the minimum PWM have no flow: skip them.
+        while (step_ + 1 < FLOW_CAL_STEP_COUNT && std::isfinite(min_pwm_found_) &&
+               FLOW_CAL_STEP_PWM[step_ + 1] < min_pwm_found_)
+        {
+          step_++;
+          offset_dt_[step_] = NAN;
+          ESP_LOGI("amber", "FLOW_CAL: PWM %.0f%% below the minimum PWM, skipped", FLOW_CAL_STEP_PWM[step_]);
+        }
         if (step_ + 1 < FLOW_CAL_STEP_COUNT)
         {
           step_++;

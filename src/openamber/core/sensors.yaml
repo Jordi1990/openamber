@@ -80,7 +80,7 @@ sensor:
     }
 
     if (id(backup_heater_active_sensor).state)
-      p += 2600.0f;
+      p += BACKUP_HEATER_POWER_W;
 
     if (id(crankcase_heater_active_sensor).state)
       p += 30.0f;
@@ -798,6 +798,17 @@ sensor:
   entity_category: diagnostic
   update_interval: 60s
   lambda: 'return id(flow_cal_offset_k);'
+  web_server:
+    sorting_group_id: diagnostic
+
+- platform: template
+  id: flow_cal_min_pwm
+  name: "Flowkalibratie minimum PWM"
+  unit_of_measurement: "%"
+  accuracy_decimals: 0
+  entity_category: diagnostic
+  update_interval: 60s
+  lambda: 'return id(flow_cal_min_pwm_pct);'
   web_server:
     sorting_group_id: diagnostic
 

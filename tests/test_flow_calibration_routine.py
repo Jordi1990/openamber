@@ -13,7 +13,7 @@ Covers:
 from helpers import advance_until_state, enter_maintenance, leave_maintenance
 
 SENSOR_OFFSET_K = -0.12          # Tuo reads 0.12 K below Tui with the pump only
-HEATER_POWER_W = 2800.0
+HEATER_POWER_W = 2600.0          # BACKUP_HEATER_POWER_W in constants.h
 W_PER_LPM_K = 998.0 * 4190.0 / 60000.0
 TUI_C = 30.0
 
@@ -49,7 +49,6 @@ def run_with_physics(openamber, seconds, step_s=5, stop_when=None):
 def start_calibration(openamber):
     openamber.advance_time(seconds=20, step_s=5)
     openamber.step(ms=50)
-    openamber.set_number("flow_cal_heater_power", HEATER_POWER_W)
     enter_maintenance(openamber)
     assert openamber.set_switch("flow_calibration_switch", True) is True
     openamber.step(ms=50)
@@ -106,7 +105,11 @@ def test_flow_calibration_full_run(clean_system):
             heater_seen["on"] = True
         return openamber.get_entity("flow_calibration_switch") is False
 
-    finished = run_with_physics(openamber, seconds=2 * 3600, stop_when=done)
+    openamber.set_number("mock_flow_switch_min_pwm", 33)
+    try:
+        finished = run_with_physics(openamber, seconds=2 * 3600, stop_when=done)
+    finally:
+        openamber.set_number("mock_flow_switch_min_pwm", 0)
     assert finished, f"Routine did not finish (routine: {openamber.get_entity('state_machine_state_routine')})"
     assert heater_seen["on"], "Element never switched on"
 
@@ -117,11 +120,15 @@ def test_flow_calibration_full_run(clean_system):
     result = openamber.get_entity("flow_cal_result_text")
     assert result.startswith("100%: 24.0"), result
     assert "40%: 6.0" in result, result
+    # The simulated flow switch makes from 33 %: the search (20, 22, ...) finds 34 %, the PID minimum gets +5.
+    assert "\nMin. PWM 34% (P0 PID min. 39%)" in result, result
+    assert openamber.get_entity("pump_p0_pid_min_pwm") == 39
 
     openamber.advance_time(seconds=65, step_s=5)
     openamber.step(ms=50)
     offset = openamber.get_entity("flow_cal_tuo_tui_offset")
     assert abs(offset - SENSOR_OFFSET_K) < 0.01, offset
+    assert openamber.get_entity("flow_cal_min_pwm") == 34
 
     # Calculated flow at an intermediate pump speed: linear between the 85 % and 70 % steps.
     openamber.set_switch("pump_p0_relay_switch", True)

@@ -50,3 +50,8 @@ globals:
     type: float
     restore_value: no
     initial_value: 'NAN'
+  # Lowest pump P0 PWM at which the flow switch made during the last flow calibration (NAN: not measured).
+  - id: flow_cal_min_pwm_pct
+    type: float
+    restore_value: yes
+    initial_value: 'NAN'

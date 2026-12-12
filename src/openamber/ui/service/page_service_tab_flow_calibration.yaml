@@ -136,7 +136,7 @@ widgets:
               - label:
                   id: service_flow_cal_offset_val
                   width: 100%
-                  y: 96
+                  y: 104
                   text: "-"
                   text_color: 0x6B7280
                   text_font: font_text_20

@@ -232,10 +232,21 @@ static const uint32_t FLOW_CAL_HEATER_SETTLE_S = 2 * 60;     // Element on, per 
 static const uint32_t FLOW_CAL_HEATER_MEASURE_S = 90;
 static const uint32_t FLOW_CAL_FINAL_SETTLE_S = 2 * 60;      // Element off again, offset drift check at the first step
 static const uint32_t FLOW_CAL_FINAL_MEASURE_S = 90;
+// Minimum pump PWM: from FLOW_CAL_MIN_PWM_SEARCH_START_PCT upwards in steps until the flow switch reports flow.
+// The flow switch (1212) is read every 15 s, so each step waits long enough for a fresh reading.
+static const float FLOW_CAL_MIN_PWM_SEARCH_START_PCT = 20.0f;   // Lowest value of "Pomp P0 PID minimum PWM"
+static const float FLOW_CAL_MIN_PWM_SEARCH_END_PCT = 60.0f;
+static const float FLOW_CAL_MIN_PWM_SEARCH_STEP_PCT = 2.0f;
+static const uint32_t FLOW_CAL_MIN_PWM_FIRST_STEP_S = 45;       // Long enough for the flow switch to drop out
+static const uint32_t FLOW_CAL_MIN_PWM_STEP_S = 30;
+static const float FLOW_CAL_MIN_PWM_MARGIN_PCT = 5.0f;          // Added before writing "Pomp P0 PID minimum PWM"
+static const uint32_t FLOW_CAL_MIN_PWM_SEARCH_ESTIMATE_S = 4 * 60;
 static const uint32_t FLOW_CAL_SAMPLE_INTERVAL_S = 15;       // Tuo/Tui are read every 15 s
 static const uint32_t FLOW_CAL_MIN_SAMPLES = 5;
 static const float FLOW_CAL_MIN_HEATER_DELTA_T_K = 0.3f;     // Smaller rise: flow too high to measure
 static const float FLOW_CAL_MAX_TUO_C = 55.0f;               // Abort above this supply temperature
+// Electrical power of the backup element (nominal 3 kW at 230 V). Used for "Stroomverbruik" and the flow calibration.
+static const float BACKUP_HEATER_POWER_W = 2600.0f;
 // Option indexes of flow_source_select ("Debietbron").
 static const uint8_t FLOW_SOURCE_NONE = 0;
 static const uint8_t FLOW_SOURCE_GPIO = 1;           // External pulse flow sensor on GPIO
