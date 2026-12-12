@@ -594,6 +594,16 @@ public:
   }
 };
 
+/// @brief True when a flow calibration stored at least one valid step.
+inline bool FlowCalibrationAvailable()
+{
+  for (float flow : id(flow_cal_flow_lpm))
+  {
+    if (flow > 0.0f) return true;
+  }
+  return false;
+}
+
 /// @brief Flow (L/min) at a pump P0 PWM (%) from the stored flow calibration, interpolated between the measured
 /// steps. Above the highest step it returns that step's flow; below the lowest valid step, or without a
 /// calibration, NAN. Steps stored as 0 had no valid measurement.
@@ -634,10 +644,13 @@ inline uint8_t FlowSourceIndex()
   return (uint8_t) id(flow_source_select).active_index().value_or(FLOW_SOURCE_NONE);
 }
 
-/// @brief True when a flow source is selected, so thermal power and COP can be calculated.
+/// @brief True when a usable flow source is selected, so thermal power and COP can be calculated. The pump curve
+/// only counts once a flow calibration has run; until then it behaves like "Geen".
 inline bool FlowSourceEnabled()
 {
-  return FlowSourceIndex() != FLOW_SOURCE_NONE;
+  const uint8_t source = FlowSourceIndex();
+  if (source == FLOW_SOURCE_PUMP_CURVE) return FlowCalibrationAvailable();
+  return source != FLOW_SOURCE_NONE;
 }
 
 /// @brief Flow (L/min) from the selected source. 0 with the pump off for the pump based sources, NAN when unknown.
@@ -648,6 +661,7 @@ inline float ActiveFlowLpm()
     case FLOW_SOURCE_GPIO:
       return id(water_flow_rate).state;
     case FLOW_SOURCE_PUMP_CURVE:
+      if (!FlowCalibrationAvailable()) return NAN;
       if (!id(internal_pump_active).state) return 0.0f;
       return FlowCalibrationFlowAtPwm(id(pump_p0_current_pwm_sensor).state);
     case FLOW_SOURCE_PUMP_FEEDBACK:

@@ -158,3 +158,4 @@
     then:
       - lambda: |-
           id(update_service_flow_calibration_ui).execute();
+          id(update_flow_sensor_calibration_ui).execute();

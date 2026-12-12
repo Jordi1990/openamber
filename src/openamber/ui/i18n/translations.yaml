@@ -2716,3 +2716,6 @@
   nl: "Pompfeedback"
   de: "Pumpen-Rückmeldung"
   en: "Pump feedback"
+- nl: "Nog geen flowkalibratie: start die via Service > Onderhoud"
+  de: "Noch keine Durchflusskalibrierung: über Service > Wartung starten"
+  en: "No flow calibration yet: start it via Service > Maintenance"

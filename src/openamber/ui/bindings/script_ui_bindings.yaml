@@ -596,6 +596,15 @@
         if (lv_dropdown_get_selected(id(set_flow_source_dd)->obj) != flow_source_idx) {
           lv_dropdown_set_selected(id(set_flow_source_dd)->obj, flow_source_idx);
         }
+        // The pump curve needs a flow calibration first; until then it counts as no source.
+        const bool curve_missing = flow_source_idx == FLOW_SOURCE_PUMP_CURVE && !FlowCalibrationAvailable();
+        const char *flow_desc = curve_missing ? oa_tr("Nog geen flowkalibratie: start die via Service > Onderhoud")
+                                              : oa_tr("Voor debiet, thermisch vermogen en COP");
+        if (strcmp(lv_label_get_text(id(set_flow_source_desc)), flow_desc) != 0) {
+          lv_label_set_text(id(set_flow_source_desc), flow_desc);
+          lv_obj_send_event(id(set_flow_source_desc), lvgl::lv_update_event, nullptr);
+        }
+        lv_obj_set_style_text_color(id(set_flow_source_desc), lv_color_hex(curve_missing ? 0xB45309 : 0x6B7280), LV_PART_MAIN);
         // Pulses per liter only matter for the external GPIO flow sensor.
         if (flow_source_idx == FLOW_SOURCE_GPIO) {
           lvgl::LvglComponent::lv_obj_set_state_value(id(set_general_hardware_flow_sensor_calibration), LV_STATE_DISABLED, false);

@@ -57,6 +57,31 @@ def start_calibration(openamber):
     assert openamber.get_entity("pump_p0_relay_switch") is True
 
 
+def test_pump_curve_without_calibration_counts_as_no_source(clean_system):
+    """Debietbron "Pompcurve" before any flow calibration: no flow, no thermal power, and a hint in the settings.
+    Must run before the full run below (the calibration is kept for the rest of the session)."""
+    import pytest
+    openamber = clean_system
+    openamber.advance_time(seconds=20, step_s=5)
+    openamber.step(ms=50)
+    if openamber.get_entity("flow_cal_tuo_tui_offset") not in (None, 0, 0.0):
+        pytest.skip("A flow calibration already ran in this simulator session")
+    try:
+        openamber.set_select("flow_source_select", "Pompcurve (flowkalibratie)")
+        openamber.advance_time(seconds=65, step_s=5)
+        openamber.step(ms=50)
+        assert openamber.get_entity("active_water_flow") is None
+        assert openamber.get_entity("thermal_power") == 0
+
+        assert openamber.click("nav_settings")
+        openamber.step(ms=100)
+        assert openamber.get_label("set_flow_source_desc").startswith("Nog geen flowkalibratie")
+    finally:
+        openamber.set_select("flow_source_select", "Geen")
+        openamber.step(ms=50)
+    assert openamber.get_label("set_flow_source_desc") == "Voor debiet, thermisch vermogen en COP"
+
+
 def test_flow_calibration_only_in_maintenance(clean_system):
     openamber = clean_system
     openamber.advance_time(seconds=20, step_s=5)
@@ -112,6 +137,7 @@ def test_flow_calibration_full_run(clean_system):
     openamber.advance_time(seconds=10, step_s=5)
     openamber.step(ms=50)
     assert abs(openamber.get_entity("active_water_flow") - expected) < 0.2
+    assert openamber.get_label("set_flow_source_desc") == "Voor debiet, thermisch vermogen en COP"
     openamber.set_select("flow_source_select", "Geen")
 
     # Applying the offset moves Tui by the measured Tuo - Tui (rounded to the 0.1 step).

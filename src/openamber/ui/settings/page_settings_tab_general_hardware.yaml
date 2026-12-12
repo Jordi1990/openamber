@@ -22,7 +22,7 @@ widgets:
             styles: setting_row_style
             widgets:
               - label: { text: "${t_debietbron}", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
-              - label: { text: "${t_voor_debiet_thermisch_vermogen_en_cop}", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
+              - label: { id: set_flow_source_desc, text: "${t_voor_debiet_thermisch_vermogen_en_cop}", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
               - dropdown:
                   id: set_flow_source_dd
                   width: 360
