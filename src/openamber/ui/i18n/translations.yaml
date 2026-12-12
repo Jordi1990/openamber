@@ -1596,13 +1596,13 @@
   de: "Analytics-ID"
   en: "Analytics ID"
 - key: t_flow_sensor_kalibratie
-  nl: "Flow sensor kalibratie"
-  de: "Kalibrierung Durchflusssensor"
-  en: "Flow sensor calibration"
+  nl: "Kalibratie externe flowsensor"
+  de: "Kalibrierung externer Durchflusssensor"
+  en: "External flow sensor calibration"
 - key: t_aantal_pulses_per_liter_voor_de_flowsens
-  nl: "Aantal pulses per liter voor de flowsensor"
-  de: "Impulse pro Liter des Durchflusssensors"
-  en: "Number of pulses per litre for the flow sensor"
+  nl: "Pulsen per liter, alleen bij debietbron GPIO"
+  de: "Impulse pro Liter, nur bei Durchflussquelle GPIO"
+  en: "Pulses per litre, only with flow source GPIO"
 - key: t_mengventiel_zone_1_3
   nl: "Mengventiel Zone 1"
   de: "Mischer Zone 1"

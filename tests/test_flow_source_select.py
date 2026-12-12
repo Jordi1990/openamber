@@ -26,9 +26,10 @@ def test_flow_source_none_and_gpio(clean_system):
         assert client.get_entity("active_water_flow") is None
 
         client.set_select("flow_source_select", "Externe flowsensor (GPIO)")
-        client.set_sensor("water_flow_rate", 18.5)
-        settle(client)
-        assert client.get_entity("active_water_flow") == pytest.approx(18.5, abs=0.01)
+        settle(client, 12)
+        gpio = client.get_entity("water_flow_rate")  # The simulator's pulse counter stand-in
+        assert gpio is not None
+        assert client.get_entity("active_water_flow") == pytest.approx(gpio, abs=0.01)
     finally:
         client.set_select("flow_source_select", "Geen")
 
