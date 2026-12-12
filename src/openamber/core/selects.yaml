@@ -229,7 +229,7 @@ select:
 
 # Room temperature source of the thermostat (effective_room_temperature): Tr is the wired sensor, Extern
 # the number external_room_temperature (filled from Home Assistant). Other packages add options after
-# these (the BLE package "BLE 1" to "BLE 3"). Stored by index: new options go last. See core/sensor_source.h.
+# these (the BLE package "BLE 1" to "BLE 3"). Stored by index: new options go last.
 - platform: template
   id: room_temperature_source_select
   name: "Ruimtetemperatuur bron"
@@ -256,4 +256,4 @@ select:
     sorting_group_id: custom_defrost
   on_value:
     then:
-      - lambda: sensor_source_update_outdoor_humidity();
+      - script.execute: update_outdoor_humidity_source

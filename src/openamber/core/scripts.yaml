@@ -98,3 +98,19 @@ script:
               id: firmware_update
         else:
           - logger.log: "Skipping firmware update check for the new channel until time is synchronized"
+
+# Publishes the outdoor humidity of the core options of outdoor_humidity_source_select: the number
+# external_outdoor_humidity with Extern, empty with Geen. Other options are published by their package.
+- id: update_outdoor_humidity_source
+  then:
+    - lambda: |-
+        float value;
+        if (id(outdoor_humidity_source_select).current_option() == "Extern")
+          value = id(external_outdoor_humidity).state;
+        else if (id(outdoor_humidity_source_select).active_index().value_or(0) == 0)
+          value = NAN;
+        else
+          return;
+        float current = id(outdoor_humidity).state;
+        if (std::isnan(value) ? !std::isnan(current) : value != current)
+          id(outdoor_humidity).publish_state(value);

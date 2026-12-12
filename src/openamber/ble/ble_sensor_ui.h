@@ -7,7 +7,7 @@ static const char *oa_tr(const char *text);
 // advertisement callback.
 
 // The paired slots are the options "BLE 1" to "BLE 3" of room_temperature_source_select and
-// outdoor_humidity_source_select, after the core options (core/sensor_source.h).
+// outdoor_humidity_source_select, after the core options (core/selects.yaml).
 
 // Slot of a "BLE n" option (-1: another option).
 static int ble_sensor_option_slot(const char *option)
@@ -109,7 +109,7 @@ static void ble_outdoor_humidity_set_source(int slot)
 
 // Publishes the humidity of the chosen slot into outdoor_humidity. Without a fresh reading the last one is kept for
 // BLE_OUTDOOR_HUMIDITY_HOLD_MS, after that NAN (the custom defrost then works as without a sensor). Other sources
-// are published by core (sensor_source_update_outdoor_humidity).
+// are published by core (script update_outdoor_humidity_source).
 static void ble_sensor_update_outdoor_humidity()
 {
     if (!ble_sensor_boot_ready)

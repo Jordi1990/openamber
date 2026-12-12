@@ -2,7 +2,7 @@
 
 // Source dropdowns of the room temperature (Thermostaat -> Algemeen) and of the outdoor humidity of the custom
 // defrost (Defrost -> Algemeen). They show the options of room_temperature_source_select and
-// outdoor_humidity_source_select (core/sensor_source.h): the first option, the options of other packages and
+// outdoor_humidity_source_select (core/selects.yaml): the first option, the options of other packages and
 // Extern last. Other packages name their own options with sensor_source_label_hook (the BLE package: its
 // paired sensors) and leave out the ones that cannot be chosen now.
 
@@ -45,7 +45,7 @@ static void sensor_source_fill_dropdown(esphome::select::Select &select, lv_obj_
     for (size_t i = 1; i < select.size(); i++)
     {
         const char *option = select.option_at(i);
-        if (strcmp(option, SENSOR_SOURCE_EXTERN) == 0)
+        if (strcmp(option, "Extern") == 0)
         {
             external = i;
             continue;

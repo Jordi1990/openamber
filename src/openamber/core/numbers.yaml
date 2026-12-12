@@ -1641,4 +1641,4 @@ number:
     sorting_group_id: custom_defrost
   on_value:
     then:
-      - lambda: sensor_source_update_outdoor_humidity();
+      - script.execute: update_outdoor_humidity_source

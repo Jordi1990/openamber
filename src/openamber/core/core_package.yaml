@@ -8,10 +8,6 @@ substitutions:
 # OpenAmber Core Application Package (Hardware-Independent Business Logic)
 # ==============================================================================
 
-esphome:
-  includes:
-    - openamber/core/sensor_source.h
-
 packages:
   - !include globals.yaml
   - !include openamber_component.yaml

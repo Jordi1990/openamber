@@ -1,8 +1,8 @@
 # BLE thermometers without the Bluetooth hardware: the sensor logic (ble_sensor.h), its UI
 # (settings.yaml, ble_sensor_ui.h) and their entities. ble_package.yaml adds ESPHome's BLE
 # stack for the devices; the host simulator adds mock/ble_mock.yaml instead.
-# The paired sensors are extra options of the source selects of core (core/selects.yaml,
-# core/sensor_source.h): "BLE 1" to "BLE 3".
+# The paired sensors are extra options of the source selects of core (core/selects.yaml):
+# "BLE 1" to "BLE 3".
 packages:
   settings: !include settings.yaml
 
@@ -220,13 +220,15 @@ globals:
     initial_value: 'NAN'
 
 sensor:
-  # The BLE options; Tr and Extern come from core.
+  # Adds the BLE options; Extern and Tr as in core (core/sensors.yaml).
   - id: !extend effective_room_temperature
     lambda: |-
       if (ble_sensor_source_is_ble()) {
         return ble_sensor_reading_fresh() ? id(ble_temp_value) : NAN;
       }
-      return sensor_source_room_temperature();
+      if (id(room_temperature_source_select).current_option() == "Extern")
+        return id(external_room_temperature).state;
+      return id(room_temperature).state;
 
   - platform: template
     name: "Effectieve luchtvochtigheid"
