@@ -258,5 +258,7 @@ static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_UP_MIN = 20;
 // (interval +20 min). Over 4:30 is heavy: the interval was far too long, so it goes back to the minimum interval.
 static const uint32_t CUSTOM_DEFROST_SHORT_DEFROST_S = 3 * 60;
 static const uint32_t CUSTOM_DEFROST_HEAVY_DEFROST_S = 4 * 60 + 30;
-// For the adaptive ice threshold: over 5 min means more ice than the heaviest frost seen with the camera.
-static const uint32_t CUSTOM_DEFROST_LONG_DEFROST_S = 5 * 60;
+// For the adaptive ice threshold: up to 2 min means a clean coil (the outdoor unit's minimal defrost), so the threshold
+// goes up by the larger step. Up to 3 min (short) raises it by the normal step, over 4:30 (heavy) lowers it.
+static const uint32_t CUSTOM_DEFROST_MINIMAL_DEFROST_S = 2 * 60;
+static const float CUSTOM_DEFROST_ICE_THRESHOLD_STEP_CLEAN = 30.0f;
