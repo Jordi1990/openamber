@@ -517,7 +517,6 @@ substitutions:
   t_flowkalibratie_is_alleen_beschikbaar_in: "Flowkalibratie is alleen beschikbaar in onderhoudsmodus."
   t_starten: "Starten"
   t_laatste_resultaat: "Laatste resultaat"
-  t_tui_offset_toepassen: "Tui-offset toepassen"
   t_zet_eerst_de_onderhoudsmodus_aan_via_alg: "Zet eerst de onderhoudsmodus aan via Algemeen."
   t_debietbron: "Debietbron"
   t_voor_debiet_thermisch_vermogen_en_cop: "Voor debiet, thermisch vermogen en COP"

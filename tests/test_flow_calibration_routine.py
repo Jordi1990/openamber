@@ -3,11 +3,11 @@
 Covers:
 1. The routine only starts in maintenance mode.
 2. A full run with simulated water physics: Tuo - Tui = sensor offset + element power / (rho * c * flow(PWM)).
-   The calculated flow per step matches the simulated flow, the pump-only offset is reported, and the element is
-   off and the pumps stopped at the end.
+   The calculated flow per step matches the simulated flow (the sensor offset cancels out), the pump runs on with
+   the element off, and the pumps are stopped at the end.
 3. Losing flow while the element is on switches the element off right away.
 4. Leaving maintenance mode stops the routine and the element.
-5. Applying the measured offset shifts the Tui offset.
+5. Start and stop from the service screen.
 """
 
 from helpers import advance_until_state, enter_maintenance, leave_maintenance
@@ -63,7 +63,7 @@ def test_pump_curve_without_calibration_counts_as_no_source(clean_system):
     openamber = clean_system
     openamber.advance_time(seconds=20, step_s=5)
     openamber.step(ms=50)
-    if openamber.get_entity("flow_cal_tuo_tui_offset") not in (None, 0, 0.0):
+    if openamber.get_entity("flow_cal_min_pwm") is not None:
         pytest.skip("A flow calibration already ran in this simulator session")
     try:
         openamber.set_select("flow_source_select", "Pompcurve (flowkalibratie)")
@@ -98,11 +98,15 @@ def test_flow_calibration_full_run(clean_system):
     openamber = clean_system
     start_calibration(openamber)
 
-    heater_seen = {"on": False}
+    heater_seen = {"on": False, "cooldown": False}
 
     def done():
         if openamber.get_entity("backup_heater_element_relay") is True:
             heater_seen["on"] = True
+        if openamber.get_entity("state_machine_state_routine") == "Flowkalibratie: pomp nadraaien":
+            assert openamber.get_entity("backup_heater_element_relay") is False
+            assert openamber.get_entity("pump_p0_relay_switch") is True
+            heater_seen["cooldown"] = True
         return openamber.get_entity("flow_calibration_switch") is False
 
     openamber.set_number("mock_flow_switch_min_pwm", 33)
@@ -112,11 +116,13 @@ def test_flow_calibration_full_run(clean_system):
         openamber.set_number("mock_flow_switch_min_pwm", 0)
     assert finished, f"Routine did not finish (routine: {openamber.get_entity('state_machine_state_routine')})"
     assert heater_seen["on"], "Element never switched on"
+    assert heater_seen["cooldown"], "Pump never ran on after the element"
 
     assert openamber.get_entity("backup_heater_element_relay") is False
     assert openamber.get_entity("pump_p0_relay_switch") is False
     assert openamber.get_entity("state_machine_state_routine") == "Inactief"
 
+    # The simulated Tuo - Tui sensor offset cancels out: the pump-only step is subtracted from the element step.
     result = openamber.get_entity("flow_cal_result_text")
     assert result.startswith("100%: 24.0"), result
     assert "40%: 6.0" in result, result
@@ -126,8 +132,6 @@ def test_flow_calibration_full_run(clean_system):
 
     openamber.advance_time(seconds=65, step_s=5)
     openamber.step(ms=50)
-    offset = openamber.get_entity("flow_cal_tuo_tui_offset")
-    assert abs(offset - SENSOR_OFFSET_K) < 0.01, offset
     assert openamber.get_entity("flow_cal_min_pwm") == 34
 
     # Calculated flow at an intermediate pump speed: linear between the 85 % and 70 % steps.
@@ -146,12 +150,6 @@ def test_flow_calibration_full_run(clean_system):
     assert abs(openamber.get_entity("active_water_flow") - expected) < 0.2
     assert openamber.get_label("set_flow_source_desc") == "Voor debiet, thermisch vermogen en COP"
     openamber.set_select("flow_source_select", "Geen")
-
-    # Applying the offset moves Tui by the measured Tuo - Tui (rounded to the 0.1 step).
-    openamber.set_number("tui_offset", 0.0)
-    openamber.press_button("flow_cal_apply_offset_button")
-    openamber.step(ms=50)
-    assert abs(openamber.get_entity("tui_offset") - (-0.1)) < 1e-3
 
     leave_maintenance(openamber)
 

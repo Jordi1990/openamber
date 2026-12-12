@@ -37,8 +37,7 @@ enum class FlowCalibrationState
   OFFSET_MEASURE,
   HEATER_SETTLE,
   HEATER_MEASURE,
-  FINAL_SETTLE,
-  FINAL_MEASURE,
+  COOLDOWN,
   WAIT_FOR_STATE_SWITCH,
 };
 
@@ -47,8 +46,8 @@ enum class FlowCalibrationState
 /// The backup element sits between Tui and Tuo. With the compressor off, the pump runs a fixed set of PWM steps:
 ///   1. Pump only: Tuo - Tui per step (sensor offset plus heat lost in the idle condenser).
 ///   2. Element on: Tuo - Tui per step. The rise over step 1 is the element power divided by rho * c * flow.
-///   3. Element off again at the first step: the offset once more, to see how much it drifted.
-/// The result is a flow per PWM step (L/min) and the Tuo - Tui offset at full pump speed.
+///   3. Element off, the pump runs on for a short while to carry the element's heat away.
+/// The result is a flow per PWM step (L/min).
 class FlowCalibrationRoutine : public RoutineController<FlowCalibrationState>
 {
 private:
@@ -66,7 +65,6 @@ private:
   float offset_dt_[FLOW_CAL_STEP_COUNT];
   float heater_dt_[FLOW_CAL_STEP_COUNT];
   float flow_lpm_[FLOW_CAL_STEP_COUNT];
-  float final_offset_dt_ = NAN;
   float search_pwm_ = 0.0f;
   float min_pwm_found_ = NAN;
   std::string last_result_;
@@ -270,8 +268,7 @@ private:
     }
 
     const float avg_voltage = voltage_count_ > 0 ? voltage_sum_ / voltage_count_ : NAN;
-    ESP_LOGI("amber", "FLOW_CAL: offset Tuo-Tui at %.0f%%: start %.3f K, end %.3f K; element %.0f W; outdoor unit voltage avg %.1f V",
-             FLOW_CAL_STEP_PWM[0], offset_dt_[0], final_offset_dt_, power_w, avg_voltage);
+    ESP_LOGI("amber", "FLOW_CAL: element %.0f W; outdoor unit voltage avg %.1f V", power_w, avg_voltage);
 
     if (valid_steps == 0)
     {
@@ -285,9 +282,6 @@ private:
     {
       id(flow_cal_flow_lpm)[i] = std::isfinite(flow_lpm_[i]) ? flow_lpm_[i] : 0.0f;
     }
-    id(flow_cal_offset_k) = std::isfinite(offset_dt_[0]) ? offset_dt_[0] : 0.0f;
-    id(flow_cal_offset_end_k) = std::isfinite(final_offset_dt_) ? final_offset_dt_ : NAN;
-    id(flow_cal_tuo_tui_offset).publish_state(id(flow_cal_offset_k));
     last_result_ = text;
     id(flow_cal_result_text).publish_state(last_result_);
   }
@@ -337,8 +331,7 @@ private:
       case FlowCalibrationState::OFFSET_MEASURE:        return "Offset measure";
       case FlowCalibrationState::HEATER_SETTLE:         return "Element settle";
       case FlowCalibrationState::HEATER_MEASURE:        return "Element measure";
-      case FlowCalibrationState::FINAL_SETTLE:          return "Final settle";
-      case FlowCalibrationState::FINAL_MEASURE:         return "Final measure";
+      case FlowCalibrationState::COOLDOWN:              return "Cooldown";
       case FlowCalibrationState::WAIT_FOR_STATE_SWITCH: return "Waiting";
       default:                                          return "Unknown";
     }
@@ -389,9 +382,8 @@ public:
       case FlowCalibrationState::HEATER_MEASURE:
         snprintf(buf, sizeof(buf), "Flowkalibratie: element %.0f%% (%u/%u)", pwm, (unsigned) step_ + 1, (unsigned) FLOW_CAL_STEP_COUNT);
         return std::string(buf);
-      case FlowCalibrationState::FINAL_SETTLE:
-      case FlowCalibrationState::FINAL_MEASURE:
-        return "Flowkalibratie: eindcontrole offset";
+      case FlowCalibrationState::COOLDOWN:
+        return "Flowkalibratie: pomp nadraaien";
       default:
         return "Flowkalibratie";
     }
@@ -402,7 +394,7 @@ public:
     return FLOW_CAL_CIRCULATION_S + FLOW_CAL_MIN_PWM_SEARCH_ESTIMATE_S +
            FLOW_CAL_STEP_COUNT * (FLOW_CAL_OFFSET_SETTLE_S + FLOW_CAL_OFFSET_MEASURE_S) +
            FLOW_CAL_STEP_COUNT * (FLOW_CAL_HEATER_SETTLE_S + FLOW_CAL_HEATER_MEASURE_S) +
-           FLOW_CAL_FINAL_SETTLE_S + FLOW_CAL_FINAL_MEASURE_S;
+           FLOW_CAL_COOLDOWN_S;
   }
 
   uint32_t GetRemainingSeconds() const
@@ -431,7 +423,6 @@ public:
       heater_dt_[i] = NAN;
       flow_lpm_[i] = NAN;
     }
-    final_offset_dt_ = NAN;
     min_pwm_found_ = NAN;
     search_pwm_ = 0.0f;
     voltage_sum_ = 0.0f;
@@ -489,7 +480,7 @@ public:
         heater_dt_[i] = NAN;
       }
       SetPwmDutyCycle(FLOW_CAL_STEP_PWM[0]);
-      EnterPhase(FlowCalibrationState::FINAL_SETTLE);
+      EnterPhase(FlowCalibrationState::COOLDOWN);
       return;
     }
 
@@ -631,32 +622,18 @@ public:
         SetHeater(false);
         step_ = 0;
         SetPwmDutyCycle(FLOW_CAL_STEP_PWM[0]);
-        EnterPhase(FlowCalibrationState::FINAL_SETTLE);
+        EnterPhase(FlowCalibrationState::COOLDOWN);
         break;
       }
 
-      case FlowCalibrationState::FINAL_SETTLE:
+      case FlowCalibrationState::COOLDOWN:
       {
         SetHeater(false);
         step_ = 0;
-        if (PhaseElapsed(FLOW_CAL_FINAL_SETTLE_S))
-        {
-          EnterPhase(FlowCalibrationState::FINAL_MEASURE);
-        }
-        break;
-      }
-
-      case FlowCalibrationState::FINAL_MEASURE:
-      {
-        if (flow)
-        {
-          Sample();
-        }
-        if (!PhaseElapsed(FLOW_CAL_FINAL_MEASURE_S))
+        if (!PhaseElapsed(FLOW_CAL_COOLDOWN_S))
         {
           break;
         }
-        final_offset_dt_ = SampleAverage();
         Finish();
         routine_start_time_ms_ = 0;
         SetNextState(FlowCalibrationState::IDLE);

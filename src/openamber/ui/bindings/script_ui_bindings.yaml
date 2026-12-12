@@ -1432,17 +1432,8 @@
         }
         const std::string result = id(flow_cal_result_text).has_state() ? id(flow_cal_result_text).state : std::string("-");
         lv_label_set_text(id(service_flow_cal_result_val), result.empty() ? "-" : result.c_str());
-        const float offset = id(flow_cal_offset_k);
-        if (offset != 0.0f && std::isfinite(offset)) {
-          lv_label_set_text(id(service_flow_cal_offset_val), str_sprintf(oa_tr("Tuo-Tui met alleen pomp: %+.2f K (Tui-offset nu %.1f)"), offset, id(tui_offset).state).c_str());
-        } else {
-          lv_label_set_text(id(service_flow_cal_offset_val), str_sprintf(oa_tr("Geen gemeten offset (Tui-offset nu %.1f)"), id(tui_offset).state).c_str());
-        }
-        const bool can_apply = !running && offset != 0.0f && std::isfinite(offset);
-        lvgl::LvglComponent::lv_obj_set_state_value(id(service_flow_cal_apply_offset_btn), LV_STATE_DISABLED, !can_apply);
-        lv_obj_set_style_opa(id(service_flow_cal_apply_offset_btn), static_cast<uint8_t>(can_apply ? 255.0f : 102.0f), LV_PART_MAIN);
         for (lv_obj_t *lbl : {id(service_flow_cal_status_val), id(service_flow_cal_time_val), id(service_flow_cal_start_btn_lbl),
-                              id(service_flow_cal_result_val), id(service_flow_cal_offset_val)}) {
+                              id(service_flow_cal_result_val)}) {
           lv_obj_send_event(lbl, lvgl::lv_update_event, nullptr);
         }
 

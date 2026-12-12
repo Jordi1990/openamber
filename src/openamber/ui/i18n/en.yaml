@@ -517,7 +517,6 @@ substitutions:
   t_flowkalibratie_is_alleen_beschikbaar_in: "Flow calibration is only available in maintenance mode."
   t_starten: "Start"
   t_laatste_resultaat: "Last result"
-  t_tui_offset_toepassen: "Apply Tui offset"
   t_zet_eerst_de_onderhoudsmodus_aan_via_alg: "Turn on maintenance mode under General first."
   t_debietbron: "Flow source"
   t_voor_debiet_thermisch_vermogen_en_cop: "For flow, thermal power and COP"

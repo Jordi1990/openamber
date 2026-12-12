@@ -230,8 +230,7 @@ static const uint32_t FLOW_CAL_OFFSET_SETTLE_S = 60;         // Pump only, per s
 static const uint32_t FLOW_CAL_OFFSET_MEASURE_S = 90;
 static const uint32_t FLOW_CAL_HEATER_SETTLE_S = 2 * 60;     // Element on, per step
 static const uint32_t FLOW_CAL_HEATER_MEASURE_S = 90;
-static const uint32_t FLOW_CAL_FINAL_SETTLE_S = 2 * 60;      // Element off again, offset drift check at the first step
-static const uint32_t FLOW_CAL_FINAL_MEASURE_S = 90;
+static const uint32_t FLOW_CAL_COOLDOWN_S = 60;              // Element off, pump runs on to carry the heat away
 // Minimum pump PWM: from FLOW_CAL_MIN_PWM_SEARCH_START_PCT upwards in steps until the flow switch reports flow.
 // The flow switch (1212) is read every 15 s, so each step waits long enough for a fresh reading.
 static const float FLOW_CAL_MIN_PWM_SEARCH_START_PCT = 20.0f;   // Lowest value of "Pomp P0 PID minimum PWM"
