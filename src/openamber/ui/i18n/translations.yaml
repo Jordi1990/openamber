@@ -2554,6 +2554,14 @@
   nl: "Ontdooien bij zoveel ijsaangroei (0 = uit)"
   de: "Abtauen bei so viel Eisansatz (0 = aus)"
   en: "Defrost at this much ice growth (0 = off)"
+- key: t_ijsgrens_tp
+  nl: "IJsgrens Tp"
+  de: "Eisgrenze Tp"
+  en: "Ice limit Tp"
+- key: t_ijs_telt_pas_als_tp_hieronder_ligt
+  nl: "IJs telt pas als Tp hieronder ligt"
+  de: "Eis zählt erst, wenn Tp darunter liegt"
+  en: "Ice only counts with Tp below this"
 - key: t_ijsteller
   nl: "IJsteller"
   de: "Eiszähler"

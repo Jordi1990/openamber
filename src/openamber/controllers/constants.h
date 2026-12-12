@@ -247,11 +247,11 @@ static const uint32_t CUSTOM_DEFROST_HUMIDITY_EMERGENCY_MIN = 4 * 60;
 // The coil 10 min above this temperature (compressor running or stopped): the frost has melted, the ice counter goes to 0
 // and the runtime since the last defrost go to 0 (binary sensor custom_defrost_frost_melted).
 static const float CUSTOM_DEFROST_ICE_MELT_TP_C = 1.0f;
-// The fins are warmer than the refrigerant (Tp): the ice counter takes this surface temperature, Tp + offset. With Tp
-// just below 0 °C water condenses on the fins, no ice: on 11/12 Dec 2026 Tp -0.1 to -0.5 °C at 99 % RH gave three
-// ice counter defrosts on a clean, wet coil (90 s). With 1 K those stay away, while clear frost (Tp -2 to -5 °C) still
-// counts; 0.5 K was too little, 1.5 K too late.
-static const float CUSTOM_DEFROST_FIN_OFFSET_K = 1.0f;
+// Default of the setting custom_defrost_ice_tp_limit: the ice counter only counts with Tp below this. The fins are
+// warmer than the refrigerant, so with Tp just below 0 °C water condenses on them, no ice: on 11/12 Dec 2026 Tp -0.1 to
+// -0.5 °C at 99 % RH gave three ice counter defrosts on a clean, wet coil (90 s). With -1 °C those stay away, while
+// clear frost (Tp -2 to -5 °C) still counts; -0.5 °C was too little, -1.5 °C too late.
+static const float CUSTOM_DEFROST_ICE_TP_LIMIT_C = -1.0f;
 // Adaptive ice threshold: after an ice counter defrost a short 2118 time (little ice) raises the threshold, a long one
 // lowers it, within these limits around the setting. This also corrects a humidity sensor that reads too high.
 static const float CUSTOM_DEFROST_ICE_THRESHOLD_STEP = 10.0f;

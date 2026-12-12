@@ -1601,3 +1601,21 @@ number:
   entity_category: config
   web_server:
     sorting_group_id: custom_defrost
+
+- platform: template
+  id: custom_defrost_ice_tp_limit
+  name: "Defrost ijsgrens Tp"
+  # The ice counter only counts with Tp below this (the fins are warmer than the refrigerant, so just below 0 °C water
+  # condenses, no ice). Lower = later defrosts in mild, humid weather. See CUSTOM_DEFROST_ICE_TP_LIMIT_C.
+  optimistic: True
+  restore_value: True
+  initial_value: -1.0
+  min_value: -3.0
+  max_value: 0.0
+  step: 0.5
+  mode: box
+  unit_of_measurement: "°C"
+  icon: "mdi:snowflake-thermometer"
+  entity_category: config
+  web_server:
+    sorting_group_id: custom_defrost

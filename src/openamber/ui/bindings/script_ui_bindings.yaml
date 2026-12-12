@@ -2208,9 +2208,10 @@
           lv_obj_set_style_opa(row, enabled ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
         };
         set_enabled(id(set_custom_defrost_humidity_source_row), source > 0);
-        lv_obj_t *rows[3] = {
+        lv_obj_t *rows[4] = {
           id(set_custom_defrost_humidity_value_row),
           id(set_custom_defrost_ice_threshold_row),
+          id(set_custom_defrost_ice_tp_limit_row),
           id(set_custom_defrost_ice_load_row)
         };
         for (lv_obj_t *row : rows)

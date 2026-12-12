@@ -6,7 +6,7 @@ OpenAmber can decide by itself when the outdoor unit defrosts. All defrost setti
 | Tile | Contents | Visible |
 | --- | --- | --- |
 | General | Defrost control; with OpenAmber also the minimum interval and the outdoor humidity source | always |
-| Humidity | Ice counter threshold, current humidity and ice counter | with OpenAmber |
+| Humidity | Ice counter threshold, ice limit Tp, current humidity and ice counter | with OpenAmber |
 | Unit start temperatures | EEPROM start temperatures of the outdoor unit | with Outdoor unit |
 | End of defrost | EEPROM exit temperature and maximum defrost time | with Outdoor unit |
 | Status | Status, runtime and last defrost duration | with OpenAmber |
@@ -86,7 +86,8 @@ itself does not change the interval.
 
 With a humidity sensor OpenAmber counts how much ice grows: the difference between the vapour pressure of the outdoor
 air and the vapour pressure over ice at the fin surface (Pa), summed over the compressor time since the last defrost
-(Pa·h). The fins are warmer than the refrigerant, so the surface is taken as Tp + 1 K. If the surface is above the
+(Pa·h). The fins are warmer than the refrigerant, so ice only counts with Tp below the **Ice limit Tp** (default −1 °C) and
+the surface is taken as Tp minus that limit (Tp + 1 K by default). If the surface is above the
 frost point or at/above 0 °C (then water condenses, not ice), nothing is added. Without that offset, Tp just below
 0 °C (−0.1 to −0.5 °C) at 99 % RH gave three ice counter defrosts in one night on a clean, wet coil (90 s each). When the counter
 reaches the **Ice counter threshold** (default 90 Pa·h), a defrost is started after the minimum
@@ -126,8 +127,8 @@ time 3:15–4:15).
 
 ## Settings
 
-Only what decides the moment of defrosting is adjustable: the defrost control, the minimum interval and the ice
-counter threshold. The other values (maximum Ta, maximum interval and confirmation time) are fixed in
+Only what decides the moment of defrosting is adjustable: the defrost control, the minimum interval, the ice
+counter threshold and the ice limit Tp. The other values (maximum Ta, maximum interval and confirmation time) are fixed in
 `controllers/constants.h`.
 
 ## Blocks
@@ -163,7 +164,8 @@ The source is under **Defrost → General**, the other settings under **Defrost 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | Outdoor humidity source (General) | None | A paired BLE sensor. Without Bluetooth or a paired sensor this shows "No sensor available". |
-| Ice counter threshold | 90 Pa·h | Defrost as soon as this much ice growth has been counted (see Ice counter). 0 = off. |
+| Ice counter threshold | 90 Pa·h | Defrost as soon as this much ice growth has been counted (see Ice counter). 0 = off. Higher = later defrosts, more frost. |
+| Ice limit Tp | −1 °C | The ice counter only counts with Tp below this (−3 to 0 °C). Lower it (for example to −2 °C) when the camera shows no frost with Tp around −1 °C; that only delays defrosts in mild, humid weather. |
 
 The same page shows the current humidity and the ice counter. As long as no sensor is selected, the threshold and
 these values are greyed out and cannot be changed.

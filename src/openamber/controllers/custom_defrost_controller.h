@@ -44,16 +44,16 @@ inline bool CustomDefrostValidHumidity(float rh)
 }
 
 /// @brief Vapour pressure excess of the outdoor air over ice at the fin surface, in Pa (sensor "Defrost ijsgroei").
-/// The fins are warmer than the refrigerant, so the surface is taken as Tp + CUSTOM_DEFROST_FIN_OFFSET_K. This drives
-/// frost growth on the coil: 0 when the surface is above the frost point or at/above 0 °C (water condenses there, no
-/// ice), NAN without a valid humidity.
-inline float CustomDefrostIcingRate(float ta, float rh, float tp)
+/// The fins are warmer than the refrigerant: ice only forms with Tp below ice_tp_limit (setting "Defrost ijsgrens Tp",
+/// default -1 °C), and the surface is taken as Tp - ice_tp_limit. This drives frost growth on the coil: 0 when the
+/// surface is above the frost point or at/above 0 °C (water condenses there, no ice), NAN without a valid humidity.
+inline float CustomDefrostIcingRate(float ta, float rh, float tp, float ice_tp_limit)
 {
   if (std::isnan(ta) || std::isnan(tp) || !CustomDefrostValidHumidity(rh))
   {
     return NAN;
   }
-  const float surface = tp + CUSTOM_DEFROST_FIN_OFFSET_K;
+  const float surface = tp - (std::isnan(ice_tp_limit) ? CUSTOM_DEFROST_ICE_TP_LIMIT_C : std::min(ice_tp_limit, 0.0f));
   if (surface >= 0.0f)
   {
     return 0.0f;

@@ -399,6 +399,7 @@ script:
           root["zi"] = !std::isnan(id(outdoor_humidity).state);
           root["zj"] = id(custom_defrost_min_runtime).state;
           root["zl"] = id(custom_defrost_ice_threshold).state;
+          root["zm"] = id(custom_defrost_ice_tp_limit).state;
 
 - id: send_telemetry_1
   then:

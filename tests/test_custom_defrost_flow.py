@@ -18,6 +18,7 @@ def _configure(openamber, mode):
     openamber.set_select("defrost_control_select", mode)
     openamber.set_number("custom_defrost_min_runtime", 35.0)
     openamber.set_number("custom_defrost_ice_threshold", 90.0)
+    openamber.set_number("custom_defrost_ice_tp_limit", -1.0)
     openamber.set_sensor("outdoor_humidity", 0.0)
     # Start from the minimum interval, not from what a previous test left
     openamber.set_switch("mock_reset_custom_defrost_interval", True)
@@ -466,8 +467,9 @@ def test_ice_counter_does_not_grow_above_freezing(clean_system):
 
 
 def test_ice_counter_ignores_coil_just_below_freezing(clean_system):
-    """The fins are 1 K warmer than Tp: with Tp just below 0 °C water condenses, no ice, so the ice counter does not
-    grow even at 99 % RH and Ta +3.5 °C (three defrosts on a clean coil, 11/12 Dec 2026). Below -1 °C it counts."""
+    """The fins are warmer than Tp: with Tp just below 0 °C water condenses, no ice, so the ice counter does not grow
+    even at 99 % RH and Ta +3.5 °C (three defrosts on a clean coil, 11/12 Dec 2026). Below the ice limit Tp (default
+    -1 °C, a setting) it counts."""
     openamber = clean_system
     _configure(openamber, "OpenAmber")
     openamber.set_sensor("outdoor_humidity", 99.0)
@@ -485,6 +487,14 @@ def test_ice_counter_ignores_coil_just_below_freezing(clean_system):
     openamber.advance_time(seconds=60, step_s=30)
     openamber.step(ms=50)
     assert openamber.get_entity("custom_defrost_icing_rate") > 0
+
+    # The limit is a setting: at -2 °C, Tp -1.5 °C no longer counts
+    openamber.set_number("custom_defrost_ice_tp_limit", -2.0)
+    openamber.advance_time(seconds=10, step_s=5)
+    openamber.step(ms=50)
+    assert openamber.get_entity("custom_defrost_icing_rate") == 0
+    assert openamber.get_label("set_custom_defrost_ice_tp_limit_val") == "-2.0 °C"
+    openamber.set_number("custom_defrost_ice_tp_limit", -1.0)
     openamber.set_sensor("outdoor_humidity", 0.0)
     openamber.set_sensor("temperature_outside_ta", 0.0)
 
@@ -711,7 +721,8 @@ def test_humidity_page_without_ble_sensor(clean_system):
     assert openamber.click("defrost_stab_vocht")
     openamber.step(ms=100)
     for row in ("set_custom_defrost_humidity_value_row",
-                "set_custom_defrost_ice_threshold_row", "set_custom_defrost_ice_load_row"):
+                "set_custom_defrost_ice_threshold_row", "set_custom_defrost_ice_tp_limit_row",
+                "set_custom_defrost_ice_load_row"):
         assert openamber.is_hidden(row) is False, row
         assert openamber.is_disabled(row), row
     # The step buttons inside the rows are disabled too
@@ -767,7 +778,8 @@ def test_humidity_from_simulated_ble_sensor(clean_system):
     assert openamber.click("defrost_stab_vocht")
     openamber.step(ms=100)
     for row in ("set_custom_defrost_humidity_value_row",
-                "set_custom_defrost_ice_threshold_row", "set_custom_defrost_ice_load_row"):
+                "set_custom_defrost_ice_threshold_row", "set_custom_defrost_ice_tp_limit_row",
+                "set_custom_defrost_ice_load_row"):
         assert not openamber.is_disabled(row), row
     assert openamber.get_label("set_custom_defrost_humidity_value_val") == "85%"
 
