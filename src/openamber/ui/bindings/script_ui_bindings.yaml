@@ -592,7 +592,12 @@
   mode: restart
   then:
     - lambda: |-
-        if (id(flow_sensor_enabled).state) {
+        auto flow_source_idx = FlowSourceIndex();
+        if (lv_dropdown_get_selected(id(set_flow_source_dd)->obj) != flow_source_idx) {
+          lv_dropdown_set_selected(id(set_flow_source_dd)->obj, flow_source_idx);
+        }
+        // Pulses per liter only matter for the external GPIO flow sensor.
+        if (flow_source_idx == FLOW_SOURCE_GPIO) {
           lvgl::LvglComponent::lv_obj_set_state_value(id(set_general_hardware_flow_sensor_calibration), LV_STATE_DISABLED, false);
           lv_obj_set_style_opa(id(set_general_hardware_flow_sensor_calibration), static_cast<uint8_t>(255.0f), LV_PART_MAIN);
         } else {
@@ -1540,21 +1545,21 @@
   then:
     - lambda: |-
         if (!lv_obj_has_flag(id(page_home), LV_OBJ_FLAG_HIDDEN)) {
-          if (id(flow_sensor_enabled).state) {
+          if (FlowSourceEnabled()) {
             if (id(pump_p0_current_pwm_sensor).state > 0) {
-              if (isnan(id(water_flow_rate).state)) {
+              if (isnan(id(active_water_flow).state)) {
                 lv_label_set_text(id(tile_pump_state), str_sprintf("%.0f%%\n- l/u", id(pump_p0_current_pwm_sensor).state).c_str());
                 lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
               } else {
-                lv_label_set_text(id(tile_pump_state), str_sprintf("%.0f%%\n%.0f l/u", id(pump_p0_current_pwm_sensor).state, id(water_flow_rate).state * 60.0f).c_str());
+                lv_label_set_text(id(tile_pump_state), str_sprintf("%.0f%%\n%.0f l/u", id(pump_p0_current_pwm_sensor).state, id(active_water_flow).state * 60.0f).c_str());
                 lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
               }
             } else {
-              if (isnan(id(water_flow_rate).state)) {
+              if (isnan(id(active_water_flow).state)) {
                 lv_label_set_text(id(tile_pump_state), oa_tr("UIT\n- l/u"));
                 lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
               } else {
-                lv_label_set_text(id(tile_pump_state), str_sprintf(oa_tr("UIT\n%.0f l/u"), id(water_flow_rate).state * 60.0f).c_str());
+                lv_label_set_text(id(tile_pump_state), str_sprintf(oa_tr("UIT\n%.0f l/u"), id(active_water_flow).state * 60.0f).c_str());
                 lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
               }
             }
@@ -1574,7 +1579,7 @@
   then:
     - lambda: |-
         if (!lv_obj_has_flag(id(page_home), LV_OBJ_FLAG_HIDDEN)) {
-          if (!id(flow_sensor_enabled).state) {
+          if (!FlowSourceEnabled()) {
             lv_obj_add_flag(id(water_mode_efficiency_text), LV_OBJ_FLAG_HIDDEN);
           } else {
             if (id(state_machine_state_main).state == "DHW" && !isnan(id(cop_hour_dhw).state)) {

@@ -236,6 +236,11 @@ static const uint32_t FLOW_CAL_SAMPLE_INTERVAL_S = 15;       // Tuo/Tui are read
 static const uint32_t FLOW_CAL_MIN_SAMPLES = 5;
 static const float FLOW_CAL_MIN_HEATER_DELTA_T_K = 0.3f;     // Smaller rise: flow too high to measure
 static const float FLOW_CAL_MAX_TUO_C = 55.0f;               // Abort above this supply temperature
+// Option indexes of flow_source_select ("Debietbron").
+static const uint8_t FLOW_SOURCE_NONE = 0;
+static const uint8_t FLOW_SOURCE_GPIO = 1;           // External pulse flow sensor on GPIO
+static const uint8_t FLOW_SOURCE_PUMP_CURVE = 2;     // Pump curve from the flow calibration
+static const uint8_t FLOW_SOURCE_PUMP_FEEDBACK = 3;  // Pump PWM feedback (1221), medium/low estimate
 // Same water constants as the "Thermisch vermogen" sensor: 998 kg/m3 * 4190 J/(kg K) / 60000 -> W per (L/min * K).
 static const float FLOW_CAL_W_PER_LPM_K = 998.0f * 4190.0f / 60000.0f;
 

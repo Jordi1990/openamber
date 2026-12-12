@@ -107,6 +107,13 @@ def test_flow_calibration_full_run(clean_system):
     flow = openamber.get_entity("flow_cal_calculated_flow")
     assert abs(flow - expected) < 0.2, (flow, expected)
 
+    # With Debietbron on the pump curve, the active flow follows the calibration.
+    openamber.set_select("flow_source_select", "Pompcurve (flowkalibratie)")
+    openamber.advance_time(seconds=10, step_s=5)
+    openamber.step(ms=50)
+    assert abs(openamber.get_entity("active_water_flow") - expected) < 0.2
+    openamber.set_select("flow_source_select", "Geen")
+
     # Applying the offset moves Tui by the measured Tuo - Tui (rounded to the 0.1 step).
     openamber.set_number("tui_offset", 0.0)
     openamber.press_button("flow_cal_apply_offset_button")

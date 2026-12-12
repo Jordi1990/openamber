@@ -21,23 +21,28 @@ widgets:
             id: set_general_hardware_flow_sensor
             styles: setting_row_style
             widgets:
-              - label: { text: "${t_flow_sensor_aanwezig}", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
-              - label: { text: "${t_gebruik_de_flowsensor_voor_flow_en_energ}", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
-              - switch:
-                  id: set_flow_sensor_enabled_switch_ui
+              - label: { text: "${t_debietbron}", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
+              - label: { text: "${t_voor_debiet_thermisch_vermogen_en_cop}", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
+              - dropdown:
+                  id: set_flow_source_dd
+                  width: 360
+                  height: 40
                   align: TOP_RIGHT
-                  bg_color: 0x9CA3AF
-                  indicator:
-                    bg_color: 0x16A34A
-                  knob:
-                    bg_color: 0xFFFFFF
-                  on_click:
-                    - lambda: |-
-                        if (id(flow_sensor_enabled).state) {
-                          id(flow_sensor_enabled).turn_off();
-                        } else {
-                          id(flow_sensor_enabled).turn_on();
-                        }
+                  y: -4
+                  symbol: "\U000F0140"
+                  options:
+                    - "${t_geen}"
+                    - "${t_externe_flowsensor_gpio}"
+                    - "${t_pompcurve_flowkalibratie}"
+                    - "${t_pompfeedback}"
+                  text_font: font_text_20
+                  dropdown_list: { text_font: font_text_20 }
+                  on_value:
+                    then:
+                      - lambda: |-
+                          auto val = lv_dropdown_get_selected(id(set_flow_source_dd)->obj);
+                          if (val == FlowSourceIndex()) return;
+                          id(flow_source_select).make_call().set_index(val).perform();
 
         - obj:
             id: set_general_hardware_flow_sensor_calibration

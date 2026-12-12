@@ -63,7 +63,7 @@
             }
           }
 
-- id: !extend water_flow_rate
+- id: !extend active_water_flow
   on_value:
     then:
       - script.execute: update_home_pump_tile_state

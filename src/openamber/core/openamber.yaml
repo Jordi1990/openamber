@@ -37,6 +37,16 @@ esphome:
     - openamber/controllers/flow_calibration_routine.h
     - openamber/controllers/openamber_component.h
   on_boot:
+    # "Flow sensor aanwezig" (switch) became "Debietbron" (select): carry an enabled sensor over once.
+    - priority: -100
+      then:
+        - lambda: |-
+            if (id(flow_sensor_enabled).state) {
+              if (!FlowSourceEnabled()) {
+                id(flow_source_select).make_call().set_index(FLOW_SOURCE_GPIO).perform();
+              }
+              id(flow_sensor_enabled).turn_off();
+            }
     - priority: 600
       then:
         - script.execute: apply_pid_settings
