@@ -162,6 +162,17 @@ def test_header_badge_shows_heat_pump_stopped(clean_system):
     assert openamber.is_visible("header_maintenance_badge")
     assert openamber.get_label("header_maintenance_badge_label") == "Warmtepomp gestopt"
 
+    # Leaving maintenance mode re-initializes the heat pump before it is back in standby; the badge says so and
+    # resuming waits until standby.
+    assert openamber.set_switch("service_mode_enabled", False) is True
+    openamber.advance_time(seconds=10, step_s=2)
+    openamber.step(ms=50)
+    assert openamber.get_entity(MAIN) not in ("Maintenance", "Standby")
+    assert openamber.get_label("header_maintenance_badge_label") == "Onderhoudsmodus wordt afgesloten..."
+    assert advance_until_state(openamber, MAIN, "Standby", max_s=300, step=5)
+    openamber.step(ms=50)
+    assert openamber.get_label("header_maintenance_badge_label") == "Warmtepomp gestopt"
+
     leave_maintenance(openamber)
     openamber.advance_time(seconds=6, step_s=2)
     openamber.step(ms=50)
