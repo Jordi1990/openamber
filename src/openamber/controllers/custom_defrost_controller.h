@@ -44,15 +44,15 @@ inline bool CustomDefrostValidHumidity(float rh)
 }
 
 /// @brief Vapour pressure excess of the outdoor air over ice at the coil temperature, in Pa (sensor "Defrost ijsgroei").
-/// This drives frost growth on the coil: 0 when the coil is above the frost point or at/above 0 °C (water condenses
-/// there, no ice), NAN without a valid humidity.
-inline float CustomDefrostIcingRate(float ta, float rh, float tp)
+/// This drives frost growth on the coil: 0 when the coil is above the frost point or not below max_tp (setting
+/// "Defrost ijsteller grens Tp"; water condenses and drains there, no ice), NAN without a valid humidity.
+inline float CustomDefrostIcingRate(float ta, float rh, float tp, float max_tp)
 {
-  if (std::isnan(ta) || std::isnan(tp) || !CustomDefrostValidHumidity(rh))
+  if (std::isnan(ta) || std::isnan(tp) || std::isnan(max_tp) || !CustomDefrostValidHumidity(rh))
   {
     return NAN;
   }
-  if (tp >= 0.0f)
+  if (tp >= std::min(max_tp, 0.0f))
   {
     return 0.0f;
   }
@@ -69,10 +69,9 @@ inline float CustomDefrostIcingRate(float ta, float rh, float tp)
 /// to 0 after a defrost or when the frost has melted (YAML). The interval route then only acts after 4 h compressor
 /// time, as an emergency limit for a wrong sensor value. The compressor time since the last defrost is the
 /// integration sensor "Defrost draaitijd sinds defrost".
-/// Both ways also defrost after the minimum interval when the coil is blocked by ice: Ta - Te above 8 K for 10 min
-/// (normally 3-6 K). That catches a humidity sensor that drops out or reads wrong.
 /// There is no start line on Ta - Tp (Mitsubishi SRK-ZSX): on the Amber Ta - Tp stayed 2.4-3.6 K with and without frost
-/// (camera, 27/28 Nov 2026), so it does not show ice.
+/// (camera images of the coil), so it does not show ice. Ta - Te does not work either: with a clean coil it grows with
+/// the compressor frequency, so no fixed limit separates a blocked coil from a clean one at high frequency.
 ///
 /// Modes (defrost_control_select), switchable at any time:
 ///  - Buitenunit: the outdoor unit decides itself, only statistics are kept here.
@@ -109,7 +108,6 @@ private:
 
   uint32_t compressor_running_since_ms_ = 0;
   uint32_t below_interval_tp_since_ms_ = 0;
-  uint32_t coil_blocked_since_ms_ = 0;
   // Non-zero while working mode 4 was written and the outdoor unit has not started the defrost yet.
   uint32_t request_started_ms_ = 0;
   uint32_t defrost_started_ms_ = 0;
@@ -213,24 +211,18 @@ private:
     }
   }
 
-  /// @brief Short defrost = little ice, so wait longer next time. Long defrost = wait shorter. Same rule as the
-  /// outdoor unit's Smart mode, on the 2118 time of a forced defrost.
+  /// @brief Short defrost = little ice, so wait longer next time. Heavy defrost = the interval was far too long, so
+  /// start again at the minimum interval. On the 2118 time of a forced defrost.
   void AdaptInterval(uint32_t duration_s)
   {
     uint32_t interval = GetIntervalMinutes();
-    float max_time_min = id(max_defrost_time).state;
-    uint32_t max_defrost_s = std::isnan(max_time_min) ? 8 * 60 : (uint32_t)(max_time_min * 60.0f);
-    if (duration_s + 10 >= max_defrost_s)
+    if (duration_s > CUSTOM_DEFROST_HEAVY_DEFROST_S)
     {
       interval = GetMinIntervalMinutes();
     }
     else if (duration_s <= CUSTOM_DEFROST_SHORT_DEFROST_S)
     {
       interval += CUSTOM_DEFROST_INTERVAL_STEP_UP_MIN;
-    }
-    else if (duration_s > CUSTOM_DEFROST_LONG_DEFROST_S)
-    {
-      interval = interval > CUSTOM_DEFROST_INTERVAL_STEP_DOWN_MIN ? interval - CUSTOM_DEFROST_INTERVAL_STEP_DOWN_MIN : 0;
     }
     id(custom_defrost_interval_min) = ClampInterval(interval);
     PublishInterval();
@@ -267,11 +259,15 @@ private:
   void AdaptIceThreshold(uint32_t duration_s)
   {
     float offset = id(custom_defrost_ice_threshold_offset);
-    if (duration_s <= CUSTOM_DEFROST_SHORT_DEFROST_S)
+    if (duration_s <= CUSTOM_DEFROST_MINIMAL_DEFROST_S)
+    {
+      offset += CUSTOM_DEFROST_ICE_THRESHOLD_STEP_CLEAN;
+    }
+    else if (duration_s <= CUSTOM_DEFROST_SHORT_DEFROST_S)
     {
       offset += CUSTOM_DEFROST_ICE_THRESHOLD_STEP;
     }
-    else if (duration_s > CUSTOM_DEFROST_LONG_DEFROST_S)
+    else if (duration_s > CUSTOM_DEFROST_HEAVY_DEFROST_S)
     {
       offset -= CUSTOM_DEFROST_ICE_THRESHOLD_STEP;
     }
@@ -324,7 +320,6 @@ private:
   {
     request_started_ms_ = 0;
     below_interval_tp_since_ms_ = 0;
-    coil_blocked_since_ms_ = 0;
     // The readback can still show heating while the mode 4 write is in flight, so write heating in both cases.
     if (IsWorkingModeIndex(WORKING_MODE_FORCED_DEFROST) || IsWorkingModeIndex(WORKING_MODE_HEATING))
     {
@@ -386,7 +381,6 @@ private:
     id(custom_defrost_runtime_sensor).reset();
     id(custom_defrost_ice_load_sensor).reset();
     below_interval_tp_since_ms_ = 0;
-    coil_blocked_since_ms_ = 0;
   }
 
 public:
@@ -408,7 +402,6 @@ public:
       }
       manual_request_ = false;
       below_interval_tp_since_ms_ = 0;
-      coil_blocked_since_ms_ = 0;
       previous_mode_ = mode;
     }
 
@@ -476,7 +469,6 @@ public:
         manual_request_ = false;
       }
       below_interval_tp_since_ms_ = 0;
-      coil_blocked_since_ms_ = 0;
       PublishStatus("Bewaken");
       return;
     }
@@ -492,12 +484,6 @@ public:
     // Once the interval has passed, a coil below -2 °C for 3 min (after the compressor's soft start) defrosts.
     bool cold = compressor_on_s >= COMPRESSOR_SOFT_START_DURATION_S && tp < CUSTOM_DEFROST_INTERVAL_TP_C;
     uint32_t cold_s = HoldSeconds(cold, &below_interval_tp_since_ms_, now);
-    // A coil that ices up blocks the airflow: Te drops far below Ta. This works without humidity, so it also catches a
-    // sensor that drops out or gives a wrong value.
-    float ta_minus_te = ta - id(evaporating_temperature_te).state;
-    bool blocked = compressor_on_s >= COMPRESSOR_SOFT_START_DURATION_S && !std::isnan(ta_minus_te) &&
-                   ta_minus_te > CUSTOM_DEFROST_COIL_BLOCKED_TA_TE_K;
-    uint32_t blocked_s = HoldSeconds(blocked, &coil_blocked_since_ms_, now);
     if (manual_request_)
     {
       snprintf(reason, sizeof(reason), "Handmatig");
@@ -506,10 +492,6 @@ public:
     {
       by_ice = true;
       snprintf(reason, sizeof(reason), "IJsteller: %.0f >= %.0f Pa·h (Tp %.1f°C)", ice_load, ice_threshold, tp);
-    }
-    else if (runtime_min >= GetMinIntervalMinutes() && blocked_s >= CUSTOM_DEFROST_COIL_BLOCKED_S)
-    {
-      snprintf(reason, sizeof(reason), "Spoel dicht: Ta-Te %.1f K (Tp %.1f°C)", ta_minus_te, tp);
     }
     else if (runtime_min < interval_min)
     {
@@ -548,7 +530,6 @@ public:
   {
     request_started_ms_ = 0;
     below_interval_tp_since_ms_ = 0;
-    coil_blocked_since_ms_ = 0;
     manual_request_ = false;
     // A defrost cut short by the safety stop says nothing about the amount of ice.
     request_by_ice_ = false;

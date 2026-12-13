@@ -27,27 +27,25 @@ mode.
 
 ## When does it defrost
 
-A defrost only happens while heating with the compressor running and Ta up to 7 °C. There are three routes:
+A defrost only happens while heating with the compressor running and Ta up to 7 °C. There are two routes:
 
 | Route | When |
 | --- | --- |
 | Ice counter | Only with a humidity sensor: after the minimum interval the ice counter has reached the threshold |
-| Coil blocked | After the minimum interval Ta − Te stays above 8 K for 10 min, with or without humidity sensor |
-| Interval | Tp stays below −2 °C for 3 min after the adaptive interval (at most 120 min). With a valid humidity only after 4 hours (emergency limit) |
+| Interval | After the adaptive interval (at most 120 min), once Tp has been below −2 °C for 10 min; that time may already run during the interval. With a valid humidity only after 4 hours (emergency limit) |
 
 The 30 min lock of the outdoor unit always applies. Without a humidity sensor the interval is never longer than
 120 min, so the interval route is also the safety net. With a humidity sensor the ice counter decides when to defrost,
 and the interval route is only an emergency limit after 4 hours of runtime, for a sensor that gives a valid but wrong
 value. A 120 min safety net still gave defrosts without frost just before the ice counter would have triggered.
 
-### Coil blocked
+### No route on Ta − Te
 
-A coil that ices up lets little air through, so the evaporating temperature Te (from the suction pressure, register
-2132) drops far below Ta. Normally Ta − Te is between 3 and 6 K, with short peaks when the compressor starts. If it
-stays above 8 K for 10 min after the soft start (and the minimum interval has passed), a defrost is started. This
-route also works without a humidity sensor, so it also catches a sensor that drops out or gives a wrong value. In
-practice Ta − Te on an icing coil rose from 4 to 9 K within 10 min and then to 12–13 K, with Tp falling from −3 to
-−13 °C.
+An earlier version also defrosted when Ta − Te (Te from the suction pressure, register 2132) stayed high, because a
+coil that ices up lets little air through. On the Amber Ta − Te also grows with the compressor frequency on a clean
+coil (about 3.5 K at 40 Hz, 7 K at 60 Hz and 10–13 K at 90 Hz), so a fixed limit defrosted clean coils at high
+frequency, and a limit that grows with the frequency needs tuning per unit. That route has been removed. Instead the
+interval reacts hard to a heavy defrost (see Interval), so a coil that iced up once is not left that long again.
 
 ### Firmware 1.18, defrost method 4
 
@@ -72,13 +70,13 @@ that OpenAmber started itself, like the Smart mode of the outdoor unit with 3341
 | Duration of last defrost | Next interval |
 | --- | --- |
 | up to 3 min (little ice) | +20 min, at most 120 min |
-| 3 to 5 min | unchanged |
-| longer than 5 min | −10 min |
-| up to the maximum defrost time (3278) | back to the minimum interval |
+| 3 to 4:30 min | unchanged |
+| longer than 4:30 min (heavy) | back to the minimum interval |
 
 The duration is the 2118 time of the forced defrost. It says a lot about the amount of ice: with camera images of the
-coil, a defrost without frost took 2:14–2:30, with light frost 2:45–3:30 and with clearly white frost 3:45–4:15.
-Longer than 5 min means more ice than with the heaviest frost seen then, so the interval was too long.
+coil, a defrost without frost took 2:14–2:30, with light frost 2:45–3:30, with clearly white frost 3:45–4:15 and on a
+coil that had iced shut 5:15–5:30. Longer than 4:30 means the interval was far too long, so it starts again at the
+minimum and then grows by 20 min per short defrost.
 
 The interval starts at the minimum interval (35 min, adjustable from 30 to 120 min) and is never shorter than 30 min.
 So the control defrosts more often in humid weather than in dry weather. A defrost that the outdoor unit started by
@@ -88,13 +86,15 @@ itself does not change the interval.
 
 With a humidity sensor OpenAmber counts how much ice grows: the difference between the vapour pressure of the outdoor
 air and the vapour pressure over ice at Tp (Pa), summed over the compressor time since the last defrost (Pa·h). If the
-coil is above the frost point or at/above 0 °C (then water condenses, not ice), nothing is added. When the counter
+coil is above the frost point or not below the **Ice counter Tp limit** (default −1 °C), nothing is added: Tp is
+measured at the coldest point of the coil, so just below 0 °C much of the fins is still above freezing and condensate
+drains off as water instead of freezing. When the counter
 reaches the **Ice counter threshold** (default 90 Pa·h), a defrost is started after the minimum
-interval. 0 turns the ice counter off; with a humidity sensor only the coil blocked route and the 4 hour emergency limit
-are left then.
+interval. 0 turns the ice counter off; with a humidity sensor only the 4 hour emergency limit is left then.
 
-The threshold adapts, like the interval: if an ice counter defrost (2118 time) takes up to 3 min, there was little ice
-and the threshold goes up by 10 Pa·h; if it takes longer than 5 min, it goes down by 10 Pa·h. The correction stays
+The threshold adapts, like the interval: if an ice counter defrost (2118 time) takes up to 2 min, the coil was clean
+and the threshold goes up by 30 Pa·h; up to 3 min there was little ice and it goes up by 10 Pa·h; longer than 4:30 min
+(heavy) it goes down by 10 Pa·h. The correction stays
 between −30 and +60 Pa·h around the configured threshold and is remembered over a restart. The sensor **Defrost
 drempel ijsteller actueel** (current ice counter threshold) shows the threshold that applies now. This way the control
 corrects itself when the humidity sensor reads too high: a sensor that gets wet or saturated stays at 99 % and lets
@@ -105,7 +105,11 @@ and a sensor with a cold battery often goes quiet at night). Only after that doe
 interval.
 
 If Tp stays above +1 °C for 10 min (with the compressor running or stopped, outside a defrost), the frost has melted
-and the counter goes back to 0.
+and the counter goes back to 0. The runtime since the last defrost goes back to 0 too, and again when the coil cools
+down below +1 °C, so the interval and the 4 hour emergency limit count from the moment the coil can ice up again. The
+outdoor unit's 30 min lock uses the same runtime, so after a melt OpenAmber also waits 30 min of compressor time
+before it requests a defrost (also a manual one); the coil is clean then anyway. Otherwise the runtime of a mild day would count as icing
+time, and the first cold minutes after it would start a defrost on a clean coil.
 
 The sensor **Defrost ijsgroei** (ice growth, Pa) shows the current vapour pressure difference (0 when not heating with
 the compressor); **Defrost ijsteller** (ice counter) is its integral, and **Defrost draaitijd sinds defrost** (runtime
@@ -160,6 +164,7 @@ The source is under **Defrost → General**, the other settings under **Defrost 
 | --- | --- | --- |
 | Outdoor humidity source (General) | None | A paired BLE sensor or Extern (a value from Home Assistant). |
 | Ice counter threshold | 90 Pa·h | Defrost as soon as this much ice growth has been counted (see Ice counter). 0 = off. |
+| Ice counter Tp limit | −1 °C | The ice counter only counts while Tp is below this (−3 to 0 °C). Lower it if the coil stays clean at this Tp. |
 
 The same page shows the current humidity and the ice counter. As long as no sensor is selected, the threshold and
 these values are greyed out and cannot be changed.

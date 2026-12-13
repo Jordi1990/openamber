@@ -603,7 +603,10 @@
     - lambda: |-
         // The heat pump is out of operation after a controlled stop; maintenance mode only runs on top of it.
         const char *stopped_text = nullptr;
-        if (id(service_mode_enabled).state || id(amber_ctrl).is_standby()) {
+        if (id(amber_ctrl).is_leaving_maintenance()) {
+          // After maintenance mode the heat pump re-initializes (3-way valve included) before it is back in standby.
+          stopped_text = oa_tr("Onderhoudsmodus wordt afgesloten...");
+        } else if (id(service_mode_enabled).state || id(amber_ctrl).is_standby()) {
           stopped_text = oa_tr("Warmtepomp gestopt");
         } else if (id(controlled_stop_active)) {
           stopped_text = oa_tr("Warmtepomp wordt gestopt...");
@@ -2207,9 +2210,10 @@
           apply(row);
           lv_obj_set_style_opa(row, enabled ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
         };
-        lv_obj_t *rows[3] = {
+        lv_obj_t *rows[4] = {
           id(set_custom_defrost_humidity_value_row),
           id(set_custom_defrost_ice_threshold_row),
+          id(set_custom_defrost_ice_max_tp_row),
           id(set_custom_defrost_ice_load_row)
         };
         for (lv_obj_t *row : rows)

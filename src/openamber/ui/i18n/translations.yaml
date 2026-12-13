@@ -70,6 +70,9 @@
 - nl: "Warmtepomp wordt gestopt..."
   de: "Wärmepumpe wird gestoppt..."
   en: "Stopping heat pump..."
+- nl: "Onderhoudsmodus wordt afgesloten..."
+  de: "Wartungsmodus wird beendet..."
+  en: "Leaving maintenance mode..."
 - key: t_verbinden_2
   nl: "Verbinden..."
   de: "Verbinde..."
@@ -2554,6 +2557,14 @@
   nl: "Ontdooien bij zoveel ijsaangroei (0 = uit)"
   de: "Abtauen bei so viel Eisansatz (0 = aus)"
   en: "Defrost at this much ice growth (0 = off)"
+- key: t_grens_tp_ijsteller
+  nl: "Grens Tp ijsteller"
+  de: "Tp-Grenze Eiszähler"
+  en: "Ice counter Tp limit"
+- key: t_ijsteller_telt_alleen_onder_deze_tp
+  nl: "IJsteller telt alleen als Tp hieronder komt"
+  de: "Eiszähler zählt nur, wenn Tp darunter liegt"
+  en: "Ice counter only counts with Tp below this"
 - key: t_ijsteller
   nl: "IJsteller"
   de: "Eiszähler"
@@ -2605,10 +2616,6 @@
   nl: "Interval"
   de: "Intervall"
   en: "Interval"
-- use: state
-  nl: "Spoel dicht"
-  de: "Verdampfer vereist"
-  en: "Coil blocked"
 - key: t_gekoppelde_bluetooth_sensor
   nl: "Bluetooth-sensor of extern"
   de: "Bluetooth-Sensor oder extern"
