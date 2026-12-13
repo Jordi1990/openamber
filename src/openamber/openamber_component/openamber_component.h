@@ -86,6 +86,8 @@ private:
   uint32_t ota_failure_count_ = 0;
   uint32_t resume_check_started_ms_ = 0;
   uint32_t standby_started_ms_ = 0;
+  // Set when maintenance mode ends: the heat pump re-initializes before it returns to standby.
+  bool leaving_maintenance_ = false;
   void EnterStandby();
   void SetThreeWayValve(ThreeWayValvePosition position);
   ThreeWayValvePosition GetThreeWayValvePosition();
@@ -150,6 +152,8 @@ public:
   bool is_ota_in_progress() const { return ota_in_progress_; }
   uint32_t get_ota_failure_count() const { return ota_failure_count_; }
   bool is_standby() const { return state_ == State::STANDBY; }
+  /// True from the end of maintenance mode until the heat pump is back in standby (re-initialization, about 1.5 min).
+  bool is_leaving_maintenance() const;
 #ifdef USE_HOST
   // Simulator only: drop all controller state as if the ESP restarted, while the units keep their state.
   void simulate_restart();
