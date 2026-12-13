@@ -281,3 +281,11 @@
   on_value:
     then:
       - script.execute: update_custom_defrost_humidity_ui
+      # Home page: humidity below the outdoor temperature, hidden without a value.
+      - lambda: |-
+          if (std::isnan(x)) {
+            lv_obj_add_flag(id(water_tc_outdoor_humidity_row), LV_OBJ_FLAG_HIDDEN);
+            return;
+          }
+          lv_label_set_text(id(header_outdoor_humidity), str_sprintf("%.0f%%", x).c_str());
+          lv_obj_clear_flag(id(water_tc_outdoor_humidity_row), LV_OBJ_FLAG_HIDDEN);

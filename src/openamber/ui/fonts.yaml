@@ -26,6 +26,7 @@
         - "\U000F0210"  # mdi-fan
         - "\U000F0438"  # mdi-radiator
         - "\U000F050F"  # mdi-thermometer
+        - "\U000F058E"  # mdi-water-percent (outdoor humidity, home page)
         - "\U000F06A1"  # mdi-home-outline
         - "\U000F0906"  # mdi-power-standby
         - "\U000F0902"  # mdi-power-off
