@@ -199,6 +199,9 @@
         if (tab_index == 9) {
           id(update_service_warnings_ui).execute();
         }
+        if (tab_index == 10) {
+          id(update_service_flow_calibration_ui).execute();
+        }
 
 - id: nav_select_tab
   mode: restart
@@ -589,7 +592,21 @@
   mode: restart
   then:
     - lambda: |-
-        if (id(flow_sensor_enabled).state) {
+        auto flow_source_idx = FlowSourceIndex();
+        if (lv_dropdown_get_selected(id(set_flow_source_dd)->obj) != flow_source_idx) {
+          lv_dropdown_set_selected(id(set_flow_source_dd)->obj, flow_source_idx);
+        }
+        // The pump curve needs a flow calibration first; until then it counts as no source.
+        const bool curve_missing = flow_source_idx == FLOW_SOURCE_PUMP_CURVE && !FlowCalibrationAvailable();
+        const char *flow_desc = curve_missing ? oa_tr("Nog geen flowkalibratie: start die via Service > Onderhoud")
+                                              : oa_tr("Voor debiet, thermisch vermogen en COP");
+        if (strcmp(lv_label_get_text(id(set_flow_source_desc)), flow_desc) != 0) {
+          lv_label_set_text(id(set_flow_source_desc), flow_desc);
+          lv_obj_send_event(id(set_flow_source_desc), lvgl::lv_update_event, nullptr);
+        }
+        lv_obj_set_style_text_color(id(set_flow_source_desc), lv_color_hex(curve_missing ? 0xB45309 : 0x6B7280), LV_PART_MAIN);
+        // Pulses per liter only matter for the external GPIO flow sensor.
+        if (flow_source_idx == FLOW_SOURCE_GPIO) {
           lvgl::LvglComponent::lv_obj_set_state_value(id(set_general_hardware_flow_sensor_calibration), LV_STATE_DISABLED, false);
           lv_obj_set_style_opa(id(set_general_hardware_flow_sensor_calibration), static_cast<uint8_t>(255.0f), LV_PART_MAIN);
         } else {
@@ -1389,6 +1406,39 @@
           lv_obj_send_event(id(service_deaeration_extended_btn_lbl), lvgl::lv_update_event, nullptr);
         }
 
+- id: update_service_flow_calibration_ui
+  mode: restart
+  then:
+    - lambda: |-
+        const bool running = id(amber_ctrl).is_flow_calibration_running();
+        const uint32_t duration_min = (id(amber_ctrl).get_flow_calibration_duration_seconds() + 30UL) / 60UL;
+        if (running) {
+          const uint32_t remaining = id(amber_ctrl).get_flow_calibration_remaining_seconds();
+          const int pct = id(amber_ctrl).get_flow_calibration_progress_percent();
+          lv_label_set_text(id(service_flow_cal_status_val), id(amber_ctrl).get_flow_calibration_phase_text(oa_tr).c_str());
+          lv_obj_set_style_text_color(id(service_flow_cal_status_val), lv_color_hex(0x166534), LV_PART_MAIN);
+          lv_label_set_text(id(service_flow_cal_time_val), str_sprintf(oa_tr("Nog %02lu:%02lu (%d%%)"), remaining / 60UL, remaining % 60UL, pct).c_str());
+          lv_obj_set_style_text_color(id(service_flow_cal_time_val), lv_color_hex(0x1F3B68), LV_PART_MAIN);
+          lv_bar_set_value(id(service_flow_cal_progress_bar), pct, LV_ANIM_ON);
+          lv_obj_set_style_bg_color(id(service_flow_cal_start_btn), lv_color_hex(0x1F3B68), LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(service_flow_cal_start_btn_lbl), lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+          lv_label_set_text(id(service_flow_cal_start_btn_lbl), oa_tr("Stoppen"));
+        } else {
+          lv_label_set_text(id(service_flow_cal_status_val), oa_tr("Inactief"));
+          lv_obj_set_style_text_color(id(service_flow_cal_status_val), lv_color_hex(0x6B7280), LV_PART_MAIN);
+          lv_label_set_text(id(service_flow_cal_time_val), oa_tr("Resterend: -"));
+          lv_obj_set_style_text_color(id(service_flow_cal_time_val), lv_color_hex(0x6B7280), LV_PART_MAIN);
+          lv_bar_set_value(id(service_flow_cal_progress_bar), 0, LV_ANIM_OFF);
+          lv_obj_set_style_bg_color(id(service_flow_cal_start_btn), lv_color_hex(0xE8ECF1), LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(service_flow_cal_start_btn_lbl), lv_color_hex(0x4B5563), LV_PART_MAIN);
+          lv_label_set_text(id(service_flow_cal_start_btn_lbl), str_sprintf(oa_tr("Starten (~%lu min)"), duration_min).c_str());
+        }
+        lv_label_set_text(id(service_flow_cal_result_val), FlowCalibrationResultText(oa_tr).c_str());
+        for (lv_obj_t *lbl : {id(service_flow_cal_status_val), id(service_flow_cal_time_val), id(service_flow_cal_start_btn_lbl),
+                              id(service_flow_cal_result_val)}) {
+          lv_obj_send_event(lbl, lvgl::lv_update_event, nullptr);
+        }
+
 - id: update_service_mode_ui
   mode: restart
   then:
@@ -1409,6 +1459,7 @@
           lvgl::LvglComponent::lv_obj_set_state_value(id(service_bottom_plate_heater_switch_ui), LV_STATE_CHECKED, (id(bottom_plate_heater_manual_switch).state));
           id(update_service_valve_ui).execute();
           id(update_service_deaeration_ui).execute();
+          id(update_service_flow_calibration_ui).execute();
           lv_label_set_text(id(service_p0_pwm_slider_value), str_sprintf("%.0f %%", id(pump_p0_current_pwm_sensor).state).c_str());
           lv_obj_send_event(id(service_p0_pwm_slider_value), lvgl::lv_update_event, nullptr);
           lv_label_set_text(id(service_fan_slider_value), str_sprintf("%.0f RPM", id(fan_speed_manual_number).state).c_str());
@@ -1445,7 +1496,11 @@
             lv_obj_add_flag(id(service_deaeration_lock_hint), LV_OBJ_FLAG_HIDDEN);
             lvgl::LvglComponent::lv_obj_set_state_value(id(service_deaeration_short_btn), LV_STATE_DISABLED, false);
             lvgl::LvglComponent::lv_obj_set_state_value(id(service_deaeration_extended_btn), LV_STATE_DISABLED, false);
+            lv_obj_add_flag(id(service_flow_cal_lock_hint), LV_OBJ_FLAG_HIDDEN);
+            lvgl::LvglComponent::lv_obj_set_state_value(id(service_flow_cal_start_btn), LV_STATE_DISABLED, false);
           } else {
+            lv_obj_remove_flag(id(service_flow_cal_lock_hint), LV_OBJ_FLAG_HIDDEN);
+            lvgl::LvglComponent::lv_obj_set_state_value(id(service_flow_cal_start_btn), LV_STATE_DISABLED, true);
             if (id(service_mode_enabled).state) {
               lv_obj_remove_flag(id(service_maintenance_lock_hint), LV_OBJ_FLAG_HIDDEN);
               lv_obj_remove_flag(id(service_deaeration_lock_hint), LV_OBJ_FLAG_HIDDEN);
@@ -1468,16 +1523,26 @@
         {
           // Manual control pages in the service overview are only usable in maintenance mode;
           // menu_tile_disabled_style greys the tile out.
-          lv_obj_t* maint_tabs[5] = {
+          lv_obj_t* maint_tabs[6] = {
             id(service_tab_deaeration),
+            id(service_tab_flow_calibration),
             id(service_tab_compressor),
             id(service_tab_pumps),
             id(service_tab_valve),
             id(service_tab_backup)
           };
           bool maint = id(service_mode_enabled).state && id(state_machine_state_main).state == "Maintenance";
+          // While the flow calibration runs it owns the pumps, the valves and the element: only its own page stays
+          // usable (to follow or stop it).
+          const bool flow_cal_running = id(amber_ctrl).is_flow_calibration_running();
           for (lv_obj_t *tab : maint_tabs) {
-            lvgl::LvglComponent::lv_obj_set_state_value(tab, LV_STATE_DISABLED, !maint);
+            const bool blocked = flow_cal_running && tab != id(service_tab_flow_calibration);
+            lvgl::LvglComponent::lv_obj_set_state_value(tab, LV_STATE_DISABLED, !maint || blocked);
+          }
+          if (maint) {
+            lv_obj_add_flag(id(service_maintenance_tools_hint), LV_OBJ_FLAG_HIDDEN);
+          } else {
+            lv_obj_remove_flag(id(service_maintenance_tools_hint), LV_OBJ_FLAG_HIDDEN);
           }
         }
 
@@ -1486,21 +1551,21 @@
   then:
     - lambda: |-
         if (!lv_obj_has_flag(id(page_home), LV_OBJ_FLAG_HIDDEN)) {
-          if (id(flow_sensor_enabled).state) {
+          if (FlowSourceEnabled()) {
             if (id(pump_p0_current_pwm_sensor).state > 0) {
-              if (isnan(id(water_flow_rate).state)) {
+              if (isnan(id(active_water_flow).state)) {
                 lv_label_set_text(id(tile_pump_state), str_sprintf("%.0f%%\n- l/u", id(pump_p0_current_pwm_sensor).state).c_str());
                 lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
               } else {
-                lv_label_set_text(id(tile_pump_state), str_sprintf("%.0f%%\n%.0f l/u", id(pump_p0_current_pwm_sensor).state, id(water_flow_rate).state * 60.0f).c_str());
+                lv_label_set_text(id(tile_pump_state), str_sprintf("%.0f%%\n%.0f l/u", id(pump_p0_current_pwm_sensor).state, id(active_water_flow).state * 60.0f).c_str());
                 lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
               }
             } else {
-              if (isnan(id(water_flow_rate).state)) {
+              if (isnan(id(active_water_flow).state)) {
                 lv_label_set_text(id(tile_pump_state), oa_tr("UIT\n- l/u"));
                 lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
               } else {
-                lv_label_set_text(id(tile_pump_state), str_sprintf(oa_tr("UIT\n%.0f l/u"), id(water_flow_rate).state * 60.0f).c_str());
+                lv_label_set_text(id(tile_pump_state), str_sprintf(oa_tr("UIT\n%.0f l/u"), id(active_water_flow).state * 60.0f).c_str());
                 lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
               }
             }
@@ -1520,7 +1585,7 @@
   then:
     - lambda: |-
         if (!lv_obj_has_flag(id(page_home), LV_OBJ_FLAG_HIDDEN)) {
-          if (!id(flow_sensor_enabled).state) {
+          if (!FlowSourceEnabled()) {
             lv_obj_add_flag(id(water_mode_efficiency_text), LV_OBJ_FLAG_HIDDEN);
           } else {
             if (id(state_machine_state_main).state == "DHW" && !isnan(id(cop_hour_dhw).state)) {

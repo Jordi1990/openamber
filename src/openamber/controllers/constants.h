@@ -216,6 +216,46 @@ static const uint32_t DEAERATION_EXTENDED_HIGH_SPEED_DURATION_S = 2 * 60;
 static const uint32_t DEAERATION_EXTENDED_LOW_SPEED_DURATION_S = 60;
 
 // ============================================================================
+// FLOW CALIBRATION ROUTINE
+// ============================================================================
+// The backup element (EE) sits between Tui and Tuo, so with the compressor off and the element on,
+// flow = P / (rho * c * (dT_on - dT_off)), where dT_off is Tuo - Tui with the pump only (sensor offset plus any
+// heat loss in the condenser). Both are measured per pump step, so the offset and the loss drop out.
+
+static const uint32_t FLOW_CAL_STEP_COUNT = 5;
+static const float FLOW_CAL_STEP_PWM[FLOW_CAL_STEP_COUNT] = {100.0f, 85.0f, 70.0f, 55.0f, 40.0f};
+static const uint32_t FLOW_CAL_PUMP_START_TIMEOUT_S = 2 * 60;
+static const uint32_t FLOW_CAL_CIRCULATION_S = 3 * 60;       // Mix the water before the first offset step
+static const uint32_t FLOW_CAL_OFFSET_SETTLE_S = 60;         // Pump only, per step
+static const uint32_t FLOW_CAL_OFFSET_MEASURE_S = 90;
+static const uint32_t FLOW_CAL_HEATER_SETTLE_S = 2 * 60;     // Element on, per step
+static const uint32_t FLOW_CAL_HEATER_MEASURE_S = 90;
+static const uint32_t FLOW_CAL_COOLDOWN_S = 60;              // Element off, pump runs on to carry the heat away
+// Minimum pump PWM: from FLOW_CAL_MIN_PWM_SEARCH_START_PCT upwards in steps until the flow switch reports flow.
+// The flow switch (1212) is read every 15 s, so each step waits long enough for a fresh reading.
+static const float FLOW_CAL_MIN_PWM_SEARCH_START_PCT = 40.0f;
+static const float FLOW_CAL_MIN_PWM_SEARCH_END_PCT = 70.0f;
+static const float FLOW_CAL_MIN_PWM_SEARCH_STEP_PCT = 5.0f;
+static const uint32_t FLOW_CAL_MIN_PWM_FIRST_STEP_S = 45;       // Long enough for the flow switch to drop out
+static const uint32_t FLOW_CAL_MIN_PWM_STEP_S = 30;
+static const float FLOW_CAL_MIN_PWM_MARGIN_PCT = 5.0f;          // Added before writing "Pomp P0 PID minimum PWM"
+static const float FLOW_CAL_PID_MIN_PWM_FLOOR_PCT = 20.0f;      // Lowest value of "Pomp P0 PID minimum PWM"
+static const uint32_t FLOW_CAL_MIN_PWM_SEARCH_ESTIMATE_S = 2 * 60;
+static const uint32_t FLOW_CAL_SAMPLE_INTERVAL_S = 15;       // Tuo/Tui are read every 15 s
+static const uint32_t FLOW_CAL_MIN_SAMPLES = 5;
+static const float FLOW_CAL_MIN_HEATER_DELTA_T_K = 0.3f;     // Smaller rise: flow too high to measure
+static const float FLOW_CAL_MAX_TUO_C = 55.0f;               // Abort above this supply temperature
+// Electrical power of the backup element (nominal 3 kW at 230 V). Used for "Stroomverbruik" and the flow calibration.
+static const float BACKUP_HEATER_POWER_W = 2600.0f;
+// Option indexes of flow_source_select ("Debietbron").
+static const uint8_t FLOW_SOURCE_NONE = 0;
+static const uint8_t FLOW_SOURCE_GPIO = 1;           // External pulse flow sensor on GPIO
+static const uint8_t FLOW_SOURCE_PUMP_CURVE = 2;     // Pump curve from the flow calibration
+static const uint8_t FLOW_SOURCE_PUMP_FEEDBACK = 3;  // Pump PWM feedback (1221), medium/low estimate
+// Same water constants as the "Thermisch vermogen" sensor: 998 kg/m3 * 4190 J/(kg K) / 60000 -> W per (L/min * K).
+static const float FLOW_CAL_W_PER_LPM_K = 998.0f * 4190.0f / 60000.0f;
+
+// ============================================================================
 // CUSTOM DEFROST
 // ============================================================================
 

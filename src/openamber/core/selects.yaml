@@ -257,3 +257,20 @@ select:
   on_value:
     then:
       - script.execute: update_outdoor_humidity_source
+
+# Source of the water flow used for thermal power and COP. Replaces the "Flow sensor aanwezig" switch.
+- platform: template
+  id: flow_source_select
+  name: "Debietbron"
+  optimistic: True
+  options:
+    - "Geen"
+    - "Externe flowsensor (GPIO)"
+    - "Pompcurve (flowkalibratie)"
+    - "Pompfeedback"
+  initial_option: "Geen"
+  restore_value: True
+  icon: "mdi:waves-arrow-right"
+  entity_category: config
+  web_server:
+    sorting_group_id: general_settings
