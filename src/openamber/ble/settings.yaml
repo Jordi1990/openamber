@@ -1,6 +1,5 @@
-# BLE UI: the room temperature source dropdown on the thermostat "Basis & Setpoints"
-# menu page and the Bluetooth page under Settings -> Connectiviteit. The outdoor humidity
-# source dropdown of the custom defrost is on that page itself and filled by ble_sensor_ui.h.
+# BLE UI: the Bluetooth page under Settings -> Connectiviteit. The source dropdowns are part of the
+# display UI (ui/sensor_source_ui.h); ble_sensor_ui.h names the paired sensors in them.
 lvgl:
   widgets:
     - obj:
@@ -9,30 +8,6 @@ lvgl:
           - menu:
               id: !extend settings_menu
               pages:
-                - id: !extend panel_thermostat_page_setpoint
-                  widgets:
-                    - obj:
-                        id: ble_source_row
-                        styles: setting_row_style
-                        scrollable: false
-                        widgets:
-                          - label: { text: "${t_ruimtetemperatuur_bron}", text_font: font_text_24, text_color: 0x1F2933, align: TOP_LEFT }
-                          - label: { text: "${t_bedrade_tr_sensor_of_gekoppelde_bluetoot}", text_font: font_text_20, text_color: 0x6B7280, align: TOP_LEFT, y: 32 }
-                          - dropdown:
-                              id: ble_source_dropdown
-                              width: 360
-                              height: 40
-                              align: TOP_RIGHT
-                              # Lifted and kept compact so it clears the description line below the title.
-                              y: -4
-                              symbol: "\U000F0140"
-                              # Options are rebuilt from the paired sensors (ble_sensor_ui.h).
-                              options: ["Tr (Bedraad)"]
-                              text_font: font_text_20
-                              dropdown_list: { text_font: font_text_20 }
-                              on_change:
-                                - lambda: ble_sensor_source_dropdown_changed();
-
                 - id: !extend panel_wifi
                   widgets:
                     - obj:

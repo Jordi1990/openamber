@@ -1,19 +1,16 @@
 # BLE thermometers without the Bluetooth hardware: the sensor logic (ble_sensor.h), its UI
 # (settings.yaml, ble_sensor_ui.h) and their entities. ble_package.yaml adds ESPHome's BLE
 # stack for the devices; the host simulator adds mock/ble_mock.yaml instead.
+# The paired sensors are extra options of the source selects of core (core/selects.yaml):
+# "BLE 1" to "BLE 3".
 packages:
   settings: !include settings.yaml
 
-binary_sensor:
-  # F13 is the wired Tr sensor only: with a BLE source an unplugged Tr is fine.
-  - id: !extend error_flag_f13
-    lambda: |-
-      if (id(thermostat_mode_select).current_option() != "Intern") return false;
-      if (ble_sensor_source_is_ble()) return false;
-      if (!id(inside_unit_status_1225_raw).has_state()) return false;
-      const uint16_t raw = (uint16_t) id(inside_unit_status_1225_raw).state;
-      return (raw & 0x0001) != 0;
+substitutions:
+  # Between Tr|Geen and Extern, at the indexes they had before Extern existed (stored by index).
+  sensor_source_package_options: [BLE 1, BLE 2, BLE 3]
 
+binary_sensor:
   # B01: BLE is the room temperature source but no reading arrived for the
   # fixed timeout (ble_sensor.h). Clears itself once readings return.
   - id: !extend error_flag_b01
@@ -34,6 +31,7 @@ esphome:
     - priority: 300
       then:
         - lambda: |-
+            sensor_source_label_hook = ble_sensor_source_label;
             ble_sensor_early_start(id(ble_enabled_switch).state);
     - priority: -100
       then:
@@ -55,15 +53,8 @@ interval:
           ble_sensor_update_ui();
 
 select:
-  # Tr is the wired sensor; "BLE n" uses paired slot n (ble_device_mac, _2, _3).
-  - platform: template
-    id: room_temperature_source_select
-    name: "Ruimtetemperatuur bron"
-    optimistic: true
-    options: [Tr, BLE 1, BLE 2, BLE 3]
-    initial_option: Tr
-    restore_value: true
-    entity_category: config
+  # "BLE n" uses paired slot n (ble_device_mac, _2, _3); the options come from sensor_source_package_options.
+  - id: !extend room_temperature_source_select
     on_value:
       then:
         - if:
@@ -76,20 +67,8 @@ select:
               - component.update: effective_room_temperature
               - component.update: effective_room_humidity
 
-  # Outdoor humidity for the custom defrost (frost point). "BLE n" publishes the
-  # humidity of paired slot n into outdoor_humidity; "Geen" leaves it empty. Only
-  # BLE sensors are supported. The option was "Extern" before; the value is stored
-  # by index, so a stored "Extern" comes back as "Geen".
-  - platform: template
-    id: outdoor_humidity_source_select
-    name: "Luchtvochtigheid buiten bron"
-    optimistic: true
-    options: [Geen, BLE 1, BLE 2, BLE 3]
-    initial_option: Geen
-    restore_value: true
-    entity_category: config
-    web_server:
-      sorting_group_id: custom_defrost
+  # "BLE n" publishes the humidity of paired slot n into outdoor_humidity.
+  - id: !extend outdoor_humidity_source_select
     on_value:
       then:
         - if:
@@ -226,18 +205,14 @@ globals:
     initial_value: 'NAN'
 
 sensor:
-  - platform: template
-    name: "Effectieve ruimtetemperatuur"
-    id: effective_room_temperature
-    unit_of_measurement: "°C"
-    device_class: temperature
-    state_class: measurement
-    accuracy_decimals: 1
-    update_interval: 10s
+  # Adds the BLE options; Extern and Tr as in core (core/sensors.yaml).
+  - id: !extend effective_room_temperature
     lambda: |-
       if (ble_sensor_source_is_ble()) {
         return ble_sensor_reading_fresh() ? id(ble_temp_value) : NAN;
       }
+      if (id(room_temperature_source_select).current_option() == "Extern")
+        return id(external_room_temperature).state;
       return id(room_temperature).state;
 
   - platform: template

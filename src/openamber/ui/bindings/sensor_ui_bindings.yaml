@@ -152,7 +152,7 @@
           id(update_water_mode_temperature_display).execute();
           id(update_service_diag_summary_ui).execute();
 
-- id: !extend ${room_temperature_source}
+- id: !extend effective_room_temperature
   on_value:
     then:
       - lambda: |-

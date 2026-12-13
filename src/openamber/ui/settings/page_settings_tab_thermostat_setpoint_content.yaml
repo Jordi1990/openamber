@@ -29,6 +29,28 @@
                   if (val == 0) id(thermostat_mode_select).make_call().set_option("Intern").perform();
                   else id(thermostat_mode_select).make_call().set_option("Extern").perform();
 
+# Room temperature source (room_temperature_source_select); the options are filled by sensor_source_ui.h.
+- obj:
+    id: room_temperature_source_row
+    styles: setting_row_style
+    scrollable: false
+    widgets:
+      - label: { text: "${t_ruimtetemperatuur_bron}", text_font: font_text_24, text_color: 0x1F2933, align: TOP_LEFT }
+      - label: { text: "${t_bedrade_tr_sensor_of_gekoppelde_bluetoot}", text_font: font_text_20, text_color: 0x6B7280, align: TOP_LEFT, y: 32 }
+      - dropdown:
+          id: room_temperature_source_dd
+          width: 360
+          height: 40
+          align: TOP_RIGHT
+          # Lifted and kept compact so it clears the description line below the title.
+          y: -4
+          symbol: "\U000F0140"
+          options: ["Tr (Bedraad)"]
+          text_font: font_text_20
+          dropdown_list: { text_font: font_text_20 }
+          on_change:
+            - lambda: sensor_source_room_dropdown_changed();
+
 - obj:
     id: thermostat_row_default_heat
     styles: setting_row_style

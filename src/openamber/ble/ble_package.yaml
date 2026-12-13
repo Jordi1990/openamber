@@ -4,9 +4,7 @@ packages:
 # ESPHome's native BLE stack (Bluedroid). It stays off until the Bluetooth
 # switch (Settings -> Connectiviteit -> Bluetooth) is turned on;
 # ble_sensor_update() enables and disables it.
-# A device that includes this package also sets the substitution
-# room_temperature_source to effective_room_temperature. Options for its
-# Bluetooth controller are in the device file.
+# Options for its Bluetooth controller are in the device file.
 esp32_ble:
   enable_on_boot: false
   # Scan only: no GATT connections. Keep Bluedroid's allocations in PSRAM.

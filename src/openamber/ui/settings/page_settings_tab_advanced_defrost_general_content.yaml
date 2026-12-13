@@ -68,9 +68,9 @@
                 widgets:
                   - label: { text: "\U000F0415", styles: setting_step_icon_style }
 
-# The source dropdown is filled by the BLE package (ble_sensor_ui.h). Without BLE, or with
-# Bluetooth off or no paired sensor, it shows "Geen sensor beschikbaar" and the rows below
-# on the Luchtvochtigheid page are disabled (update_custom_defrost_humidity_ui). Hidden in mode Buitenunit.
+# Outdoor humidity source (outdoor_humidity_source_select); the options are filled by sensor_source_ui.h.
+# The rows on the Luchtvochtigheid page are disabled until a source is chosen
+# (update_custom_defrost_humidity_ui). Hidden in mode Buitenunit.
 - obj:
     id: set_custom_defrost_humidity_source_row
     styles: setting_row_style
@@ -85,7 +85,8 @@
           align: TOP_RIGHT
           y: -4
           symbol: "\U000F0140"
-          options:
-            - "${t_geen_sensor_beschikbaar}"
+          options: ["-"]
           text_font: font_text_20
           dropdown_list: { text_font: font_text_20 }
+          on_change:
+            - lambda: sensor_source_humidity_dropdown_changed();

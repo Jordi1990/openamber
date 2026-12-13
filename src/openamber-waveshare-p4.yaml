@@ -1,6 +1,5 @@
 substitutions:
   device_model: waveshare-p4-7-1024x600
-  room_temperature_source: effective_room_temperature
 
 packages:
  - !include openamber/core/openamber.yaml

@@ -162,7 +162,7 @@ The source is under **Defrost → General**, the other settings under **Defrost 
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| Outdoor humidity source (General) | None | A paired BLE sensor. Without Bluetooth or a paired sensor this shows "No sensor available". |
+| Outdoor humidity source (General) | None | A paired BLE sensor or Extern (a value from Home Assistant). |
 | Ice counter threshold | 90 Pa·h | Defrost as soon as this much ice growth has been counted (see Ice counter). 0 = off. |
 | Ice counter Tp limit | −1 °C | The ice counter only counts while Tp is below this (−3 to 0 °C). Lower it if the coil stays clean at this Tp. |
 
@@ -170,7 +170,8 @@ The same page shows the current humidity and the ice counter. As long as no sens
 these values are greyed out and cannot be changed.
 
 There is no separate switch: the control works as soon as there is a valid humidity. Without a valid value (no sensor
-selected, or no reading from the BLE sensor in the last 10 min and no held value from the last 6 hours) the humidity
+selected, no reading from the BLE sensor in the last 10 min and no held value from the last 6 hours, or no
+external value yet) the humidity
 is not used and the control works as without a sensor (with the adaptive interval).
 
 ### Bluetooth sensor (Waveshare displays)
@@ -182,6 +183,19 @@ is not used and the control works as without a sensor (with the adaptive interva
 
 OpenAmber then puts the humidity of that sensor in `outdoor_humidity`. When the sensor is unpaired or Bluetooth is
 turned off, the source falls back to None.
+
+### Sensor from Home Assistant (Waveshare displays)
+
+1. Select **Extern** under **Defrost → General → Outdoor humidity source** (or in Home Assistant with the select
+   "Luchtvochtigheid buiten bron").
+2. In Home Assistant, fill the number **Luchtvochtigheid buiten extern** of the OpenAmber device with the value of
+   your humidity sensor, using an automation that calls `number.set_value`. Let it send on every change of the
+   sensor and also every few minutes (a time pattern trigger). OpenAmber does not keep the value over a restart, and
+   when only OpenAmber restarts, a sensor that does not change sends nothing; the periodic trigger fills the value
+   again. Sending when Home Assistant starts is a useful extra trigger, but does not cover a restart of OpenAmber.
+
+OpenAmber uses the last value it received. After a restart there is no value until Home Assistant sends one. The room
+temperature works the same way: source **Extern** and the number **Ruimtetemperatuur extern**.
 
 ### Placement
 
