@@ -8,12 +8,12 @@ sensor:
   unit_of_measurement: W
   entity_category: diagnostic
   lambda: |-
-      if (!id(flow_sensor_enabled).state)
+      if (!FlowSourceEnabled())
       {
         return 0.0;
       }
 
-      float qv = id(water_flow_rate).state / 60 / 1000;
+      float qv = id(active_water_flow).state / 60 / 1000;
       float dT = id(heat_exchanger_delta_t).state;
       float pw = qv * dT * 998 * 4190;
       return pw;
@@ -80,7 +80,7 @@ sensor:
     }
 
     if (id(backup_heater_active_sensor).state)
-      p += 2600.0f;
+      p += BACKUP_HEATER_POWER_W;
 
     if (id(crankcase_heater_active_sensor).state)
       p += 30.0f;
@@ -100,7 +100,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!id(flow_sensor_enabled).state) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(heat_demand_active_sensor).state) return 0.0f;
@@ -115,7 +116,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!id(flow_sensor_enabled).state) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(heat_demand_active_sensor).state) return 0.0f;
@@ -131,7 +133,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!id(flow_sensor_enabled).state) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(cool_demand_active_sensor).state) return 0.0f;
@@ -146,7 +149,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!id(flow_sensor_enabled).state) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(cool_demand_active_sensor).state) return 0.0f;
@@ -162,7 +166,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!id(flow_sensor_enabled).state) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (!id(dhw_active).state) return 0.0f;
     return fabsf(id(thermal_power).state);
@@ -176,7 +181,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!id(flow_sensor_enabled).state) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (!id(dhw_active).state) return 0.0f;
     return id(estimated_power_usage).state;
@@ -787,3 +793,17 @@ sensor:
   device_class: humidity
   web_server:
     sorting_group_id: custom_defrost
+
+# Flow from the selected source ("Debietbron"): external GPIO flow sensor, pump curve from the flow calibration or
+# pump feedback. Used for thermal power and COP.
+- platform: template
+  id: active_water_flow
+  name: "Debiet"
+  unit_of_measurement: "L/min"
+  device_class: volume_flow_rate
+  accuracy_decimals: 1
+  state_class: measurement
+  update_interval: 5s
+  lambda: 'return ActiveFlowLpm();'
+  web_server:
+    sorting_group_id: overview

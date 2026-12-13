@@ -454,7 +454,9 @@ binary_sensor:
     name: "Pomp P0 actief"
     lambda: |-
       if (!id(pump_p0_relay_switch).state || id(mock_pump_flow_missing).state) return false;
-      return id(pump_control_pwm_number).state < 995.0f;
+      // mock_flow_switch_min_pwm: lowest duty cycle (%) at which the simulated flow switch makes.
+      const float duty = (1000.0f - id(pump_control_pwm_number).state) / 10.0f;
+      return id(pump_control_pwm_number).state < 995.0f && duty >= id(mock_flow_switch_min_pwm).state;
   - platform: template
     id: pump_p1_active
     name: "Pomp P1"
@@ -483,6 +485,14 @@ binary_sensor:
     name: "SG Ready B actief"
 
 number:
+  - platform: template
+    id: mock_flow_switch_min_pwm
+    # Simulator only: the flow switch reports flow from this pump P0 duty cycle (%) up.
+    optimistic: true
+    min_value: 0
+    max_value: 100
+    step: 1
+    initial_value: 0
   - platform: template
     id: mock_update_progress
     # Simulator only: the download progress (%) the update entity publishes while installing.

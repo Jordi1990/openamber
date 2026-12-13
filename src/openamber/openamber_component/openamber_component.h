@@ -28,6 +28,7 @@ class HeatCoolController;
 class PumpController;
 class CompressorController;
 class DeaerationRoutine;
+class FlowCalibrationRoutine;
 class CustomDefrostController;
 class MixingValveActuator;
 enum ThreeWayValvePosition
@@ -61,6 +62,7 @@ private:
   PumpController *pump_controller_;
   CompressorController *compressor_controller_;
   DeaerationRoutine *deaeration_routine_;
+  FlowCalibrationRoutine *flow_calibration_routine_;
   CustomDefrostController *custom_defrost_controller_;
   MixingValveActuator *mixing_valve_zone1_;
   MixingValveActuator *mixing_valve_zone2_;
@@ -84,6 +86,7 @@ private:
   uint32_t ota_failure_count_ = 0;
   uint32_t resume_check_started_ms_ = 0;
   uint32_t standby_started_ms_ = 0;
+  void StopFlowCalibrationForOta();
   // Set when maintenance mode ends: the heat pump re-initializes before it returns to standby.
   bool leaving_maintenance_ = false;
   void EnterStandby();
@@ -135,6 +138,13 @@ public:
   uint32_t get_deaeration_remaining_seconds() const;
   std::string get_deaeration_phase_text() const;
   uint32_t get_deaeration_duration_seconds(bool extended) const;
+  void start_flow_calibration_routine();
+  void stop_flow_calibration_routine();
+  bool is_flow_calibration_running() const;
+  uint32_t get_flow_calibration_remaining_seconds() const;
+  int get_flow_calibration_progress_percent() const;
+  std::string get_flow_calibration_phase_text(const char *(*tr)(const char *) = nullptr) const;
+  uint32_t get_flow_calibration_duration_seconds() const;
 
   // Live update support
   void on_ota_started();

@@ -1598,22 +1598,14 @@
   nl: "Analytics ID"
   de: "Analytics-ID"
   en: "Analytics ID"
-- key: t_flow_sensor_aanwezig
-  nl: "Flow sensor aanwezig"
-  de: "Durchflusssensor vorhanden"
-  en: "Flow sensor present"
-- key: t_gebruik_de_flowsensor_voor_flow_en_energ
-  nl: "Gebruik de flowsensor voor flow en energie-berekeningen"
-  de: "Durchflusssensor für Durchfluss- und Energieberechnung nutzen"
-  en: "Use the flow sensor for flow and energy calculations"
 - key: t_flow_sensor_kalibratie
-  nl: "Flow sensor kalibratie"
-  de: "Kalibrierung Durchflusssensor"
-  en: "Flow sensor calibration"
+  nl: "Kalibratie externe flowsensor"
+  de: "Kalibrierung externer Durchflusssensor"
+  en: "External flow sensor calibration"
 - key: t_aantal_pulses_per_liter_voor_de_flowsens
-  nl: "Aantal pulses per liter voor de flowsensor"
-  de: "Impulse pro Liter des Durchflusssensors"
-  en: "Number of pulses per litre for the flow sensor"
+  nl: "Pulsen per liter, alleen bij debietbron GPIO"
+  de: "Impulse pro Liter, nur bei Durchflussquelle GPIO"
+  en: "Pulses per litre, only with flow source GPIO"
 - key: t_mengventiel_zone_1_3
   nl: "Mengventiel Zone 1"
   de: "Mischer Zone 1"
@@ -2382,11 +2374,13 @@
   nl: "Herstel"
   de: "Erholung"
   en: "Recovery"
-- use: state
+- key: t_geen
+  use: state
   nl: "Geen"
   de: "Keine"
   en: "None"
-- use: state
+- key: t_onderhoud
+  use: state
   nl: "Onderhoud"
   de: "Wartung"
   en: "Maintenance"
@@ -2668,3 +2662,83 @@
   nl: "Beveiliging"
   de: "Schutz"
   en: "Protection"
+- key: t_flowkalibratie
+  nl: "Flowkalibratie"
+  de: "Durchflusskalibrierung"
+  en: "Flow calibration"
+- key: t_meet_het_debiet_per_pompstand_met_het_ba
+  nl: "Meet het debiet per pompstand met het backup-element (compressor uit)."
+  de: "Misst den Durchfluss je Pumpenstufe mit dem Heizstab (Kompressor aus)."
+  en: "Measures the flow per pump speed with the backup element (compressor off)."
+- key: t_flowkalibratie_is_alleen_beschikbaar_in
+  nl: "Flowkalibratie is alleen beschikbaar in onderhoudsmodus."
+  de: "Die Durchflusskalibrierung ist nur im Wartungsmodus verfügbar."
+  en: "Flow calibration is only available in maintenance mode."
+- key: t_starten
+  nl: "Starten"
+  de: "Starten"
+  en: "Start"
+- nl: "Starten (~%lu min)"
+  de: "Starten (~%lu Min.)"
+  en: "Start (~%lu min)"
+- nl: "Flowkalibratie: pomp starten..."
+  de: "Durchflusskalibrierung: Pumpe startet..."
+  en: "Flow calibration: starting pump..."
+- nl: "Flowkalibratie: rondpompen"
+  de: "Durchflusskalibrierung: Umwälzen"
+  en: "Flow calibration: circulating"
+- nl: "Flowkalibratie: minimum PWM %.0f%%"
+  de: "Durchflusskalibrierung: minimale PWM %.0f%%"
+  en: "Flow calibration: minimum PWM %.0f%%"
+- nl: "Flowkalibratie: offset %.0f%% (%u/%u)"
+  de: "Durchflusskalibrierung: Offset %.0f%% (%u/%u)"
+  en: "Flow calibration: offset %.0f%% (%u/%u)"
+- nl: "Flowkalibratie: element %.0f%% (%u/%u)"
+  de: "Durchflusskalibrierung: Heizstab %.0f%% (%u/%u)"
+  en: "Flow calibration: element %.0f%% (%u/%u)"
+- nl: "Flowkalibratie: pomp nadraaien"
+  de: "Durchflusskalibrierung: Pumpennachlauf"
+  en: "Flow calibration: pump run-on"
+- nl: "Afgebroken: geen flow"
+  de: "Abgebrochen: kein Durchfluss"
+  en: "Aborted: no flow"
+- nl: "Afgebroken: foutmelding actief"
+  de: "Abgebrochen: Fehlermeldung aktiv"
+  en: "Aborted: error active"
+- nl: "Afgebroken"
+  de: "Abgebrochen"
+  en: "Aborted"
+- nl: "Mislukt: geen geldige stap"
+  de: "Fehlgeschlagen: kein gültiger Schritt"
+  en: "Failed: no valid step"
+- key: t_laatste_resultaat
+  nl: "Laatste resultaat"
+  de: "Letztes Ergebnis"
+  en: "Last result"
+- key: t_zet_eerst_de_onderhoudsmodus_aan_via_alg
+  nl: "Zet eerst de onderhoudsmodus aan via Algemeen."
+  de: "Zuerst den Wartungsmodus unter Allgemein einschalten."
+  en: "Turn on maintenance mode under General first."
+- key: t_debietbron
+  nl: "Debietbron"
+  de: "Durchflussquelle"
+  en: "Flow source"
+- key: t_voor_debiet_thermisch_vermogen_en_cop
+  nl: "Voor debiet, thermisch vermogen en COP"
+  de: "Für Durchfluss, thermische Leistung und COP"
+  en: "For flow, thermal power and COP"
+- key: t_externe_flowsensor_gpio
+  nl: "Externe flowsensor (GPIO)"
+  de: "Externer Durchflusssensor (GPIO)"
+  en: "External flow sensor (GPIO)"
+- key: t_pompcurve_flowkalibratie
+  nl: "Pompcurve (flowkalibratie)"
+  de: "Pumpenkennlinie (Durchflusskalibrierung)"
+  en: "Pump curve (flow calibration)"
+- key: t_pompfeedback
+  nl: "Pompfeedback"
+  de: "Pumpen-Rückmeldung"
+  en: "Pump feedback"
+- nl: "Nog geen flowkalibratie: start die via Service > Onderhoud"
+  de: "Noch keine Durchflusskalibrierung: über Service > Wartung starten"
+  en: "No flow calibration yet: start it via Service > Maintenance"

@@ -1473,7 +1473,8 @@ number:
   set_action:
     - if:
         condition:
-          lambda: 'return id(amber_ctrl).is_maintenance_state();'
+          # The flow calibration owns the pump speed while it runs; a manual write would mislabel its PWM step.
+          lambda: 'return id(amber_ctrl).is_maintenance_state() && !id(amber_ctrl).is_flow_calibration_running();'
         then:
           - number.set:
               id: pump_control_pwm_number
