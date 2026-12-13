@@ -100,7 +100,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!FlowSourceEnabled()) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(heat_demand_active_sensor).state) return 0.0f;
@@ -115,7 +116,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!FlowSourceEnabled()) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(heat_demand_active_sensor).state) return 0.0f;
@@ -131,7 +133,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!FlowSourceEnabled()) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(cool_demand_active_sensor).state) return 0.0f;
@@ -146,7 +149,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!FlowSourceEnabled()) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(cool_demand_active_sensor).state) return 0.0f;
@@ -162,7 +166,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!FlowSourceEnabled()) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (!id(dhw_active).state) return 0.0f;
     return fabsf(id(thermal_power).state);
@@ -176,7 +181,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!FlowSourceEnabled()) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (!id(dhw_active).state) return 0.0f;
     return id(estimated_power_usage).state;
