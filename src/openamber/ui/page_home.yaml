@@ -297,7 +297,7 @@ obj:
                     id: water_tc_panel
                     align: BOTTOM_MID
                     x: 0
-                    y: -14
+                    y: -8
                     width: 640
                     height: SIZE_CONTENT
                     scrollbar_mode: "OFF"
@@ -459,49 +459,104 @@ obj:
                           pad_all: 0
                           layout:
                             type: FLEX
-                            flex_flow: ROW
-                            flex_align_cross: CENTER
-                            pad_column: 10
+                            flex_flow: COLUMN
+                            flex_align_cross: START
+                            pad_row: 2
                           widgets:
                             - obj:
-                                id: water_tc_outdoor_icon_ring
-                                width: 34
-                                height: 34
-                                bg_color: 0xFFFFFF
-                                bg_opa: 100%
-                                radius: 17
-                                border_width: 2
-                                border_color: 0x0072CE
-                                border_opa: 100%
-                                pad_all: 0
-                                widgets:
-                                  - label:
-                                      id: water_tc_outdoor_icon
-                                      text: "\U000F050F"
-                                      text_color: 0x0072CE
-                                      text_font: font_mdi_24
-                                      align: CENTER
-                            - obj:
-                                id: water_tc_outdoor_text_col
+                                id: water_tc_outdoor_temp_row
                                 width: SIZE_CONTENT
                                 height: SIZE_CONTENT
+                                scrollbar_mode: "OFF"
+                                scrollable: false
                                 bg_opa: 0%
                                 border_opa: 0%
                                 pad_all: 0
                                 layout:
                                   type: FLEX
-                                  flex_flow: COLUMN
-                                  flex_align_cross: START
-                                  pad_row: 2
+                                  flex_flow: ROW
+                                  flex_align_cross: CENTER
+                                  pad_column: 10
                                 widgets:
+                                  - obj:
+                                      id: water_tc_outdoor_icon_ring
+                                      width: 34
+                                      height: 34
+                                      bg_color: 0xFFFFFF
+                                      bg_opa: 100%
+                                      radius: 17
+                                      border_width: 2
+                                      border_color: 0x0072CE
+                                      border_opa: 100%
+                                      pad_all: 0
+                                      widgets:
+                                        - label:
+                                            id: water_tc_outdoor_icon
+                                            text: "\U000F050F"
+                                            text_color: 0x0072CE
+                                            text_font: font_mdi_24
+                                            align: CENTER
+                                  - obj:
+                                      id: water_tc_outdoor_text_col
+                                      width: SIZE_CONTENT
+                                      height: SIZE_CONTENT
+                                      bg_opa: 0%
+                                      border_opa: 0%
+                                      pad_all: 0
+                                      layout:
+                                        type: FLEX
+                                        flex_flow: COLUMN
+                                        flex_align_cross: START
+                                        pad_row: 2
+                                      widgets:
+                                        - label:
+                                            id: water_tc_outdoor_label
+                                            text: "${t_buiten}"
+                                            text_color: 0x1F2933
+                                            text_font: font_text_20
+                                        - label:
+                                            id: header_outdoor
+                                            text: "-.-°C"
+                                            text_color: 0x0072CE
+                                            text_font: font_text_24
+                            # Outdoor humidity (outdoor_humidity) below the temperature, only shown while it has a value.
+                            - obj:
+                                id: water_tc_outdoor_humidity_row
+                                hidden: true
+                                width: SIZE_CONTENT
+                                height: SIZE_CONTENT
+                                scrollbar_mode: "OFF"
+                                scrollable: false
+                                bg_opa: 0%
+                                border_opa: 0%
+                                pad_all: 0
+                                layout:
+                                  type: FLEX
+                                  flex_flow: ROW
+                                  flex_align_cross: CENTER
+                                  pad_column: 10
+                                widgets:
+                                  - obj:
+                                      id: water_tc_outdoor_humidity_icon_ring
+                                      width: 34
+                                      height: 34
+                                      bg_color: 0xFFFFFF
+                                      bg_opa: 100%
+                                      radius: 17
+                                      border_width: 2
+                                      border_color: 0x0072CE
+                                      border_opa: 100%
+                                      pad_all: 0
+                                      widgets:
+                                        - label:
+                                            id: water_tc_outdoor_humidity_icon
+                                            text: "\U000F058E"
+                                            text_color: 0x0072CE
+                                            text_font: font_mdi_24
+                                            align: CENTER
                                   - label:
-                                      id: water_tc_outdoor_label
-                                      text: "${t_buiten}"
-                                      text_color: 0x1F2933
-                                      text_font: font_text_20
-                                  - label:
-                                      id: header_outdoor
-                                      text: "-.-°C"
+                                      id: header_outdoor_humidity
+                                      text: "-%"
                                       text_color: 0x0072CE
                                       text_font: font_text_24
 
