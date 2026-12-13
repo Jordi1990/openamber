@@ -85,7 +85,7 @@ def test_pump_curve_without_calibration_counts_as_no_source(clean_system):
     openamber = clean_system
     openamber.advance_time(seconds=20, step_s=5)
     openamber.step(ms=50)
-    if openamber.get_entity("pump_p0_pid_min_pwm") == 39:
+    if openamber.get_entity("pump_p0_pid_min_pwm") == 55:
         pytest.skip("A flow calibration already ran in this simulator session")
     try:
         openamber.set_select("flow_source_select", "Pompcurve (flowkalibratie)")
@@ -118,7 +118,7 @@ def test_flow_calibration_full_run(clean_system):
             heater_seen["cooldown"] = True
         return not calibration_running(openamber)
 
-    openamber.set_number("mock_flow_switch_min_pwm", 33)
+    openamber.set_number("mock_flow_switch_min_pwm", 47)
     try:
         finished = run_with_physics(openamber, seconds=2 * 3600, stop_when=done)
     finally:
@@ -135,10 +135,11 @@ def test_flow_calibration_full_run(clean_system):
     open_flow_calibration_page(openamber)
     result = openamber.get_label("service_flow_cal_result_val")
     assert result.startswith("100%: 24.0"), result
-    assert "40%: 6.0" in result, result
-    # The simulated flow switch makes from 33 %: the search (20, 22, ...) finds 34 %, the PID minimum gets +5.
-    assert "\nMin. PWM 34% (P0 PID min. 39%)" in result, result
-    assert openamber.get_entity("pump_p0_pid_min_pwm") == 39
+    assert "55%: 10.5 | 40%: - L/min" in result, result
+    # The simulated flow switch makes from 47 %: the search (40, 45, 50) finds 50 %, the PID minimum gets +5.
+    # The 40 % step is below it and skipped.
+    assert "\nMin. PWM 50% (P0 PID min. 55%)" in result, result
+    assert openamber.get_entity("pump_p0_pid_min_pwm") == 55
 
     openamber.advance_time(seconds=65, step_s=5)
     openamber.step(ms=50)
@@ -181,8 +182,15 @@ def test_flow_calibration_flow_loss_switches_element_off(clean_system):
 
 
 def test_leaving_maintenance_stops_flow_calibration(clean_system):
+    """Also: an enabled mixing valve is fully open during the calibration and closed again afterwards."""
     openamber = clean_system
+    openamber.set_switch("mixing_valve_zone1_enabled", True)
+    openamber.set_number("mixing_valve_zone1_min_position", 10)
+    openamber.set_number("mixing_valve_zone1_max_position", 90)
     start_calibration(openamber)
+    assert openamber.get_entity("mixing_valve_zone1_output") == 90
+    assert openamber.get_entity("three_way_valve_heat_cool_switch") is True
+    assert openamber.get_entity("three_way_valve_dhw_switch") is False
 
     reached = run_with_physics(
         openamber, seconds=3600,
@@ -192,6 +200,10 @@ def test_leaving_maintenance_stops_flow_calibration(clean_system):
     leave_maintenance(openamber, resume=False)
     assert not calibration_running(openamber)
     assert openamber.get_entity("backup_heater_element_relay") is False
+    # Stopping closes it to the minimum; after maintenance the normal control closes it fully.
+    assert openamber.get_entity("mixing_valve_zone1_output") in (0, 10)
+    openamber.set_number("mixing_valve_zone1_min_position", 0)
+    openamber.set_number("mixing_valve_zone1_max_position", 100)
     openamber.press_button("controlled_stop_resume_button")
     openamber.step(ms=50)
     assert advance_until_state(openamber, "state_machine_state_main", "Heat/Cool", max_s=300, step=5)
@@ -229,6 +241,11 @@ def test_flow_calibration_from_service_screen(clean_system):
     openamber.advance_time(seconds=10, step_s=5)
     openamber.step(ms=100)
     assert openamber.get_label("service_flow_cal_status_val").startswith("Flowkalibratie")
+    # The countdown also moves within a phase (circulating takes minutes).
+    time_before = openamber.get_label("service_flow_cal_time_val")
+    openamber.advance_time(seconds=20, step_s=5)
+    openamber.step(ms=100)
+    assert openamber.get_label("service_flow_cal_time_val") != time_before
 
     assert openamber.click("service_flow_cal_start_btn")
     openamber.step(ms=100)

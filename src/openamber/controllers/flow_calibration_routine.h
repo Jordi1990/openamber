@@ -32,7 +32,7 @@ inline float FlowCalibrationPidMinPwm(float min_pwm)
 {
   const float max_pwm = id(pump_p0_pid_max_pwm).state;
   const float target = std::ceil(min_pwm + FLOW_CAL_MIN_PWM_MARGIN_PCT);
-  return std::max(FLOW_CAL_MIN_PWM_SEARCH_START_PCT, std::min(std::isfinite(max_pwm) ? max_pwm : 100.0f, target));
+  return std::max(FLOW_CAL_PID_MIN_PWM_FLOOR_PCT, std::min(std::isfinite(max_pwm) ? max_pwm : 100.0f, target));
 }
 
 enum class FlowCalibrationState
@@ -74,6 +74,7 @@ private:
   float heater_dt_[FLOW_CAL_STEP_COUNT];
   float flow_lpm_[FLOW_CAL_STEP_COUNT];
   float search_pwm_ = 0.0f;
+  uint32_t search_started_ms_ = 0;
   float min_pwm_found_ = NAN;
 
   // ── Outputs ────────────────────────────────────────────────────────────────
@@ -108,6 +109,7 @@ private:
     const bool valve_already_on_cv = id(three_way_valve_heat_cool_switch).state && !id(three_way_valve_dhw_switch).state;
     id(three_way_valve_dhw_switch).turn_off();
     id(three_way_valve_heat_cool_switch).turn_on();
+    SetMixingValves(true);
     if (valve_already_on_cv)
     {
       StartZonePumps();
@@ -115,6 +117,22 @@ private:
     else
     {
       zone_pumps_wait_started_ms_ = App.get_loop_component_start_time();
+    }
+  }
+
+  /// Mixing valves (zone 1/2, when enabled) fully open during the calibration, as in heating with one zone
+  /// asking for heat; back to their minimum position afterwards. Maintenance mode does not drive them otherwise.
+  void SetMixingValves(bool open)
+  {
+    if (id(mixing_valve_zone1_enabled).state)
+    {
+      const float value = std::round(open ? id(mixing_valve_zone1_max_position).state : id(mixing_valve_zone1_min_position).state);
+      id(mixing_valve_zone1_output).make_call().set_value(value).perform();
+    }
+    if (id(mixing_valve_zone2_enabled).state)
+    {
+      const float value = std::round(open ? id(mixing_valve_zone2_max_position).state : id(mixing_valve_zone2_min_position).state);
+      id(mixing_valve_zone2_output).make_call().set_value(value).perform();
     }
   }
 
@@ -148,6 +166,7 @@ private:
     zone_pumps_wait_started_ms_ = 0;
     SetPwmDutyCycle(0);
     id(pump_p0_relay_switch).turn_off();
+    SetMixingValves(false);
     if (id(pump_p1_enabled).state)
     {
       id(pump_p1_relay_switch).turn_off();
@@ -384,19 +403,85 @@ public:
            FLOW_CAL_COOLDOWN_S;
   }
 
+  /// Number of PWM steps from `from` on that will run: all of them while the minimum PWM is still unknown, otherwise
+  /// the steps at or above it.
+  uint32_t StepsExpected(uint32_t from) const
+  {
+    uint32_t count = 0;
+    for (uint32_t i = from; i < FLOW_CAL_STEP_COUNT; i++)
+    {
+      if (!std::isfinite(min_pwm_found_) || FLOW_CAL_STEP_PWM[i] >= min_pwm_found_)
+        count++;
+    }
+    return count;
+  }
+
+  /// Heater steps still to run after the current one, from the pump-only results so far.
+  uint32_t HeaterStepsAfter(uint32_t from) const
+  {
+    uint32_t count = 0;
+    for (uint32_t i = from; i < FLOW_CAL_STEP_COUNT; i++)
+    {
+      if (std::isfinite(offset_dt_[i]))
+        count++;
+    }
+    return count;
+  }
+
+  /// Time left, from the phase the routine is in and the steps that are still to come. Phases that wait for
+  /// something (pump start, minimum PWM search) use their expected duration.
   uint32_t GetRemainingSeconds() const
   {
     if (IsIdle() || routine_start_time_ms_ == 0) return 0;
-    const uint32_t elapsed = (App.get_loop_component_start_time() - routine_start_time_ms_) / 1000UL;
-    const uint32_t total = GetTotalDurationS();
-    return elapsed >= total ? 0 : total - elapsed;
+    const uint32_t now = App.get_loop_component_start_time();
+    const uint32_t in_phase = (now - phase_started_ms_) / 1000UL;
+    auto left = [in_phase](uint32_t duration) -> uint32_t { return duration > in_phase ? duration - in_phase : 0U; };
+    const uint32_t offset_step = FLOW_CAL_OFFSET_SETTLE_S + FLOW_CAL_OFFSET_MEASURE_S;
+    const uint32_t heater_step = FLOW_CAL_HEATER_SETTLE_S + FLOW_CAL_HEATER_MEASURE_S;
+    const uint32_t all_steps = StepsExpected(0) * (offset_step + heater_step) + FLOW_CAL_COOLDOWN_S;
+    switch (state_)
+    {
+      case FlowCalibrationState::STARTING_PUMP:
+        return FLOW_CAL_CIRCULATION_S + FLOW_CAL_MIN_PWM_SEARCH_ESTIMATE_S + all_steps;
+      case FlowCalibrationState::CIRCULATING:
+        return left(FLOW_CAL_CIRCULATION_S) + FLOW_CAL_MIN_PWM_SEARCH_ESTIMATE_S + all_steps;
+      case FlowCalibrationState::MIN_PWM_SEARCH:
+      {
+        const uint32_t searching = (now - search_started_ms_) / 1000UL;
+        const uint32_t search_left = FLOW_CAL_MIN_PWM_SEARCH_ESTIMATE_S > searching ? FLOW_CAL_MIN_PWM_SEARCH_ESTIMATE_S - searching : 0U;
+        const bool first_step = search_pwm_ <= FLOW_CAL_MIN_PWM_SEARCH_START_PCT;
+        return std::max(search_left, left(first_step ? FLOW_CAL_MIN_PWM_FIRST_STEP_S : FLOW_CAL_MIN_PWM_STEP_S)) + all_steps;
+      }
+      case FlowCalibrationState::OFFSET_SETTLE:
+      case FlowCalibrationState::OFFSET_MEASURE:
+      {
+        const uint32_t this_step = state_ == FlowCalibrationState::OFFSET_SETTLE
+                                     ? left(FLOW_CAL_OFFSET_SETTLE_S) + FLOW_CAL_OFFSET_MEASURE_S
+                                     : left(FLOW_CAL_OFFSET_MEASURE_S);
+        return this_step + StepsExpected(step_ + 1) * offset_step + StepsExpected(0) * heater_step + FLOW_CAL_COOLDOWN_S;
+      }
+      case FlowCalibrationState::HEATER_SETTLE:
+      case FlowCalibrationState::HEATER_MEASURE:
+      {
+        const uint32_t this_step = state_ == FlowCalibrationState::HEATER_SETTLE
+                                     ? left(FLOW_CAL_HEATER_SETTLE_S) + FLOW_CAL_HEATER_MEASURE_S
+                                     : left(FLOW_CAL_HEATER_MEASURE_S);
+        return this_step + HeaterStepsAfter(step_ + 1) * heater_step + FLOW_CAL_COOLDOWN_S;
+      }
+      case FlowCalibrationState::COOLDOWN:
+        return left(FLOW_CAL_COOLDOWN_S);
+      default:
+        return 0;
+    }
   }
 
   int GetProgressPercent() const
   {
     if (IsIdle() || routine_start_time_ms_ == 0) return 0;
     const uint32_t elapsed = (App.get_loop_component_start_time() - routine_start_time_ms_) / 1000UL;
-    const int pct = (int) (elapsed * 100UL / GetTotalDurationS());
+    const uint32_t total = elapsed + GetRemainingSeconds();
+    if (total == 0) return 100;
+    const int pct = (int) (elapsed * 100UL / total);
     return pct > 100 ? 100 : pct;
   }
 
@@ -492,6 +577,7 @@ public:
         if (PhaseElapsed(FLOW_CAL_CIRCULATION_S))
         {
           search_pwm_ = FLOW_CAL_MIN_PWM_SEARCH_START_PCT;
+          search_started_ms_ = App.get_loop_component_start_time();
           SetPwmDutyCycle(search_pwm_);
           EnterPhase(FlowCalibrationState::MIN_PWM_SEARCH);
         }
@@ -502,6 +588,7 @@ public:
       {
         // Pump only: raise the PWM until the flow switch reports flow. That is the lowest speed the pump can run
         // at with the flow switch made.
+        // Coming from full speed the first step waits a bit longer, so the flow switch can drop out.
         const bool first_step = search_pwm_ <= FLOW_CAL_MIN_PWM_SEARCH_START_PCT;
         if (!PhaseElapsed(first_step ? FLOW_CAL_MIN_PWM_FIRST_STEP_S : FLOW_CAL_MIN_PWM_STEP_S))
         {

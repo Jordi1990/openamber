@@ -10,6 +10,15 @@ interval:
     then:
       - lambda: 'openamber_graph::page().on_interval();'
 
+  # Live countdown of the maintenance routines on the service screen. Their status otherwise only refreshes when
+  # the routine changes phase, and some phases take minutes.
+  - interval: 5s
+    then:
+      - lambda: |-
+          if (lv_obj_has_flag(id(page_service), LV_OBJ_FLAG_HIDDEN)) return;
+          if (id(amber_ctrl).is_deaeration_running()) id(update_service_deaeration_ui).execute();
+          if (id(amber_ctrl).is_flow_calibration_running()) id(update_service_flow_calibration_ui).execute();
+
 sensor: !include sensor_ui_bindings.yaml
 number: !include number_ui_bindings.yaml
 binary_sensor: !include binary_sensor_ui_bindings.yaml

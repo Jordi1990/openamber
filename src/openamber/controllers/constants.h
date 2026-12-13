@@ -233,13 +233,14 @@ static const uint32_t FLOW_CAL_HEATER_MEASURE_S = 90;
 static const uint32_t FLOW_CAL_COOLDOWN_S = 60;              // Element off, pump runs on to carry the heat away
 // Minimum pump PWM: from FLOW_CAL_MIN_PWM_SEARCH_START_PCT upwards in steps until the flow switch reports flow.
 // The flow switch (1212) is read every 15 s, so each step waits long enough for a fresh reading.
-static const float FLOW_CAL_MIN_PWM_SEARCH_START_PCT = 20.0f;   // Lowest value of "Pomp P0 PID minimum PWM"
-static const float FLOW_CAL_MIN_PWM_SEARCH_END_PCT = 60.0f;
-static const float FLOW_CAL_MIN_PWM_SEARCH_STEP_PCT = 2.0f;
+static const float FLOW_CAL_MIN_PWM_SEARCH_START_PCT = 40.0f;
+static const float FLOW_CAL_MIN_PWM_SEARCH_END_PCT = 70.0f;
+static const float FLOW_CAL_MIN_PWM_SEARCH_STEP_PCT = 5.0f;
 static const uint32_t FLOW_CAL_MIN_PWM_FIRST_STEP_S = 45;       // Long enough for the flow switch to drop out
 static const uint32_t FLOW_CAL_MIN_PWM_STEP_S = 30;
 static const float FLOW_CAL_MIN_PWM_MARGIN_PCT = 5.0f;          // Added before writing "Pomp P0 PID minimum PWM"
-static const uint32_t FLOW_CAL_MIN_PWM_SEARCH_ESTIMATE_S = 4 * 60;
+static const float FLOW_CAL_PID_MIN_PWM_FLOOR_PCT = 20.0f;      // Lowest value of "Pomp P0 PID minimum PWM"
+static const uint32_t FLOW_CAL_MIN_PWM_SEARCH_ESTIMATE_S = 2 * 60;
 static const uint32_t FLOW_CAL_SAMPLE_INTERVAL_S = 15;       // Tuo/Tui are read every 15 s
 static const uint32_t FLOW_CAL_MIN_SAMPLES = 5;
 static const float FLOW_CAL_MIN_HEATER_DELTA_T_K = 0.3f;     // Smaller rise: flow too high to measure
