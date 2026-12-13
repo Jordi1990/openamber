@@ -400,6 +400,17 @@ script:
           root["zj"] = id(custom_defrost_min_runtime).state;
           root["zl"] = id(custom_defrost_ice_threshold).state;
           root["zm"] = id(custom_defrost_ice_max_tp).state;
+          // Sensor sources as a fixed code, the same with and without packages: 0 = Tr / Geen, 1..n = the
+          // options of a package in their order (BLE 1 to BLE 3), 9 = Extern.
+          {
+            auto source_code = [](esphome::select::Select *source) -> int {
+              if (source->current_option() == "Extern")
+                return 9;
+              return int(source->active_index().value_or(0));
+            };
+            root["zn"] = source_code(id(room_temperature_source_select));
+            root["zo"] = source_code(id(outdoor_humidity_source_select));
+          }
 
 - id: send_telemetry_1
   then:
@@ -413,7 +424,7 @@ script:
           root["td"] = id(dhw_demand_active_sensor).state;
 
           root["te"] = id(current_setpoint).state;
-          // The room temperature the thermostat uses: Modbus Tr, or the BLE sensor on displays that select one.
+          // The room temperature the thermostat uses, from the chosen source (zn): Modbus Tr, a BLE sensor or Extern.
           root["tf"] = id(effective_room_temperature).state;
           root["tg"] = id(temperature_outside_ta).state;
 
