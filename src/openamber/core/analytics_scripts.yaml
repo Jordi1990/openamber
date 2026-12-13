@@ -513,6 +513,11 @@ script:
           root["yc"] = id(system_heap_fragmentation).state;
           root["yd"] = id(system_heap_max_block).state;
           root["ye"] = id(water_flow_rate).state;
+          // Selected flow source ("Debietbron": 0 Geen, 1 external flow sensor (GPIO), 2 pump curve, 3 pump feedback)
+          // and its flow, the value thermal power and COP use (null when unknown). Both are read here at the same
+          // moment, and the flow is calculated fresh rather than from the 5 s sensor, so they always belong together.
+          root["zp"] = int(FlowSourceIndex());
+          root["yk"] = ActiveFlowLpm();
           // Experimental diagnostic readings; unavailable values encode as null.
           root["yf"] = id(pump_feedback_1221_raw).state;
           root["yg"] = id(experimental_flow_high).state;
