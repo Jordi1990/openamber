@@ -216,6 +216,25 @@ def test_leaving_maintenance_stops_flow_calibration(clean_system):
     assert advance_until_state(openamber, "state_machine_state_main", "Heat/Cool", max_s=300, step=5)
 
 
+def test_ota_update_stops_flow_calibration(clean_system):
+    """The OTA hold freezes the state machine, so a running calibration is stopped first (element off)."""
+    openamber = clean_system
+    start_calibration(openamber)
+    reached = run_with_physics(
+        openamber, seconds=3600,
+        stop_when=lambda: openamber.get_entity("backup_heater_element_relay") is True)
+    assert reached, "Element never switched on"
+
+    openamber.set_switch("mock_ota_begin", True)
+    openamber.step(ms=50)
+    assert openamber.get_entity("backup_heater_element_relay") is False
+    assert not calibration_running(openamber)
+
+    openamber.set_switch("mock_ota_error", True)
+    openamber.step(ms=50)
+    leave_maintenance(openamber)
+
+
 def test_flow_calibration_from_service_screen(clean_system):
     """The service overview has a Flowkalibratie tile, usable only in maintenance mode; its page starts and stops
     the routine."""
@@ -245,6 +264,10 @@ def test_flow_calibration_from_service_screen(clean_system):
     openamber.step(ms=100)
     assert calibration_running(openamber)
     assert openamber.get_label("service_flow_cal_start_btn_lbl") == "Stoppen"
+    # The manual control pages are locked while the calibration owns the pumps, valves and element.
+    assert openamber.get_widget("service_tab_backup").get("disabled") is True
+    assert openamber.get_widget("service_tab_pumps").get("disabled") is True
+    assert openamber.get_widget("service_tab_flow_calibration").get("disabled") is False
     openamber.advance_time(seconds=10, step_s=5)
     openamber.step(ms=100)
     assert openamber.get_label("service_flow_cal_status_val").startswith("Flowkalibratie")

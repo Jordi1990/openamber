@@ -28,11 +28,12 @@
 using namespace esphome;
 
 /// @brief "Pomp P0 PID minimum PWM" for a minimum pump PWM found by the flow calibration: the minimum plus a margin.
+/// Not limited by the PID maximum: a minimum below confirmed flow would let the pump start without flow. When it
+/// ends up above the maximum, the pump controller's existing fallback for minimum > maximum applies.
 inline float FlowCalibrationPidMinPwm(float min_pwm)
 {
-  const float max_pwm = id(pump_p0_pid_max_pwm).state;
   const float target = std::ceil(min_pwm + FLOW_CAL_MIN_PWM_MARGIN_PCT);
-  return std::max(FLOW_CAL_PID_MIN_PWM_FLOOR_PCT, std::min(std::isfinite(max_pwm) ? max_pwm : 100.0f, target));
+  return std::max(FLOW_CAL_PID_MIN_PWM_FLOOR_PCT, std::min(100.0f, target));
 }
 
 enum class FlowCalibrationState
@@ -75,6 +76,8 @@ private:
   float flow_lpm_[FLOW_CAL_STEP_COUNT];
   float search_pwm_ = 0.0f;
   uint32_t search_started_ms_ = 0;
+  uint32_t no_flow_since_ms_ = 0;
+  bool heater_interrupted_ = false;
   float min_pwm_found_ = NAN;
 
   // ── Outputs ────────────────────────────────────────────────────────────────
@@ -249,7 +252,7 @@ private:
     if (std::isfinite(tuo) && tuo > FLOW_CAL_MAX_TUO_C)
     {
       char buf[48];
-      snprintf(buf, sizeof(buf), "Tuo %.1f°C te hoog", tuo);
+      snprintf(buf, sizeof(buf), "Tuo %.1f°C > %.0f°C", tuo, FLOW_CAL_MAX_TUO_C);
       reason = buf;
       return true;
     }
@@ -307,6 +310,12 @@ private:
     }
     id(flow_cal_min_pwm_pct) = min_pwm_found_;
     const float target = FlowCalibrationPidMinPwm(min_pwm_found_);
+    const float max_pwm = id(pump_p0_pid_max_pwm).state;
+    if (std::isfinite(max_pwm) && target > max_pwm)
+    {
+      ESP_LOGW("amber", "FLOW_CAL: minimum PWM %.0f%% is above Pomp P0 PID maximum PWM %.0f%%, raise the maximum",
+               target, max_pwm);
+    }
     ESP_LOGI("amber", "FLOW_CAL: minimum PWM %.0f%%, Pomp P0 PID minimum PWM %.0f%% -> %.0f%%",
              min_pwm_found_, id(pump_p0_pid_min_pwm).state, target);
     id(pump_p0_pid_min_pwm).make_call().set_value(target).perform();
@@ -365,33 +374,36 @@ public:
     }
   }
 
-  std::string GetPhaseText() const
+  /// Phase for the status line. `tr` translates the text templates for the display; without it the text is Dutch,
+  /// as published to Home Assistant.
+  std::string GetPhaseText(const char *(*tr)(const char *) = nullptr) const
   {
+    auto t = [tr](const char *text) { return tr != nullptr ? tr(text) : text; };
     char buf[64];
     const float pwm = FLOW_CAL_STEP_PWM[step_ < FLOW_CAL_STEP_COUNT ? step_ : 0];
     switch (state_)
     {
       case FlowCalibrationState::IDLE:
-        return "Inactief";
+        return t("Inactief");
       case FlowCalibrationState::STARTING_PUMP:
-        return "Flowkalibratie: pomp starten...";
+        return t("Flowkalibratie: pomp starten...");
       case FlowCalibrationState::CIRCULATING:
-        return "Flowkalibratie: rondpompen";
+        return t("Flowkalibratie: rondpompen");
       case FlowCalibrationState::MIN_PWM_SEARCH:
-        snprintf(buf, sizeof(buf), "Flowkalibratie: minimum PWM %.0f%%", search_pwm_);
+        snprintf(buf, sizeof(buf), t("Flowkalibratie: minimum PWM %.0f%%"), search_pwm_);
         return std::string(buf);
       case FlowCalibrationState::OFFSET_SETTLE:
       case FlowCalibrationState::OFFSET_MEASURE:
-        snprintf(buf, sizeof(buf), "Flowkalibratie: offset %.0f%% (%u/%u)", pwm, (unsigned) step_ + 1, (unsigned) FLOW_CAL_STEP_COUNT);
+        snprintf(buf, sizeof(buf), t("Flowkalibratie: offset %.0f%% (%u/%u)"), pwm, (unsigned) step_ + 1, (unsigned) FLOW_CAL_STEP_COUNT);
         return std::string(buf);
       case FlowCalibrationState::HEATER_SETTLE:
       case FlowCalibrationState::HEATER_MEASURE:
-        snprintf(buf, sizeof(buf), "Flowkalibratie: element %.0f%% (%u/%u)", pwm, (unsigned) step_ + 1, (unsigned) FLOW_CAL_STEP_COUNT);
+        snprintf(buf, sizeof(buf), t("Flowkalibratie: element %.0f%% (%u/%u)"), pwm, (unsigned) step_ + 1, (unsigned) FLOW_CAL_STEP_COUNT);
         return std::string(buf);
       case FlowCalibrationState::COOLDOWN:
-        return "Flowkalibratie: pomp nadraaien";
+        return t("Flowkalibratie: pomp nadraaien");
       default:
-        return "Flowkalibratie";
+        return t("Flowkalibratie");
     }
   }
 
@@ -498,6 +510,8 @@ public:
     }
     min_pwm_found_ = NAN;
     search_pwm_ = 0.0f;
+    no_flow_since_ms_ = 0;
+    heater_interrupted_ = false;
     voltage_sum_ = 0.0f;
     voltage_count_ = 0;
     step_ = 0;
@@ -667,10 +681,29 @@ public:
 
       case FlowCalibrationState::HEATER_SETTLE:
       {
-        // Only switch the element on once the pump runs at this step's speed with flow.
-        SetHeater(flow);
+        // Only switch the element on once the pump runs at this step's speed with flow, and only count the settling
+        // time with the element on. Without flow for too long the routine stops.
+        const uint32_t now = App.get_loop_component_start_time();
+        if (!flow)
+        {
+          SetHeater(false);
+          if (no_flow_since_ms_ == 0)
+          {
+            no_flow_since_ms_ = now == 0 ? 1 : now;
+          }
+          else if (now - no_flow_since_ms_ >= FLOW_CAL_PUMP_START_TIMEOUT_S * 1000UL)
+          {
+            Abort("geen flow");
+            break;
+          }
+          phase_started_ms_ = now;
+          break;
+        }
+        no_flow_since_ms_ = 0;
+        SetHeater(true);
         if (PhaseElapsed(FLOW_CAL_HEATER_SETTLE_S))
         {
+          heater_interrupted_ = false;
           EnterPhase(FlowCalibrationState::HEATER_MEASURE);
         }
         break;
@@ -678,12 +711,22 @@ public:
 
       case FlowCalibrationState::HEATER_MEASURE:
       {
+        // The element must stay on for the whole measurement (it can also be switched by hand in maintenance mode).
+        if (!id(backup_heater_relay).state)
+        {
+          heater_interrupted_ = true;
+        }
         Sample();
         if (!PhaseElapsed(FLOW_CAL_HEATER_MEASURE_S))
         {
           break;
         }
-        heater_dt_[step_] = SampleAverage();
+        heater_dt_[step_] = heater_interrupted_ ? NAN : SampleAverage();
+        if (heater_interrupted_)
+        {
+          ESP_LOGW("amber", "FLOW_CAL: PWM %.0f%%: the element was off during the measurement, step discarded",
+                   FLOW_CAL_STEP_PWM[step_]);
+        }
         ESP_LOGI("amber", "FLOW_CAL: PWM %.0f%% element on: Tuo-Tui %.3f K (%u samples)",
                  FLOW_CAL_STEP_PWM[step_], heater_dt_[step_], (unsigned) sample_count_);
         const uint32_t next = NextHeaterStep(step_ + 1);
@@ -732,10 +775,25 @@ inline bool FlowCalibrationAvailable()
 }
 
 /// @brief Result of the last flow calibration for the service screen: an error of the last run, and the stored
-/// flow per step and minimum PWM. "-" when there is nothing to show.
-inline std::string FlowCalibrationResultText()
+/// flow per step and minimum PWM. "-" when there is nothing to show. `tr` translates the error for the display: the
+/// whole text, or else the part before ": " (details such as a temperature stay as they are).
+inline std::string FlowCalibrationResultText(const char *(*tr)(const char *) = nullptr)
 {
   std::string text = id(flow_cal_last_error);
+  if (tr != nullptr && !text.empty())
+  {
+    const char *full = tr(text.c_str());
+    if (full != text.c_str())
+    {
+      text = full;
+    }
+    else
+    {
+      const size_t colon = text.find(": ");
+      if (colon != std::string::npos)
+        text = std::string(tr(text.substr(0, colon).c_str())) + text.substr(colon);
+    }
+  }
   if (FlowCalibrationAvailable())
   {
     if (!text.empty()) text += "\n";

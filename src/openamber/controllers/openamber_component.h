@@ -629,9 +629,9 @@ int OpenAmberComponent::get_flow_calibration_progress_percent() const
   return flow_calibration_routine_->GetProgressPercent();
 }
 
-std::string OpenAmberComponent::get_flow_calibration_phase_text() const
+std::string OpenAmberComponent::get_flow_calibration_phase_text(const char *(*tr)(const char *)) const
 {
-  return flow_calibration_routine_->GetPhaseText();
+  return flow_calibration_routine_->GetPhaseText(tr);
 }
 
 uint32_t OpenAmberComponent::get_flow_calibration_duration_seconds() const
@@ -639,8 +639,20 @@ uint32_t OpenAmberComponent::get_flow_calibration_duration_seconds() const
   return FlowCalibrationRoutine::GetTotalDurationS();
 }
 
+void OpenAmberComponent::StopFlowCalibrationForOta()
+{
+  // The OTA hold freezes the state machine, so the calibration could not watch flow or Tuo any more: stop it (element
+  // off) before holding.
+  if (flow_calibration_routine_ != nullptr && !flow_calibration_routine_->IsIdle())
+  {
+    ESP_LOGW("amber", "OTA update during the flow calibration, stopping the calibration.");
+    flow_calibration_routine_->Stop();
+  }
+}
+
 void OpenAmberComponent::on_ota_started()
 {
+  StopFlowCalibrationForOta();
   if (!ota_in_progress_)
   {
     ESP_LOGI("amber", "OTA update started, holding the state machine. Main state: %s", StateToString(state_));
@@ -653,6 +665,7 @@ void OpenAmberComponent::on_ota_progress()
 {
   // Each progress report extends the hold. It also restores a hold that another OTA source released by
   // failing while this upload continues.
+  StopFlowCalibrationForOta();
   if (!ota_in_progress_)
   {
     ESP_LOGI("amber", "OTA update in progress, holding the state machine. Main state: %s", StateToString(state_));

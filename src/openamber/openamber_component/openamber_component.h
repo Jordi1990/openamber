@@ -86,6 +86,7 @@ private:
   uint32_t ota_failure_count_ = 0;
   uint32_t resume_check_started_ms_ = 0;
   uint32_t standby_started_ms_ = 0;
+  void StopFlowCalibrationForOta();
   // Set when maintenance mode ends: the heat pump re-initializes before it returns to standby.
   bool leaving_maintenance_ = false;
   void EnterStandby();
@@ -142,7 +143,7 @@ public:
   bool is_flow_calibration_running() const;
   uint32_t get_flow_calibration_remaining_seconds() const;
   int get_flow_calibration_progress_percent() const;
-  std::string get_flow_calibration_phase_text() const;
+  std::string get_flow_calibration_phase_text(const char *(*tr)(const char *) = nullptr) const;
   uint32_t get_flow_calibration_duration_seconds() const;
 
   // Live update support

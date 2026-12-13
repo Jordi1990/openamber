@@ -52,7 +52,7 @@ class OpenAmberComponent : public PollingComponent {
   bool is_flow_calibration_running() const { return false; }
   uint32_t get_flow_calibration_remaining_seconds() const { return 0; }
   int get_flow_calibration_progress_percent() const { return 0; }
-  std::string get_flow_calibration_phase_text() const { return "Idle"; }
+  std::string get_flow_calibration_phase_text(const char *(*tr)(const char *) = nullptr) const { return "Idle"; }
   uint32_t get_flow_calibration_duration_seconds() const { return 0; }
 };
 

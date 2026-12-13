@@ -1415,7 +1415,7 @@
         if (running) {
           const uint32_t remaining = id(amber_ctrl).get_flow_calibration_remaining_seconds();
           const int pct = id(amber_ctrl).get_flow_calibration_progress_percent();
-          lv_label_set_text(id(service_flow_cal_status_val), id(amber_ctrl).get_flow_calibration_phase_text().c_str());
+          lv_label_set_text(id(service_flow_cal_status_val), id(amber_ctrl).get_flow_calibration_phase_text(oa_tr).c_str());
           lv_obj_set_style_text_color(id(service_flow_cal_status_val), lv_color_hex(0x166534), LV_PART_MAIN);
           lv_label_set_text(id(service_flow_cal_time_val), str_sprintf(oa_tr("Nog %02lu:%02lu (%d%%)"), remaining / 60UL, remaining % 60UL, pct).c_str());
           lv_obj_set_style_text_color(id(service_flow_cal_time_val), lv_color_hex(0x1F3B68), LV_PART_MAIN);
@@ -1433,7 +1433,7 @@
           lv_obj_set_style_text_color(id(service_flow_cal_start_btn_lbl), lv_color_hex(0x4B5563), LV_PART_MAIN);
           lv_label_set_text(id(service_flow_cal_start_btn_lbl), str_sprintf(oa_tr("Starten (~%lu min)"), duration_min).c_str());
         }
-        lv_label_set_text(id(service_flow_cal_result_val), FlowCalibrationResultText().c_str());
+        lv_label_set_text(id(service_flow_cal_result_val), FlowCalibrationResultText(oa_tr).c_str());
         for (lv_obj_t *lbl : {id(service_flow_cal_status_val), id(service_flow_cal_time_val), id(service_flow_cal_start_btn_lbl),
                               id(service_flow_cal_result_val)}) {
           lv_obj_send_event(lbl, lvgl::lv_update_event, nullptr);
@@ -1532,8 +1532,12 @@
             id(service_tab_backup)
           };
           bool maint = id(service_mode_enabled).state && id(state_machine_state_main).state == "Maintenance";
+          // While the flow calibration runs it owns the pumps, the valves and the element: only its own page stays
+          // usable (to follow or stop it).
+          const bool flow_cal_running = id(amber_ctrl).is_flow_calibration_running();
           for (lv_obj_t *tab : maint_tabs) {
-            lvgl::LvglComponent::lv_obj_set_state_value(tab, LV_STATE_DISABLED, !maint);
+            const bool blocked = flow_cal_running && tab != id(service_tab_flow_calibration);
+            lvgl::LvglComponent::lv_obj_set_state_value(tab, LV_STATE_DISABLED, !maint || blocked);
           }
           if (maint) {
             lv_obj_add_flag(id(service_maintenance_tools_hint), LV_OBJ_FLAG_HIDDEN);

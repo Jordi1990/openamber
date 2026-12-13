@@ -275,7 +275,8 @@ switch:
 # when it was on, the source becomes the external GPIO flow sensor and the switch is turned off.
 - platform: template
   id: flow_sensor_enabled
-  name: "Flow sensor aanwezig (oud)"
+  # Keep the old name: the stored state is keyed by it, so the migration can still read it.
+  name: "Flow sensor aanwezig"
   internal: True
   optimistic: True
   restore_mode: RESTORE_DEFAULT_OFF
