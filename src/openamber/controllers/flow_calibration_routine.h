@@ -78,6 +78,7 @@ private:
   uint32_t search_started_ms_ = 0;
   uint32_t no_flow_since_ms_ = 0;
   bool heater_interrupted_ = false;
+  bool user_stop_cooldown_ = false;
   float min_pwm_found_ = NAN;
 
   // ── Outputs ────────────────────────────────────────────────────────────────
@@ -512,6 +513,7 @@ public:
     search_pwm_ = 0.0f;
     no_flow_since_ms_ = 0;
     heater_interrupted_ = false;
+    user_stop_cooldown_ = false;
     voltage_sum_ = 0.0f;
     voltage_count_ = 0;
     step_ = 0;
@@ -524,6 +526,7 @@ public:
     EnterPhase(FlowCalibrationState::STARTING_PUMP);
   }
 
+  /// Stops at once (element and pumps off). For OTA updates and leaving maintenance mode.
   void Stop()
   {
     if (IsIdle()) return;
@@ -531,8 +534,42 @@ public:
     SetHeater(false);
     StopPumps();
     requested_to_stop_ = false;
+    user_stop_cooldown_ = false;
     routine_start_time_ms_ = 0;
     SetNextState(FlowCalibrationState::IDLE);
+  }
+
+  /// Stop button. After the element was on the pump first runs on to carry the heat out of the element (no result
+  /// is stored); a second press stops at once. During the normal run-on the measurement is complete, so it is stored.
+  void StopByUser()
+  {
+    if (IsIdle()) return;
+    if (state_ == FlowCalibrationState::COOLDOWN)
+    {
+      if (user_stop_cooldown_)
+      {
+        Stop();
+        return;
+      }
+      ESP_LOGI("amber", "FLOW_CAL: stopped during the pump run-on, storing the result");
+      Finish();
+      routine_start_time_ms_ = 0;
+      SetNextState(FlowCalibrationState::IDLE);
+      return;
+    }
+    const bool element_was_on = id(backup_heater_relay).state || state_ == FlowCalibrationState::HEATER_SETTLE ||
+                                state_ == FlowCalibrationState::HEATER_MEASURE;
+    if (!element_was_on || !id(internal_pump_active).state)
+    {
+      Stop();
+      return;
+    }
+    ESP_LOGI("amber", "FLOW_CAL: stopped by the user, element off, pump runs on for %u s", (unsigned) FLOW_CAL_COOLDOWN_S);
+    SetHeater(false);
+    user_stop_cooldown_ = true;
+    step_ = 0;
+    SetPwmDutyCycle(FLOW_CAL_STEP_PWM[0]);
+    EnterPhase(FlowCalibrationState::COOLDOWN);
   }
 
   void UpdateStateMachine() override
@@ -750,6 +787,11 @@ public:
         step_ = 0;
         if (!PhaseElapsed(FLOW_CAL_COOLDOWN_S))
         {
+          break;
+        }
+        if (user_stop_cooldown_)
+        {
+          Stop();
           break;
         }
         Finish();

@@ -11,10 +11,18 @@ interval:
       - lambda: 'openamber_graph::page().on_interval();'
 
   # Live countdown of the maintenance routines on the service screen. Their status otherwise only refreshes when
-  # the routine changes phase, and some phases take minutes.
+  # the routine changes phase, and some phases take minutes. When the flow calibration ends, the Debietbron hint in
+  # the settings (pump curve without calibration) and the service page show the new result.
   - interval: 5s
     then:
       - lambda: |-
+          static bool flow_cal_was_running = false;
+          const bool flow_cal_running = id(amber_ctrl).is_flow_calibration_running();
+          if (flow_cal_was_running && !flow_cal_running) {
+            id(update_flow_sensor_calibration_ui).execute();
+            id(update_service_flow_calibration_ui).execute();
+          }
+          flow_cal_was_running = flow_cal_running;
           if (lv_obj_has_flag(id(page_service), LV_OBJ_FLAG_HIDDEN)) return;
           if (id(amber_ctrl).is_deaeration_running()) id(update_service_deaeration_ui).execute();
           if (id(amber_ctrl).is_flow_calibration_running()) id(update_service_flow_calibration_ui).execute();

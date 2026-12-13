@@ -8,6 +8,7 @@ Covers:
 3. Losing flow while the element is on switches the element off right away.
 4. Leaving maintenance mode stops the routine and the element.
 5. Start and stop from the service screen.
+6. Stopping by hand with the element on lets the pump run on first; manual pump PWM writes are ignored meanwhile.
 """
 
 from helpers import advance_until_state, enter_maintenance, leave_maintenance
@@ -232,6 +233,33 @@ def test_ota_update_stops_flow_calibration(clean_system):
 
     openamber.set_switch("mock_ota_error", True)
     openamber.step(ms=50)
+    leave_maintenance(openamber)
+
+
+def test_user_stop_with_element_on_runs_pump_on(clean_system):
+    openamber = clean_system
+    start_calibration(openamber)
+    reached = run_with_physics(
+        openamber, seconds=3600,
+        stop_when=lambda: openamber.get_entity("backup_heater_element_relay") is True)
+    assert reached, "Element never switched on"
+
+    # The calibration owns the pump speed: a manual write through the maintenance proxy is ignored.
+    pwm_before = openamber.get_entity("pump_control_pwm_number")
+    openamber.set_number("maintenance_pump_control_pwm_proxy", 1000 - 30 * 10)
+    openamber.step(ms=50)
+    assert openamber.get_entity("pump_control_pwm_number") == pwm_before
+
+    click_start_stop(openamber)
+    assert calibration_running(openamber)
+    assert openamber.get_entity("state_machine_state_routine") == "Flowkalibratie: pomp nadraaien"
+    assert openamber.get_entity("backup_heater_element_relay") is False
+    assert openamber.get_entity("pump_p0_relay_switch") is True
+
+    run_with_physics(openamber, seconds=70)
+    assert not calibration_running(openamber)
+    assert openamber.get_entity("pump_p0_relay_switch") is False
+    assert openamber.get_entity("backup_heater_element_relay") is False
     leave_maintenance(openamber)
 
 

@@ -610,7 +610,7 @@ void OpenAmberComponent::stop_flow_calibration_routine()
 {
   if (!flow_calibration_routine_->IsIdle())
   {
-    flow_calibration_routine_->Stop();
+    flow_calibration_routine_->StopByUser();
   }
 }
 
