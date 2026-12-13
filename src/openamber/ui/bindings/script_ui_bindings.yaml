@@ -603,7 +603,10 @@
     - lambda: |-
         // The heat pump is out of operation after a controlled stop; maintenance mode only runs on top of it.
         const char *stopped_text = nullptr;
-        if (id(service_mode_enabled).state || id(amber_ctrl).is_standby()) {
+        if (id(amber_ctrl).is_leaving_maintenance()) {
+          // After maintenance mode the heat pump re-initializes (3-way valve included) before it is back in standby.
+          stopped_text = oa_tr("Onderhoudsmodus wordt afgesloten...");
+        } else if (id(service_mode_enabled).state || id(amber_ctrl).is_standby()) {
           stopped_text = oa_tr("Warmtepomp gestopt");
         } else if (id(controlled_stop_active)) {
           stopped_text = oa_tr("Warmtepomp wordt gestopt...");

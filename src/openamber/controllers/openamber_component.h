@@ -822,6 +822,14 @@ void OpenAmberComponent::SetNextState(State state)
   {
     heat_cool_controller_->OnDhwTankHeated();
   }
+  if (state_ == State::MAINTENANCE && state != State::MAINTENANCE)
+  {
+    leaving_maintenance_ = true;
+  }
+  else if (state == State::STANDBY || state == State::MAINTENANCE)
+  {
+    leaving_maintenance_ = false;
+  }
   state_ = state;
   const char* txt = StateToString(state);
   id(state_machine_state_main).publish_state(txt);
@@ -1005,6 +1013,11 @@ float OpenAmberComponent::get_mixing_valve_zone1_position() const
 float OpenAmberComponent::get_mixing_valve_zone2_position() const
 {
   return mixing_valve_zone2_ ? mixing_valve_zone2_->GetValvePositionPercent() : 0.0f;
+}
+
+bool OpenAmberComponent::is_leaving_maintenance() const
+{
+  return leaving_maintenance_ && id(controlled_stop_active);
 }
 
 /// @brief The controller is idle after a controlled stop, so the compressor and the pumps are off.
