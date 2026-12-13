@@ -6,6 +6,10 @@
 packages:
   settings: !include settings.yaml
 
+substitutions:
+  # Between Tr|Geen and Extern, at the indexes they had before Extern existed (stored by index).
+  sensor_source_package_options: [BLE 1, BLE 2, BLE 3]
+
 binary_sensor:
   # B01: BLE is the room temperature source but no reading arrived for the
   # fixed timeout (ble_sensor.h). Clears itself once readings return.
@@ -27,21 +31,6 @@ esphome:
     - priority: 300
       then:
         - lambda: |-
-            // Firmware before the Extern option stored the selects as [Tr|Geen, BLE 1, BLE 2, BLE 3]; Extern now
-            // comes second, before the BLE options. Move such a stored BLE choice once.
-            if (!id(ble_source_options_migrated)) {
-              esphome::select::Select *selects[] = {id(room_temperature_source_select), id(outdoor_humidity_source_select)};
-              for (auto *select : selects) {
-                size_t index = select->active_index().value_or(0);
-                if (index >= 1 && index <= BLE_SENSOR_SLOTS)
-                  select->make_call().set_index(index + 1).perform();
-              }
-              id(ble_source_options_migrated) = true;
-              // A restoring global queues its value in update(), not on assignment. Queue the flag before the
-              // flush, so the moved indexes and the flag are stored together.
-              ble_source_options_migrated->update();
-              global_preferences->sync();
-            }
             sensor_source_label_hook = ble_sensor_source_label;
             ble_sensor_early_start(id(ble_enabled_switch).state);
     - priority: -100
@@ -64,9 +53,8 @@ interval:
           ble_sensor_update_ui();
 
 select:
-  # "BLE n" uses paired slot n (ble_device_mac, _2, _3). Added after the core options; stored by index.
+  # "BLE n" uses paired slot n (ble_device_mac, _2, _3); the options come from sensor_source_package_options.
   - id: !extend room_temperature_source_select
-    options: [BLE 1, BLE 2, BLE 3]
     on_value:
       then:
         - if:
@@ -81,7 +69,6 @@ select:
 
   # "BLE n" publishes the humidity of paired slot n into outdoor_humidity.
   - id: !extend outdoor_humidity_source_select
-    options: [BLE 1, BLE 2, BLE 3]
     on_value:
       then:
         - if:
@@ -196,11 +183,6 @@ text:
               - component.update: effective_room_humidity
 
 globals:
-  # Set once the stored source selects are in the order with Extern (on_boot above).
-  - id: ble_source_options_migrated
-    type: bool
-    restore_value: true
-    initial_value: 'false'
   # Model of each paired sensor with its MAC (ble_sensor_model_key), so passive
   # scanning still knows it is a thermometer after a reboot.
   - id: ble_device_model

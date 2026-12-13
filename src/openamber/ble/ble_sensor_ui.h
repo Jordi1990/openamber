@@ -7,7 +7,7 @@ static const char *oa_tr(const char *text);
 // advertisement callback.
 
 // The paired slots are the options "BLE 1" to "BLE 3" of room_temperature_source_select and
-// outdoor_humidity_source_select, after the core options (core/selects.yaml).
+// outdoor_humidity_source_select, between the first option and Extern (sensor_source_package_options).
 
 // Slot of a "BLE n" option (-1: another option).
 static int ble_sensor_option_slot(const char *option)

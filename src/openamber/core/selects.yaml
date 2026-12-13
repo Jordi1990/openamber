@@ -1,3 +1,9 @@
+# Options other packages add to the sensor source selects below, between the first option and Extern (the
+# BLE package: "BLE 1" to "BLE 3"). Package substitutions are lists that are joined, so each package lists
+# only its own options.
+substitutions:
+  sensor_source_package_options: []
+
 select:
 - platform: template
   id: backup_heating_mode
@@ -228,13 +234,14 @@ select:
       - script.execute: check_firmware_update_channel
 
 # Room temperature source of the thermostat (effective_room_temperature): Tr is the wired sensor, Extern
-# the number external_room_temperature (filled from Home Assistant). Other packages add options after
-# these (the BLE package "BLE 1" to "BLE 3"). Stored by index: new options go last.
+# the number external_room_temperature (filled from Home Assistant). The options of packages
+# (sensor_source_package_options) come in between. The choice is stored by index: Extern stays last, so
+# the package options keep the index they had before Extern existed.
 - platform: template
   id: room_temperature_source_select
   name: "Ruimtetemperatuur bron"
   optimistic: true
-  options: [Tr, Extern]
+  options: ${ ["Tr"] + sensor_source_package_options + ["Extern"] }
   initial_option: Tr
   restore_value: true
   entity_category: config
@@ -251,12 +258,12 @@ select:
             - component.update: effective_room_temperature
 
 # Outdoor humidity source of the custom defrost (outdoor_humidity): Geen leaves it empty, Extern uses
-# the number external_outdoor_humidity. Other packages add options after these, like above.
+# the number external_outdoor_humidity. Package options in between, like above.
 - platform: template
   id: outdoor_humidity_source_select
   name: "Luchtvochtigheid buiten bron"
   optimistic: true
-  options: [Geen, Extern]
+  options: ${ ["Geen"] + sensor_source_package_options + ["Extern"] }
   initial_option: Geen
   restore_value: true
   entity_category: config
