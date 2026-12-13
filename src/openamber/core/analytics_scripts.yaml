@@ -386,8 +386,6 @@ script:
 
           root["xs"] = id(emergency_mode_enabled).state;
           root["xu"] = FlowSourceIndex() == FLOW_SOURCE_GPIO;
-          // Selected flow source ("Debietbron"): 0 Geen, 1 external flow sensor (GPIO), 2 pump curve, 3 pump feedback.
-          root["zp"] = FlowSourceIndex();
           root["xv"] = id(pump_p0_pid_enabled).state;
           root["xw"] = id(pump_p0_pid_target_delta_t).state;
           root["xx"] = id(pump_p0_pid_min_pwm).state;
@@ -515,8 +513,11 @@ script:
           root["yc"] = id(system_heap_fragmentation).state;
           root["yd"] = id(system_heap_max_block).state;
           root["ye"] = id(water_flow_rate).state;
-          // Flow from the selected source (zp), the value thermal power and COP use; null when unknown.
-          root["yk"] = id(active_water_flow).state;
+          // Selected flow source ("Debietbron": 0 Geen, 1 external flow sensor (GPIO), 2 pump curve, 3 pump feedback)
+          // and its flow, the value thermal power and COP use (null when unknown). Both are read here at the same
+          // moment, and the flow is calculated fresh rather than from the 5 s sensor, so they always belong together.
+          root["zp"] = int(FlowSourceIndex());
+          root["yk"] = ActiveFlowLpm();
           // Experimental diagnostic readings; unavailable values encode as null.
           root["yf"] = id(pump_feedback_1221_raw).state;
           root["yg"] = id(experimental_flow_high).state;
