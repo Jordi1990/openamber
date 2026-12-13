@@ -37,6 +37,9 @@ esphome:
                   select->make_call().set_index(index + 1).perform();
               }
               id(ble_source_options_migrated) = true;
+              // A restoring global queues its value in update(), not on assignment. Queue the flag before the
+              // flush, so the moved indexes and the flag are stored together.
+              ble_source_options_migrated->update();
               global_preferences->sync();
             }
             sensor_source_label_hook = ble_sensor_source_label;

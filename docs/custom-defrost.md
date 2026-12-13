@@ -190,8 +190,9 @@ turned off, the source falls back to None.
    "Luchtvochtigheid buiten bron").
 2. In Home Assistant, fill the number **Luchtvochtigheid buiten extern** of the OpenAmber device with the value of
    your humidity sensor, using an automation that calls `number.set_value`. Let it send on every change of the
-   sensor, and also when Home Assistant starts or every few minutes, so there is a value again soon after OpenAmber
-   restarts.
+   sensor and also every few minutes (a time pattern trigger). OpenAmber does not keep the value over a restart, and
+   when only OpenAmber restarts, a sensor that does not change sends nothing; the periodic trigger fills the value
+   again. Sending when Home Assistant starts is a useful extra trigger, but does not cover a restart of OpenAmber.
 
 OpenAmber uses the last value it received. After a restart there is no value until Home Assistant sends one. The room
 temperature works the same way: source **Extern** and the number **Ruimtetemperatuur extern**.
