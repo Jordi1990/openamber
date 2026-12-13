@@ -153,6 +153,13 @@ def test_flow_calibration_full_run(clean_system):
     openamber.advance_time(seconds=10, step_s=5)
     openamber.step(ms=50)
     assert abs(openamber.get_entity("active_water_flow") - expected) < 0.2
+
+    # Between the minimum PWM (50 %) and the lowest measured step (55 %) the pump runs with flow: the flow is
+    # extrapolated along the 70 % and 55 % steps instead of unknown.
+    openamber.set_number("pump_control_pwm_number", 1000 - 500)  # 50 %
+    openamber.advance_time(seconds=10, step_s=5)
+    openamber.step(ms=50)
+    assert abs(openamber.get_entity("active_water_flow") - simulated_flow_lpm(50.0)) < 0.2
     assert openamber.click("nav_settings")
     openamber.step(ms=100)
     assert openamber.get_label("set_flow_source_desc") == "Voor debiet, thermisch vermogen en COP"

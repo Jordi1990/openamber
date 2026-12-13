@@ -763,8 +763,9 @@ inline std::string FlowCalibrationResultText()
 }
 
 /// @brief Flow (L/min) at a pump P0 PWM (%) from the stored flow calibration, interpolated between the measured
-/// steps. Above the highest step it returns that step's flow; below the lowest valid step, or without a
-/// calibration, NAN. Steps stored as 0 had no valid measurement.
+/// steps. Above the highest step it returns that step's flow. Below the lowest valid step (the pump can run there,
+/// e.g. between the minimum PWM and the next step) it extrapolates along the two lowest steps, or in proportion to
+/// the PWM when only one step is valid. NAN without a calibration. Steps stored as 0 had no valid measurement.
 inline float FlowCalibrationFlowAtPwm(float pwm)
 {
   if (!std::isfinite(pwm))
@@ -773,6 +774,7 @@ inline float FlowCalibrationFlowAtPwm(float pwm)
   }
   const auto &flow = id(flow_cal_flow_lpm);
   float upper_pwm = NAN, upper_flow = NAN;
+  float lowest_pwm = NAN, lowest_flow = NAN;
   // FLOW_CAL_STEP_PWM is in descending order.
   for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++)
   {
@@ -783,17 +785,34 @@ inline float FlowCalibrationFlowAtPwm(float pwm)
     const float step_pwm = FLOW_CAL_STEP_PWM[i];
     if (pwm >= step_pwm)
     {
-      if (!std::isfinite(upper_pwm))
+      // lowest_* is the valid step just above this one.
+      if (!std::isfinite(lowest_pwm))
       {
         return flow[i];
       }
-      const float fraction = (pwm - step_pwm) / (upper_pwm - step_pwm);
-      return flow[i] + fraction * (upper_flow - flow[i]);
+      const float fraction = (pwm - step_pwm) / (lowest_pwm - step_pwm);
+      return flow[i] + fraction * (lowest_flow - flow[i]);
     }
-    upper_pwm = step_pwm;
-    upper_flow = flow[i];
+    upper_pwm = lowest_pwm;
+    upper_flow = lowest_flow;
+    lowest_pwm = step_pwm;
+    lowest_flow = flow[i];
   }
-  return NAN;
+  if (!std::isfinite(lowest_pwm))
+  {
+    return NAN;
+  }
+  float result;
+  if (std::isfinite(upper_pwm))
+  {
+    const float slope = (upper_flow - lowest_flow) / (upper_pwm - lowest_pwm);
+    result = lowest_flow - slope * (lowest_pwm - pwm);
+  }
+  else
+  {
+    result = lowest_flow * pwm / lowest_pwm;
+  }
+  return std::max(0.0f, result);
 }
 
 /// @brief Selected flow source ("Debietbron"), FLOW_SOURCE_NONE when unset.
