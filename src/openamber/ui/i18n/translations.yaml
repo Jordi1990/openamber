@@ -2354,6 +2354,10 @@
   nl: "Reset reason"
   de: "Neustartgrund"
   en: "Reset reason"
+- key: t_buitenunit_firmware
+  nl: "Buitenunit fw"
+  de: "Außeneinheit FW"
+  en: "Outdoor unit fw"
 - key: t_1_u
   nl: "1 u"
   de: "1 h"

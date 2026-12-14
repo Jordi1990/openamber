@@ -456,6 +456,7 @@ substitutions:
   t_psram_vrij: "PSRAM vrij"
   t_uptime: "Uptime"
   t_reset_reason: "Reset reason"
+  t_buitenunit_firmware: "Buitenunit fw"
   t_1_u: "1 u"
   t_6_u: "6 u"
   t_24_u: "24 u"
