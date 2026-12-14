@@ -102,7 +102,7 @@ sensor:
     id: outside_unit_program_version
     name: "Buitenunit programmaversie"
     accuracy_decimals: 0
-    lambda: 'return 1.0f;'
+    lambda: 'return 266.0f;'
     update_interval: 5s
   - platform: template
     id: outside_unit_eeprom_version_part1

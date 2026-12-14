@@ -152,6 +152,7 @@ obj:
                           rows:
                             - ["ESPHome", "-"]
                             - ["${t_uptime}", "-"]
+                            - ["${t_buitenunit_firmware}", "-"]
                 - obj:
                     styles: setting_row_style
                     scrollable: false

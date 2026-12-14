@@ -456,6 +456,7 @@ substitutions:
   t_psram_vrij: "PSRAM frei"
   t_uptime: "Betriebszeit"
   t_reset_reason: "Neustartgrund"
+  t_buitenunit_firmware: "Außeneinheit FW"
   t_1_u: "1 h"
   t_6_u: "6 h"
   t_24_u: "24 h"
