@@ -329,7 +329,7 @@ binary_sensor:
 
 - platform: template
   id: error_flag_p01
-  name: "Bedrijfstroom warmtepomp (P01)"
+  name: "Bedrijfsstroom warmtepomp (P01)"
   device_class: problem
   entity_category: diagnostic
   lambda: |-
@@ -341,7 +341,7 @@ binary_sensor:
 
 - platform: template
   id: error_flag_p02
-  name: "Bedrijfstroom warmtepomp (P02)"
+  name: "Bedrijfsstroom warmtepomp (P02)"
   device_class: problem
   entity_category: diagnostic
   lambda: |-
@@ -540,7 +540,7 @@ binary_sensor:
 
 - platform: template
   id: error_flag_f04
-  name: "Storing zuigas temperatuursensor (F04)"
+  name: "Storing zuiggas temperatuursensor (F04)"
   device_class: problem
   entity_category: diagnostic
   lambda: |-
