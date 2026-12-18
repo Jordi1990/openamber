@@ -43,6 +43,16 @@ def _yaml_default_constructor(loader, tag_suffix, node):
 ESPHomeYamlLoader.add_multi_constructor("!", _yaml_default_constructor)
 
 
+class ExtendedId:
+    """The ID of an `!extend` item: it extends an entity defined elsewhere, it does not define one."""
+
+    def __init__(self, value):
+        self.value = value
+
+
+ESPHomeYamlLoader.add_constructor("!extend", lambda loader, node: ExtendedId(loader.construct_scalar(node)))
+
+
 def extract_entity_ids(yaml_path):
     """
     Extract a dictionary of {entity_id: domain} from an ESPHome YAML file.
@@ -166,11 +176,16 @@ def test_hardware_mocks_correspond_to_physical_modbus_or_subsystems():
     simulator_infra = {
         "my_time",
         "firmware_update",
+        "mock_firmware_versions",
+        "mock_update_check_fails",
+        "mock_update_install_fails",
+        "mock_update_progress",
         "dump_eeprom_parameters",
         "dump_eeprom_parameters_ui_disable",
         "dump_eeprom_parameters_ui_enable",
         "fetch_analytics_device_id",
         "send_analytics",
+        "send_defrost_event",
         "system_debug_device_info",
         "system_debug_reset_reason",
         "system_heap_fragmentation",
@@ -192,7 +207,9 @@ def test_hardware_mocks_correspond_to_physical_modbus_or_subsystems():
         "graph_redraw_time",
         "mock_three_way_valve_feedback_missing",
         "mock_pump_flow_missing",
+        "mock_flow_switch_min_pwm",
         "mock_simulate_esp_restart",
+        "mock_reset_custom_defrost_interval",
         "mock_ota_begin",
         "mock_ota_progress",
         "mock_ota_error",

@@ -213,7 +213,15 @@ binary_sensor:
     return id(heat_demand_active_sensor_zone_1).state || id(heat_demand_active_sensor_zone_2).state;
   on_state:
     - component.update: current_setpoint
-  web_server: 
+  # A new demand starts the pump directly instead of waiting for the remaining pump interval.
+  on_press:
+    then:
+      - logger.log:
+          format: "Pump interval reset due to new heat demand."
+          level: INFO
+      - lambda: |-
+          id(amber_ctrl).reset_pump_interval();
+  web_server:
     sorting_group_id: overview
 
 - platform: template
@@ -232,7 +240,15 @@ binary_sensor:
     return id(external_cool_demand_wired_delayed).state || id(cool_demand_switch).state;
   on_state:
     - component.update : current_setpoint
-  web_server: 
+  # A new demand starts the pump directly instead of waiting for the remaining pump interval.
+  on_press:
+    then:
+      - logger.log:
+          format: "Pump interval reset due to new cool demand."
+          level: INFO
+      - lambda: |-
+          id(amber_ctrl).reset_pump_interval();
+  web_server:
     sorting_group_id: overview
 
 - platform: template
@@ -313,7 +329,7 @@ binary_sensor:
 
 - platform: template
   id: error_flag_p01
-  name: "Bedrijfstroom warmtepomp (P01)"
+  name: "Bedrijfsstroom warmtepomp (P01)"
   device_class: problem
   entity_category: diagnostic
   lambda: |-
@@ -325,7 +341,7 @@ binary_sensor:
 
 - platform: template
   id: error_flag_p02
-  name: "Bedrijfstroom warmtepomp (P02)"
+  name: "Bedrijfsstroom warmtepomp (P02)"
   device_class: problem
   entity_category: diagnostic
   lambda: |-
@@ -524,7 +540,7 @@ binary_sensor:
 
 - platform: template
   id: error_flag_f04
-  name: "Storing zuigas temperatuursensor (F04)"
+  name: "Storing zuiggas temperatuursensor (F04)"
   device_class: problem
   entity_category: diagnostic
   lambda: |-
@@ -695,8 +711,10 @@ binary_sensor:
   name: "Storing sensor ruimtetemperatuur (F13)"
   device_class: problem
   entity_category: diagnostic
+  # The wired Tr sensor only: with another room temperature source an unplugged Tr is fine.
   lambda: |-
     if (id(thermostat_mode_select).current_option() != "Intern") return false;
+    if (id(room_temperature_source_select).active_index().value_or(0) != 0) return false;
     if (!id(inside_unit_status_1225_raw).has_state()) return false;
     const uint16_t raw = (uint16_t) id(inside_unit_status_1225_raw).state;
     return (raw & 0x0001) != 0;
@@ -975,7 +993,9 @@ binary_sensor:
            id(error_three_way_valve_state_timeout).state ||
            id(error_inside_unit_failsafe).state ||
            id(error_water_delta_t_too_high).state ||
-           id(error_pump_flow_missing).state;
+           id(error_pump_flow_missing).state ||
+           id(error_defrost_start_timeout).state ||
+           id(error_supply_temperature_too_high).state;
 
 - platform: template
   id: defrost_running_sensor
@@ -1038,3 +1058,55 @@ binary_sensor:
            id(error_flag_inside_comm_failsafe).state ||
            id(error_flag_inside_eeprom).state ||
            id(error_flag_pump_p0_alarm).state;
+
+# TO10: the outdoor unit did not start a defrost that OpenAmber requested (custom defrost). Latched like TO01-TO09.
+- platform: template
+  id: error_defrost_start_timeout
+  name: "Defrost start timeout"
+  device_class: problem
+  entity_category: diagnostic
+  web_server:
+    sorting_group_id: error_codes
+
+# TO11: a zone supply (Tc, or Tv1/Tv2 with a mixing valve) stayed above its maximum supply temperature while heating.
+# Latched like TO01-TO10.
+- platform: template
+  id: error_supply_temperature_too_high
+  name: "Aanvoertemperatuur zone te hoog"
+  device_class: problem
+  entity_category: diagnostic
+  web_server:
+    sorting_group_id: error_codes
+
+# Coil above +1 °C for 10 min outside a defrost (compressor running or stopped): the frost has melted, so the ice
+# counter and the runtime since the last defrost go back to 0, and the runtime goes to 0 again when the coil cools down.
+# Otherwise the runtime of a mild day counts as icing time, and the first cold minutes after it start an interval (or
+# 4 h emergency) defrost on a clean coil.
+- platform: template
+  id: custom_defrost_frost_melted
+  internal: true
+  lambda: |-
+    return !id(defrost_active_sensor).state && id(evaporation_temperature_tp).state > CUSTOM_DEFROST_ICE_MELT_TP_C;
+  filters:
+    - delayed_on: 10min
+  on_press:
+    - lambda: |-
+        if (id(custom_defrost_ice_load_sensor).state > 0.0f) {
+          ESP_LOGI("amber", "CustomDefrost: coil above %.0f°C for 10 min, ice counter %.0f -> 0 Pa·h.",
+                   CUSTOM_DEFROST_ICE_MELT_TP_C, id(custom_defrost_ice_load_sensor).state);
+          id(custom_defrost_ice_load_sensor).reset();
+        }
+        if (id(custom_defrost_runtime_sensor).state > 0.0f) {
+          ESP_LOGI("amber", "CustomDefrost: coil above %.0f°C for 10 min, runtime since defrost %.0f -> 0 min.",
+                   CUSTOM_DEFROST_ICE_MELT_TP_C, id(custom_defrost_runtime_sensor).state);
+          id(custom_defrost_runtime_sensor).reset();
+        }
+  # The runtime keeps counting while the coil stays warm, so restart it again once the coil cools down: the interval and
+  # the 4 h emergency limit then count from the moment the coil can ice up again.
+  on_release:
+    - lambda: |-
+        if (id(custom_defrost_runtime_sensor).state > 0.0f) {
+          ESP_LOGI("amber", "CustomDefrost: coil cooled down after melting, runtime since defrost %.0f -> 0 min.",
+                   id(custom_defrost_runtime_sensor).state);
+          id(custom_defrost_runtime_sensor).reset();
+        }

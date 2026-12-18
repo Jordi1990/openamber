@@ -8,6 +8,19 @@ switch:
   web_server: 
     sorting_group_id: heating_settings
 
+# Pomp P2 aanwezig: circulation pump of zone 2 on the P2 contact. Runs on zone 2 heat demand (see
+# HeatCoolController::IsPumpP2Wanted). Switching it off also switches the relay off, so it cannot stay on.
+- platform: template
+  id: pump_p2_enabled
+  name: "Pomp P2 aanwezig"
+  optimistic: True
+  restore_mode: RESTORE_DEFAULT_OFF
+  entity_category: config
+  on_turn_off:
+    - switch.turn_off: pump_p2_relay_switch
+  web_server: 
+    sorting_group_id: heating_settings
+
 - platform: template
   id: pump_p0_pid_enabled
   name: "Pomp P0 PID regeling"
@@ -63,6 +76,18 @@ switch:
   restore_mode: RESTORE_DEFAULT_OFF
   entity_category: config
   web_server: 
+    sorting_group_id: dhw_settings
+
+# Ontdooien via tapwatervat: a defrost during heating takes its heat from the DHW tank instead of the heating
+# circuit when that is too cold to defrost on (see DEFROST_DHW_TANK_* in constants.h). Defaults to off so existing
+# installs defrost as before.
+- platform: template
+  id: defrost_from_dhw_tank_switch
+  name: "Ontdooien via tapwatervat"
+  optimistic: True
+  restore_mode: RESTORE_DEFAULT_OFF
+  entity_category: config
+  web_server:
     sorting_group_id: dhw_settings
 
 - platform: template
@@ -246,14 +271,15 @@ switch:
           id(amber_ctrl).stop_deaeration_routine();
         }
 
+# Replaced by flow_source_select ("Debietbron"). Kept internal so its restored state can be migrated at boot:
+# when it was on, the source becomes the external GPIO flow sensor and the switch is turned off.
 - platform: template
   id: flow_sensor_enabled
+  # Keep the old name: the stored state is keyed by it, so the migration can still read it.
   name: "Flow sensor aanwezig"
+  internal: True
   optimistic: True
   restore_mode: RESTORE_DEFAULT_OFF
-  entity_category: config
-  web_server:
-    sorting_group_id: general_settings
 
 - platform: template
   id: emergency_mode_enabled
@@ -293,6 +319,8 @@ switch:
         id(error_inside_unit_failsafe).publish_state(false);
         id(error_water_delta_t_too_high).publish_state(false);
         id(error_pump_flow_missing).publish_state(false);
+        id(error_defrost_start_timeout).publish_state(false);
+        id(error_supply_temperature_too_high).publish_state(false);
     - switch.turn_off: reset_start_timeout_errors_switch
 
 - platform: template
@@ -306,10 +334,14 @@ switch:
         id: backup_heater_element_relay
         state: !lambda return x;
 
+# Externe warm-/koudevraag: set by Home Assistant or another external controller. They keep their
+# state across a reboot, so a running demand is not silently dropped after a restart: Home Assistant
+# shows the switch as off afterwards and does not switch it back on by itself.
 - platform: template
   id: heat_demand_switch
   name: "Externe warmtevraag"
   optimistic: True
+  restore_mode: RESTORE_DEFAULT_OFF
   web_server: 
     sorting_group_id: manual_control
 
@@ -317,6 +349,7 @@ switch:
   id: heat_demand_zone_2_switch
   name: "Externe warmtevraag Zone 2"
   optimistic: True
+  restore_mode: RESTORE_DEFAULT_OFF
   web_server: 
     sorting_group_id: manual_control
 
@@ -324,6 +357,7 @@ switch:
   id: cool_demand_switch
   name: "Externe koudevraag"
   optimistic: True
+  restore_mode: RESTORE_DEFAULT_OFF
   web_server: 
     sorting_group_id: manual_control
 - platform: template

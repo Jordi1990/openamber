@@ -19,10 +19,12 @@
 
 #include "constants.h"
 #include "timing.h"
+#include "custom_defrost_controller.h"
 #include "dhw_controller.h"
 #include "mixing_valve_actuator.h"
 #include "heat_cool_controller.h"
 #include "deaeration_routine.h"
+#include "flow_calibration_routine.h"
 
 using namespace esphome;
 
@@ -41,9 +43,13 @@ OpenAmberComponent::OpenAmberComponent()
     id(mixing_valve_zone2_output),
     id(mixing_valve_zone2_min_position),
     id(mixing_valve_zone2_max_position));
+  custom_defrost_controller_ = new CustomDefrostController();
   dhw_controller_ = new DHWController(pump_controller_, compressor_controller_);
   heat_cool_controller_ = new HeatCoolController(pump_controller_, compressor_controller_, mixing_valve_zone1_, mixing_valve_zone2_);
+  dhw_controller_->SetCustomDefrostController(custom_defrost_controller_);
+  heat_cool_controller_->SetCustomDefrostController(custom_defrost_controller_);
   deaeration_routine_ = new DeaerationRoutine();
+  flow_calibration_routine_ = new FlowCalibrationRoutine();
 }
 
 OpenAmberComponent::~OpenAmberComponent()
@@ -51,6 +57,8 @@ OpenAmberComponent::~OpenAmberComponent()
   delete dhw_controller_;
   delete heat_cool_controller_;
   delete deaeration_routine_;
+  delete flow_calibration_routine_;
+  delete custom_defrost_controller_;
   delete pump_controller_;
   delete compressor_controller_;
   delete mixing_valve_zone1_;
@@ -144,6 +152,28 @@ void OpenAmberComponent::update()
     }
   }
 
+  // Defrost on water from the DHW tank: the heat/cool controller keeps the compressor, only the 3-way valve and the
+  // DHW pump relay (tanks with their own pump and heat exchanger) follow its request. The relay feedback is checked
+  // as after a hot switch.
+  const bool defrost_on_dhw_tank = state_ == State::HEAT_COOL && heat_cool_controller_->IsDefrostFromDhwTankActive();
+  if (defrost_on_dhw_tank != defrost_on_dhw_tank_)
+  {
+    defrost_on_dhw_tank_ = defrost_on_dhw_tank;
+    const ThreeWayValvePosition position = defrost_on_dhw_tank ? ThreeWayValvePosition::DHW : ThreeWayValvePosition::HEATING_COOLING;
+    SetThreeWayValve(position);
+    valve_target_position_ = position;
+    const uint32_t now = App.get_loop_component_start_time();
+    hot_switch_valve_started_ms_ = now == 0 ? 1 : now;
+    if (defrost_on_dhw_tank)
+    {
+      id(dhw_pump_relay_switch).turn_on();
+    }
+    else
+    {
+      id(dhw_pump_relay_switch).turn_off();
+    }
+  }
+
   ThreeWayValvePosition current_valve_position = GetThreeWayValvePosition();
   ThreeWayValvePosition desired_valve_position = GetDesiredThreeWayValvePosition();
   State desired_state = modbus_disconnected_error_occurred_ ? State::WAIT_MODBUS_CONNECTION : (desired_valve_position == ThreeWayValvePosition::DHW ? State::DHW_HEAT : State::HEAT_COOL);
@@ -151,6 +181,47 @@ void OpenAmberComponent::update()
   // Maintenance mode is only turned on from a controlled stop and wins while both are on; the stop stays active
   // so the heat pump returns to standby once maintenance mode is turned off.
   bool controlled_stop_requested = id(controlled_stop_active) && !maintenance_requested;
+
+  custom_defrost_controller_->Update();
+
+  // After a hot switch, check the relay feedback once the valve has had its travel time, as WAIT_THREE_WAY_VALVE does.
+  if (hot_switch_valve_started_ms_ != 0 &&
+      HasElapsedMs(hot_switch_valve_started_ms_, THREE_WAY_VALVE_SWITCH_TIME_S * 1000UL, App.get_loop_component_start_time()))
+  {
+    hot_switch_valve_started_ms_ = 0;
+    if (!IsThreeWayValveFeedbackConfirmed(valve_target_position_))
+    {
+      ESP_LOGE("amber", "3-way valve relay feedback did not confirm the requested position after a hot switch, stopping system.");
+      id(error_three_way_valve_state_timeout).publish_state(true);
+    }
+  }
+
+  // Hot switch between heating and DHW: the controller that runs the compressor hands it over and the other one takes
+  // it over at once, while the 3-way valve moves. Its safety checks stay active during the valve travel.
+  const bool hot_switch_to_dhw = state_ == State::HEAT_COOL && desired_state == State::DHW_HEAT &&
+                                 heat_cool_controller_->CanHandOverRunningCompressor();
+  const bool hot_switch_to_heat = state_ == State::DHW_HEAT && desired_state == State::HEAT_COOL &&
+                                  dhw_controller_->CanHandOverRunningCompressor() &&
+                                  heat_cool_controller_->HasCompressorDemand();
+  if ((hot_switch_to_dhw || hot_switch_to_heat) && !maintenance_requested && !controlled_stop_requested)
+  {
+    ESP_LOGI("amber", "Hot switch: moving the 3-way valve while the compressor keeps running.");
+    SetThreeWayValve(desired_valve_position);
+    valve_target_position_ = desired_valve_position;
+    hot_switch_valve_started_ms_ = App.get_loop_component_start_time() | 1;
+    if (hot_switch_to_dhw)
+    {
+      heat_cool_controller_->HandOverRunningCompressor();
+      dhw_controller_->ResumeFromRunningUnits(true);
+    }
+    else
+    {
+      dhw_controller_->HandOverRunningCompressor();
+      heat_cool_controller_->ResumeFromRunningUnits(true);
+    }
+    SetNextState(desired_state);
+    return;
+  }
 
   switch (state_)
   {
@@ -217,6 +288,7 @@ void OpenAmberComponent::update()
       }
       id(pump_p0_relay_switch).turn_on();
       id(pump_p1_relay_switch).turn_off();
+      id(pump_p2_relay_switch).turn_off();
       id(dhw_pump_relay_switch).turn_off();
       id(three_way_valve_dhw_switch).turn_off();
       id(three_way_valve_heat_cool_switch).turn_off();
@@ -266,7 +338,7 @@ void OpenAmberComponent::update()
           working_mode_call.set_index(WORKING_MODE_MAINTENANCE);
           working_mode_call.perform();
           id(pump_p0_relay_switch).turn_off();
-          heat_cool_controller_->StopPumpP1IfNeeded();
+          heat_cool_controller_->StopSecondaryPumpsIfNeeded();
           SetNextState(State::MAINTENANCE);
           break;
         }
@@ -280,7 +352,7 @@ void OpenAmberComponent::update()
           // A safety stop goes to idle at once, so the compressor can still run down here: the valve waits for it.
           // P1 keeps running while the heat/cool controller idles with heat demand. Running it during DHW
           // pulls water through the CV side of the 3-way valve, so hot DHW water ends up in the floor.
-          heat_cool_controller_->StopPumpP1IfNeeded();
+          heat_cool_controller_->StopSecondaryPumpsIfNeeded();
           SwitchThreeWayValveAndWait(desired_valve_position, desired_state);
           break;
         }
@@ -343,7 +415,7 @@ void OpenAmberComponent::update()
         working_mode_call.set_index(WORKING_MODE_MAINTENANCE);
         working_mode_call.perform();
         id(pump_p0_relay_switch).turn_off();
-        heat_cool_controller_->StopPumpP1IfNeeded();
+        heat_cool_controller_->StopSecondaryPumpsIfNeeded();
         SetNextState(State::MAINTENANCE);
         break;
       }
@@ -373,6 +445,10 @@ void OpenAmberComponent::update()
         {
           deaeration_routine_->Stop();
         }
+        if (!flow_calibration_routine_->IsIdle())
+        {
+          flow_calibration_routine_->Stop();
+        }
         // The controlled stop is still active, so after re-initialization the heat pump goes back to standby.
         SetNextState(State::WAIT_MODBUS_CONNECTION);
         break;
@@ -382,6 +458,10 @@ void OpenAmberComponent::update()
       if (!deaeration_routine_->IsIdle())
       {
         deaeration_routine_->UpdateStateMachine();
+      }
+      if (!flow_calibration_routine_->IsIdle())
+      {
+        flow_calibration_routine_->UpdateStateMachine();
       }
       break;
     }
@@ -442,6 +522,11 @@ void OpenAmberComponent::reset_pump_interval()
   pump_controller_->ResetInterval();
 }
 
+void OpenAmberComponent::request_custom_defrost()
+{
+  custom_defrost_controller_->RequestManualDefrost();
+}
+
 bool OpenAmberComponent::is_maintenance_state() const
 {
   return state_ == State::MAINTENANCE;
@@ -449,7 +534,7 @@ bool OpenAmberComponent::is_maintenance_state() const
 
 void OpenAmberComponent::start_deaeration_routine(bool extended)
 {
-  if (state_ == State::MAINTENANCE && deaeration_routine_->IsIdle())
+  if (state_ == State::MAINTENANCE && deaeration_routine_->IsIdle() && flow_calibration_routine_->IsIdle())
   {
     deaeration_routine_->Start(extended);
   }
@@ -513,8 +598,61 @@ uint32_t OpenAmberComponent::get_deaeration_duration_seconds(bool extended) cons
   return deaeration_routine_->GetTotalDurationS(extended);
 }
 
+void OpenAmberComponent::start_flow_calibration_routine()
+{
+  if (state_ == State::MAINTENANCE && deaeration_routine_->IsIdle() && flow_calibration_routine_->IsIdle())
+  {
+    flow_calibration_routine_->Start();
+  }
+}
+
+void OpenAmberComponent::stop_flow_calibration_routine()
+{
+  if (!flow_calibration_routine_->IsIdle())
+  {
+    flow_calibration_routine_->StopByUser();
+  }
+}
+
+bool OpenAmberComponent::is_flow_calibration_running() const
+{
+  return !flow_calibration_routine_->IsIdle();
+}
+
+uint32_t OpenAmberComponent::get_flow_calibration_remaining_seconds() const
+{
+  return flow_calibration_routine_->GetRemainingSeconds();
+}
+
+int OpenAmberComponent::get_flow_calibration_progress_percent() const
+{
+  return flow_calibration_routine_->GetProgressPercent();
+}
+
+std::string OpenAmberComponent::get_flow_calibration_phase_text(const char *(*tr)(const char *)) const
+{
+  return flow_calibration_routine_->GetPhaseText(tr);
+}
+
+uint32_t OpenAmberComponent::get_flow_calibration_duration_seconds() const
+{
+  return FlowCalibrationRoutine::GetTotalDurationS();
+}
+
+void OpenAmberComponent::StopFlowCalibrationForOta()
+{
+  // The OTA hold freezes the state machine, so the calibration could not watch flow or Tuo any more: stop it (element
+  // off) before holding.
+  if (flow_calibration_routine_ != nullptr && !flow_calibration_routine_->IsIdle())
+  {
+    ESP_LOGW("amber", "OTA update during the flow calibration, stopping the calibration.");
+    flow_calibration_routine_->Stop();
+  }
+}
+
 void OpenAmberComponent::on_ota_started()
 {
+  StopFlowCalibrationForOta();
   if (!ota_in_progress_)
   {
     ESP_LOGI("amber", "OTA update started, holding the state machine. Main state: %s", StateToString(state_));
@@ -527,6 +665,7 @@ void OpenAmberComponent::on_ota_progress()
 {
   // Each progress report extends the hold. It also restores a hold that another OTA source released by
   // failing while this upload continues.
+  StopFlowCalibrationForOta();
   if (!ota_in_progress_)
   {
     ESP_LOGI("amber", "OTA update in progress, holding the state machine. Main state: %s", StateToString(state_));
@@ -537,6 +676,10 @@ void OpenAmberComponent::on_ota_progress()
 
 void OpenAmberComponent::on_ota_finished(bool success)
 {
+  if (!success)
+  {
+    ota_failure_count_++;
+  }
   if (!ota_in_progress_)
   {
     return;
@@ -557,18 +700,24 @@ void OpenAmberComponent::simulate_restart()
   ESP_LOGI("amber", "Simulating a restart of the ESP (units keep their state).");
   delete dhw_controller_;
   delete heat_cool_controller_;
+  delete custom_defrost_controller_;
   delete pump_controller_;
   delete compressor_controller_;
   pump_controller_ = new PumpController();
   compressor_controller_ = new CompressorController();
+  custom_defrost_controller_ = new CustomDefrostController();
   dhw_controller_ = new DHWController(pump_controller_, compressor_controller_);
   heat_cool_controller_ = new HeatCoolController(pump_controller_, compressor_controller_, mixing_valve_zone1_, mixing_valve_zone2_);
+  dhw_controller_->SetCustomDefrostController(custom_defrost_controller_);
+  heat_cool_controller_->SetCustomDefrostController(custom_defrost_controller_);
   ota_in_progress_ = false;
   modbus_disconnected_since_ms_ = 0;
   modbus_disconnected_error_occurred_ = false;
   defer_state_change_started_ms_ = 0;
   defer_state_change_duration_ms_ = 0;
   deferred_machine_state_ = State::UNKNOWN;
+  // A real restart starts with this false: the valve and the DHW pump relay keep their position for the resume.
+  defrost_on_dhw_tank_ = false;
   setup();
 }
 #endif
@@ -607,6 +756,9 @@ bool OpenAmberComponent::AreResumeReadbacksAvailable()
 /// @brief Writes the unit configuration that lives in RAM of the units. Safe to write while the units run.
 void OpenAmberComponent::WriteEEPROMConfiguration()
 {
+  // Defrost control applies to every unit, also with the optimizations off.
+  WriteDefrostControlMode();
+
   if (id(outside_unit_eeprom_version).state == EEPROM_VERSION_HPS)
   {
     ESP_LOGI("amber", "Detected HPS unit based on EEPROM version, not applying outdoor unit optimizations.");
@@ -728,6 +880,21 @@ void OpenAmberComponent::ResumeRunningUnits()
 
 void OpenAmberComponent::SetNextState(State state)
 {
+  // A DHW run that ends with the tank at its setpoint (normal end or hot switch) has heated the tank, so it may be
+  // used for a defrost again. A run that is stopped early leaves a cold tank as it was.
+  if (state_ == State::DHW_HEAT && state != State::DHW_HEAT &&
+      id(dhw_temperature_tw_sensor).state >= id(current_dhw_setpoint_sensor).state)
+  {
+    heat_cool_controller_->OnDhwTankHeated();
+  }
+  if (state_ == State::MAINTENANCE && state != State::MAINTENANCE)
+  {
+    leaving_maintenance_ = true;
+  }
+  else if (state == State::STANDBY || state == State::MAINTENANCE)
+  {
+    leaving_maintenance_ = false;
+  }
   state_ = state;
   const char* txt = StateToString(state);
   id(state_machine_state_main).publish_state(txt);
@@ -795,6 +962,7 @@ void OpenAmberComponent::SwitchThreeWayValveAndWait(ThreeWayValvePosition positi
   valve_target_position_ = position;
   valve_target_state_ = next_state;
   valve_switch_started_ms_ = App.get_loop_component_start_time();
+  hot_switch_valve_started_ms_ = 0;
   SetNextState(State::WAIT_THREE_WAY_VALVE);
 }
 
@@ -912,11 +1080,16 @@ float OpenAmberComponent::get_mixing_valve_zone2_position() const
   return mixing_valve_zone2_ ? mixing_valve_zone2_->GetValvePositionPercent() : 0.0f;
 }
 
+bool OpenAmberComponent::is_leaving_maintenance() const
+{
+  return leaving_maintenance_ && id(controlled_stop_active);
+}
+
 /// @brief The controller is idle after a controlled stop, so the compressor and the pumps are off.
 void OpenAmberComponent::EnterStandby()
 {
   // The heat/cool controller keeps P1 running in IDLE on heat demand, and STANDBY no longer updates it.
-  heat_cool_controller_->StopPumpP1IfNeeded();
+  heat_cool_controller_->StopSecondaryPumpsIfNeeded();
   standby_started_ms_ = App.get_loop_component_start_time();
   ESP_LOGI("amber", "Controlled stop: units stopped, regulation paused.");
   SetNextState(State::STANDBY);

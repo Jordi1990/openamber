@@ -18,10 +18,33 @@ globals:
     type: bool
     restore_value: no
     initial_value: 'false'
+  # The Updates card offers the stable version over an installed beta (Stabiel channel).
+  - id: service_update_to_stable
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  # The version the confirm dialog described; the install is refused when the check changed it meanwhile.
+  - id: service_update_target
+    type: std::string
+    restore_value: no
   - id: service_update_install_in_progress
     type: bool
     restore_value: no
     initial_value: 'false'
+  # The last firmware update via the display failed: the overlay shows the error until it is closed.
+  - id: service_update_failed
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  - id: service_update_attempt
+    type: int
+    restore_value: no
+    initial_value: '0'
+  # OTA failure count (amber_ctrl) when the current attempt started; a higher count means the attempt failed.
+  - id: service_update_failures_before
+    type: int
+    restore_value: no
+    initial_value: '0'
   - id: service_confirm_action
     type: int
     restore_value: no

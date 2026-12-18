@@ -49,13 +49,49 @@ private:
   float compressor_heat_pid_ = 0.0f;
   float compressor_cool_pid_ = 0.0f;
   float start_current_temperature_ = 0.0f;
-  uint32_t pump_flow_missing_since_ms_ = 0;
-  uint32_t water_delta_t_exceeded_since_ms_ = 0;
   // Control temperature at the start of the last defrost, and whether the backup heater runs as the boost after it.
   float defrost_start_temperature_ = NAN;
   bool defrost_boost_active_ = false;
+  // Start of a hand-over from DHW (hot switch): hot DHW water is flushed out of the unit first.
+  uint32_t hand_over_started_ms_ = 0;
+  // Defrost on water from the DHW tank: true while the 3-way valve should be on the tank. The main component moves
+  // the valve and the DHW pump relay (IsDefrostFromDhwTankActive).
+  bool defrost_from_dhw_tank_active_ = false;
+  // Start of such a defrost and Tui at that moment, for the check that the tank gives heat. 0 once checked.
+  uint32_t defrost_from_dhw_tank_started_ms_ = 0;
+  float defrost_from_dhw_tank_start_tui_ = 0.0f;
+  // The tank gave no heat during a defrost: not used again until a DHW run has heated it (OnDhwTankHeated).
+  bool dhw_tank_cold_for_defrost_ = false;
+  // When the tank was dropped (end of the defrost or a cold tank), 0 when no valve return is pending. The zone
+  // pumps wait DEFROST_DHW_TANK_VALVE_RETURN_TIME_S from it.
+  uint32_t tank_valve_return_started_ms_ = 0;
   MixingValveActuator* mixing_valve_zone1_ = nullptr;
   MixingValveActuator* mixing_valve_zone2_ = nullptr;
+  // True between StartSecondaryPumpsIfNeeded() and StopSecondaryPumpsIfNeeded(): P1 runs and P2 follows the zone 2
+  // heat demand, which can change while the controller stays in the same state.
+  bool secondary_pumps_running_ = false;
+  // Since when a zone supply is above its maximum while heating (0: not above), for error TO11.
+  uint32_t max_supply_exceeded_since_ms_ = 0;
+
+  /// @brief Supply temperature of a zone: the mixed supply (Tv1/Tv2) with a mixing valve, otherwise Tc for zone 1.
+  /// Zone 2 only has its own supply with a mixing valve (zone 2 heat demand needs one): NAN without.
+  float GetZoneSupplyTemperature(int zone)
+  {
+    if (zone == 1)
+      return id(mixing_valve_zone1_enabled).state ? id(heat_cool_temperature_tv1).state : id(heat_cool_temperature_tc).state;
+    return id(mixing_valve_zone2_enabled).state ? id(heat_cool_temperature_tv2).state : NAN;
+  }
+
+  /// @brief Maximum supply temperature per zone (hard protection, e.g. of floor heating): true while heating with
+  /// the zone supply above the zone maximum. Not while cooling; during DHW the DHW controller checks Tc (TO04).
+  bool IsZoneAboveMaxSupply(int zone)
+  {
+    if (IsWorkingMode(WORKING_MODE_COOLING))
+      return false;
+    const float supply = GetZoneSupplyTemperature(zone);
+    const float maximum = zone == 1 ? id(max_supply_temperature_zone1).state : id(max_supply_temperature_zone2).state;
+    return !std::isnan(supply) && supply > maximum;
+  }
 
   void ApplyMixingValvePositions()
   {
@@ -425,40 +461,6 @@ private:
       return true;
   }
 
-  bool HasCompressorDemand()
-  {
-    bool has_active_demand = false;
-  
-    // When compressor is running only consider the active demand for the current mode.
-    if(compressor_controller_->IsRunning())
-    {
-      has_active_demand = IsWorkingMode(WORKING_MODE_COOLING) ? id(cool_demand_active_sensor).state : id(heat_demand_active_sensor).state || id(frost_protection_stage2_active).state;
-    }
-    else 
-    {
-      has_active_demand = id(heat_demand_active_sensor).state || id(cool_demand_active_sensor).state || id(frost_protection_stage2_active).state;
-    }
-
-    if (!has_active_demand)
-    {
-      return false;
-    }
-
-    // Frost protection stage 2 is no compressor demand while an error is active: the pump only circulates then.
-    if (id(error_active).state)
-    {
-      return false;
-    }
-
-    if(requested_to_stop_)
-    {
-      ESP_LOGI("amber", "Compressor stop requested, ignoring compressor demand until stopped.");
-      return false;
-    }
-
-    return true;
-  }
-
 
   bool PerformSafetyChecks()
   {
@@ -497,6 +499,35 @@ private:
       pump_flow_missing_since_ms_ = 0;
     }
 
+    // Maximum supply temperature per zone: a zone supply (Tc, or Tv1/Tv2 with a mixing valve) above its maximum for
+    // MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S while the compressor or backup heater heats raises TO11 and stops. Not
+    // during the hand-over after a hot switch from DHW: the hot DHW water is flushed out of the unit then.
+    const int zone_above_max = IsZoneAboveMaxSupply(1) ? 1 : (IsZoneAboveMaxSupply(2) ? 2 : 0);
+    if (zone_above_max != 0 && state_ != HeatCoolState::IDLE &&
+        (compressor_controller_->IsRunning() || IsBackupHeaterActive()) && hand_over_started_ms_ == 0)
+    {
+      const uint32_t now = App.get_loop_component_start_time();
+      const float supply = GetZoneSupplyTemperature(zone_above_max);
+      const float maximum = zone_above_max == 1 ? id(max_supply_temperature_zone1).state : id(max_supply_temperature_zone2).state;
+      if (max_supply_exceeded_since_ms_ == 0)
+      {
+        max_supply_exceeded_since_ms_ = now;
+        ESP_LOGW("amber", "Safety check: zone %d supply temperature %.2f°C above its maximum %.2f°C, waiting %u s before shutdown.",
+                 zone_above_max, supply, maximum, (unsigned) MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S);
+      }
+      if ((now - max_supply_exceeded_since_ms_) >= MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S * 1000UL)
+      {
+        ESP_LOGE("amber", "Safety check: zone %d supply temperature %.2f°C above its maximum %.2f°C for %u s, stopping.",
+                 zone_above_max, supply, maximum, (unsigned) MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S);
+        id(error_supply_temperature_too_high).publish_state(true);
+        return true;
+      }
+    }
+    else
+    {
+      max_supply_exceeded_since_ms_ = 0;
+    }
+
     // Tuo-Tui difference in the direction the unit heats or cools the water. While heating, Tuo below Tui is the
     // defrost itself (the plate heat exchanger briefly acts as evaporator), and its dip can last a few readings
     // after the defrost ends: that is no reason to stop.
@@ -505,8 +536,14 @@ private:
     const bool cooling = IsWorkingMode(WORKING_MODE_COOLING);
     const float water_delta_t = cooling ? tui - tuo : tuo - tui;
     const float max_water_delta_t = cooling ? COOLING_MAX_WATER_DELTA_T_C : HEATING_MAX_WATER_DELTA_T_C;
+    // After a hot switch from DHW the hot water in the unit gives a large delta-T until it is flushed out.
+    if (hand_over_started_ms_ != 0 &&
+        HasElapsedMs(hand_over_started_ms_, HOT_SWITCH_DELTA_T_GRACE_S * 1000UL, App.get_loop_component_start_time()))
+    {
+      hand_over_started_ms_ = 0;
+    }
     if (water_delta_t > max_water_delta_t && (compressor_controller_->IsRunning() || IsBackupHeaterActive()) &&
-        state_ != HeatCoolState::IDLE)
+        state_ != HeatCoolState::IDLE && hand_over_started_ms_ == 0)
     {
       const uint32_t now = App.get_loop_component_start_time();
       if (water_delta_t_exceeded_since_ms_ == 0)
@@ -548,7 +585,8 @@ private:
 public:
   HeatCoolController(PumpController* pump_controller, CompressorController* compressor_controller,
                      MixingValveActuator* mv_zone1, MixingValveActuator* mv_zone2)
-    : BaseController(pump_controller, compressor_controller, HeatCoolState::WAIT_FOR_STATE_SWITCH, HeatCoolState::UNKNOWN, HeatCoolState::IDLE) {
+    : BaseController(pump_controller, compressor_controller, HeatCoolState::WAIT_FOR_STATE_SWITCH, HeatCoolState::UNKNOWN, HeatCoolState::IDLE,
+                     HeatCoolState::COMPRESSOR_RUNNING) {
       mixing_valve_zone1_ = mv_zone1;
       mixing_valve_zone2_ = mv_zone2;
       PublishState(StateToString(state_));
@@ -560,14 +598,110 @@ public:
     TurnOffBackupHeater();
     StopPumps();
     CloseMixingValves();
-    // Safety stop: leave heating/cooling at once, also during a defrost.
+    // Safety stop: leave heating/cooling at once, also during a defrost. Drop an open defrost request first so it
+    // does not write heating back after the standby.
+    custom_defrost_->AbortRequest();
     SetWorkingMode(WORKING_MODE_STANDBY);
+    defrost_from_dhw_tank_active_ = false;
     SetNextState(HeatCoolState::IDLE);
+  }
+
+  /// @brief True while a defrost should run on water from the DHW tank: the main component then holds the 3-way
+  /// valve on DHW and the DHW pump relay on, and puts both back when this drops.
+  bool IsDefrostFromDhwTankActive()
+  {
+    return defrost_from_dhw_tank_active_;
+  }
+
+  /// @brief Called once when a DHW run ends with the tank at its setpoint: the tank may be used for a defrost again.
+  void OnDhwTankHeated()
+  {
+    dhw_tank_cold_for_defrost_ = false;
+  }
+
+  /// @brief At the start of a defrost while heating: use the DHW tank when "Ontdooien via tapwatervat" is on, the
+  /// heating circuit is too cold to defrost on and the tank is warm enough. Otherwise the defrost runs on the
+  /// heating circuit as before.
+  void StartDefrostFromDhwTankIfNeeded()
+  {
+    if (!id(defrost_from_dhw_tank_switch).state || !id(dhw_enabled_switch).state || dhw_tank_cold_for_defrost_ ||
+        !IsWorkingMode(WORKING_MODE_HEATING))
+    {
+      return;
+    }
+    const float tuo = id(outlet_temperature_tuo).state;
+    const float tank_temperature = id(dhw_temperature_tw_sensor).state;
+    // NaN compares false, so a missing reading keeps the defrost on the heating circuit.
+    if (!(tuo <= DEFROST_DHW_TANK_MAX_START_TUO_C) || !(tank_temperature > DEFROST_DHW_TANK_MIN_TEMPERATURE_C) ||
+        !(tank_temperature <= DEFROST_DHW_TANK_MAX_TEMPERATURE_C))
+    {
+      return;
+    }
+    ESP_LOGI("amber", "Defrost on water from the DHW tank (Tuo %.1f°C, Tw %.1f°C).", tuo, tank_temperature);
+    defrost_from_dhw_tank_active_ = true;
+    defrost_from_dhw_tank_started_ms_ = App.get_loop_component_start_time() | 1;
+    defrost_from_dhw_tank_start_tui_ = id(inlet_temperature_tui).state;
+  }
+
+  /// @brief Once the tank water has reached the unit Tui must be above its value at the start of the defrost. If
+  /// not, the tank gives no heat: back to the heating circuit, and no tank until a DHW run has heated it.
+  void CheckDefrostFromDhwTank()
+  {
+    if (!defrost_from_dhw_tank_active_ || defrost_from_dhw_tank_started_ms_ == 0 ||
+        !HasElapsedMs(defrost_from_dhw_tank_started_ms_, DEFROST_DHW_TANK_CHECK_TIME_S * 1000UL, App.get_loop_component_start_time()))
+    {
+      return;
+    }
+    defrost_from_dhw_tank_started_ms_ = 0;
+    const float tui = id(inlet_temperature_tui).state;
+    if (!(tui > defrost_from_dhw_tank_start_tui_))
+    {
+      ESP_LOGW("amber", "DHW tank gives no heat for the defrost (Tui %.1f°C, %.1f°C at the start), back to the heating circuit.",
+               tui, defrost_from_dhw_tank_start_tui_);
+      dhw_tank_cold_for_defrost_ = true;
+      defrost_from_dhw_tank_active_ = false;
+      tank_valve_return_started_ms_ = App.get_loop_component_start_time() | 1;
+    }
+  }
+
+  bool HasCompressorDemand()
+  {
+    bool has_active_demand = false;
+  
+    // When compressor is running only consider the active demand for the current mode.
+    if(compressor_controller_->IsRunning())
+    {
+      has_active_demand = IsWorkingMode(WORKING_MODE_COOLING) ? id(cool_demand_active_sensor).state : id(heat_demand_active_sensor).state || id(frost_protection_stage2_active).state;
+    }
+    else 
+    {
+      has_active_demand = id(heat_demand_active_sensor).state || id(cool_demand_active_sensor).state || id(frost_protection_stage2_active).state;
+    }
+
+    if (!has_active_demand)
+    {
+      return false;
+    }
+
+    // Frost protection stage 2 is no compressor demand while an error is active: the pump only circulates then.
+    if (id(error_active).state)
+    {
+      return false;
+    }
+
+    if(requested_to_stop_)
+    {
+      ESP_LOGI("amber", "Compressor stop requested, ignoring compressor demand until stopped.");
+      return false;
+    }
+
+    return true;
   }
 
   /// @brief Takes over units that kept running while the ESP restarted, instead of stopping them.
   /// Only called with the 3-way valve in the heat/cool position and pump P0 running.
-  void ResumeFromRunningUnits()
+  /// hand_over: the compressor comes running from DHW (hot switch), its start time is known and kept.
+  void ResumeFromRunningUnits(bool hand_over = false)
   {
     const bool compressor_running = compressor_controller_->IsRunning();
     const bool compressor_commanded = compressor_controller_->IsCommanded();
@@ -575,6 +709,7 @@ public:
     start_current_temperature_ = 0.0f;
     pump_flow_missing_since_ms_ = 0;
     water_delta_t_exceeded_since_ms_ = 0;
+    max_supply_exceeded_since_ms_ = 0;
     pump_controller_->AdoptRunningPump();
     const bool cooling = IsWorkingMode(WORKING_MODE_COOLING);
 
@@ -590,25 +725,43 @@ public:
         OpenMixingValves();
       }
       // The run time before the restart is unknown: keep the compressor on for at least the minimum on time.
-      compressor_controller_->RecordStartTime();
+      if (!hand_over)
+      {
+        compressor_controller_->RecordStartTime();
+      }
+      else
+      {
+        // Hot switch: go straight down from the DHW level to the heating start level.
+        hand_over_started_ms_ = App.get_loop_component_start_time() | 1;
+        compressor_controller_->ApplyCompressorMode(DetermineSoftStartMode(), true);
+      }
       if (id(defrost_running_sensor).state)
       {
         // Actual defrost: P1 is off during a defrost, DEFROSTING starts it again when the defrost ends.
-        StopPumpP1IfNeeded();
+        StopSecondaryPumpsIfNeeded();
         SetNextState(HeatCoolState::DEFROSTING);
       }
       else
       {
         // No defrost or still in the pre-phase: COMPRESSOR_RUNNING keeps heating and handles the switch to
         // DEFROSTING (and stops P1) once the actual defrost starts. P1 may have stayed off when a defrost ended
-        // during the restart, run it again on demand as IDLE does.
-        if (id(heat_demand_active_sensor).state || id(cool_demand_active_sensor).state)
+        // during the restart, run it again on demand as IDLE does. After a hot switch COMPRESSOR_RUNNING starts them
+        // once the 3-way valve is on CV.
+        if (!hand_over && (id(heat_demand_active_sensor).state || id(cool_demand_active_sensor).state))
         {
-          StartPumpP1IfNeeded();
+          StartSecondaryPumpsIfNeeded();
         }
         SetNextState(HeatCoolState::COMPRESSOR_RUNNING);
       }
       return;
+    }
+
+    // The remaining cases continue the pump cycle (via WAIT_COMPRESSOR_STOP or directly). A pump cycle started from
+    // IDLE runs the secondary pumps with it, and the resume skips that start, so start them here (not during a
+    // defrost, like WAIT_PUMP_STOP).
+    if (!id(defrost_active_sensor).state)
+    {
+      StartSecondaryPumpsIfNeeded();
     }
 
     if (compressor_commanded)
@@ -622,15 +775,8 @@ public:
     }
 
     compressor_controller_->RecordStopTime();
-    if (compressor_running)
-    {
-      // Level 0 but still running: the compressor was stopping.
-      SetNextState(HeatCoolState::WAIT_COMPRESSOR_STOP);
-      return;
-    }
-
-    // Only the pump was running: continue the pump cycle.
-    SetNextState(HeatCoolState::PUMP_RUNNING);
+    // Level 0 but still running: the compressor was stopping. Otherwise only the pump was running.
+    SetNextState(compressor_running ? HeatCoolState::WAIT_COMPRESSOR_STOP : HeatCoolState::PUMP_RUNNING);
   }
 
   /// @brief Evaluates the safety checks without running the state machine (used while an OTA update holds it).
@@ -719,7 +865,20 @@ public:
 
     // Overshoot is positive when temp has passed the setpoint in the working direction
     // Heating: too hot (Tc > target), Cooling: too cold (Tc < target)
-    float stop_delta = IsWorkingMode(WORKING_MODE_COOLING) ? id(compressor_stop_delta_cooling).state : id(compressor_stop_delta_heating).state;
+    // While the controller is driving the backup heater it stops on its own configured
+    // stop delta, so a backup delta above the compressor delta is not capped by it.
+    // backup_heater_start_time_ms_ is set when the element is turned on and cleared when it
+    // is turned off, so it reflects the commanded state immediately, while
+    // IsBackupHeaterActive() for external backup heating only updates once the modbus
+    // relay state comes back.
+    // Right after a hot switch from DHW the hot water in the unit passes the supply sensor: no overshoot stop.
+    if (hand_over_started_ms_ != 0)
+    {
+      return false;
+    }
+
+    float stop_delta = backup_heater_start_time_ms_ != 0 ? id(backup_heater_stop_delta).state
+                       : (IsWorkingMode(WORKING_MODE_COOLING) ? id(compressor_stop_delta_cooling).state : id(compressor_stop_delta_heating).state);
     float overshoot = IsWorkingMode(WORKING_MODE_COOLING) ? (target_temperature - current_temperature) : (current_temperature - target_temperature);
 
     if (overshoot >= stop_delta)
@@ -743,6 +902,15 @@ public:
     compressor_controller_->Stop();
     CloseMixingValves();
     SetNextState(HeatCoolState::WAIT_COMPRESSOR_STOP);
+  }
+
+  /// @brief Hot switch to DHW: the secondary pumps stop and the mixing valves close before the valve moves.
+  void PrepareHandOver() override
+  {
+    StopSecondaryPumpsIfNeeded();
+    CloseMixingValves();
+    SetPidController(climate::CLIMATE_MODE_OFF);
+    start_current_temperature_ = 0.0f;
   }
 
   void OnStateEnter(HeatCoolState new_state) override
@@ -792,6 +960,30 @@ public:
       return;
     }
 
+    if (secondary_pumps_running_)
+    {
+      UpdatePumpP2();
+    }
+
+    // After a hot switch from DHW or using the DHW tank for a defrost: start the zone pumps once the 3-way valve has
+    // had its travel time to CV, also when the run continues in a backup heater state. P1 stays off during a defrost;
+    // DEFROSTING starts it afterwards (at once when the valve is back by then).
+    bool tank_valve_returned = false;
+    if (tank_valve_return_started_ms_ != 0 &&
+        HasElapsedMs(tank_valve_return_started_ms_, DEFROST_DHW_TANK_VALVE_RETURN_TIME_S * 1000UL, now))
+    {
+      tank_valve_return_started_ms_ = 0;
+      tank_valve_returned = true;
+    }
+    const bool hot_switch_valve_on_cv = hand_over_started_ms_ != 0 &&
+                                        HasElapsedMs(hand_over_started_ms_, THREE_WAY_VALVE_SWITCH_TIME_S * 1000UL, now);
+    if ((hot_switch_valve_on_cv || tank_valve_returned) && tank_valve_return_started_ms_ == 0 &&
+        !secondary_pumps_running_ && state_ != HeatCoolState::DEFROSTING &&
+        (id(heat_demand_active_sensor).state || id(frost_protection_stage2_active).state))
+    {
+      StartSecondaryPumpsIfNeeded();
+    }
+
     switch (state_)
     {
       case HeatCoolState::UNKNOWN:
@@ -803,25 +995,25 @@ public:
 
         if(!HasPumpDemand())
         {
-          StopPumpP1IfNeeded();
+          StopSecondaryPumpsIfNeeded();
           break;
         }
 
         // P1 runs continuously on heat/cool demand; frost protection alone only runs P1 together with the P0 interval cycles.
         if (id(heat_demand_active_sensor).state || id(cool_demand_active_sensor).state)
         {
-          StartPumpP1IfNeeded();
+          StartSecondaryPumpsIfNeeded();
         }
         else
         {
-          StopPumpP1IfNeeded();
+          StopSecondaryPumpsIfNeeded();
         }
 
         // Start pump on interval, without the pump running we cannot determine if there is actual compressor demand as Tc can change.
         if (pump_controller_->ShouldStartNextPumpCycle())
         {
           pump_controller_->Start();
-          StartPumpP1IfNeeded();
+          StartSecondaryPumpsIfNeeded();
           SetNextState(HeatCoolState::WAIT_PUMP_RUNNING);
         }
         break;
@@ -994,8 +1186,15 @@ public:
         // Keep heating during the outdoor unit's pre-phase, react once the actual defrost starts.
         if (id(defrost_running_sensor).state)
         {
-          StopPumpP1IfNeeded();
+          StopSecondaryPumpsIfNeeded();
+          StartDefrostFromDhwTankIfNeeded();
           SetNextState(HeatCoolState::DEFROSTING);
+          break;
+        }
+
+        // Forced defrost requested (custom defrost): keep the compressor running until 2118 rises.
+        if (custom_defrost_->IsRequestActive())
+        {
           break;
         }
 
@@ -1017,7 +1216,8 @@ public:
         // minimum on time, an oil return cycle or a defrost (no demand anymore or a stop request).
         if (!IsWorkingMode(WORKING_MODE_COOLING) && HasCompressorDemand())
         {
-          if (id(sg_ready_max_boost_mode_active_sensor).state)
+          if (id(sg_ready_max_boost_mode_active_sensor).state &&
+              GetControlTemperature() < GetPidController().target_temperature + id(backup_heater_stop_delta).state)
           {
             ESP_LOGI("amber", "Enabling backup heater (SG Ready max boost active)");
             TurnOnBackupHeater();
@@ -1130,9 +1330,9 @@ public:
         float current_temperature = GetControlTemperature();
         float target_temperature = id(pid_heat_temperature_control).target_temperature;
 
-        if (current_temperature >= target_temperature + id(compressor_stop_delta_heating).state)
+        if (current_temperature >= target_temperature + id(backup_heater_stop_delta).state)
         {
-          ESP_LOGI("amber", "Disabling backup heater because measured temperature %.2f°C exceeded stop temperature delta %.2f°C.", current_temperature, target_temperature + id(compressor_stop_delta_heating).state);
+          ESP_LOGI("amber", "Disabling backup heater because measured temperature %.2f°C exceeded stop temperature delta %.2f°C.", current_temperature, target_temperature + id(backup_heater_stop_delta).state);
           TurnOffBackupHeater();
           LeaveStateAndSetNextStateAfterWaitTime(id(emergency_mode_enabled).state ? HeatCoolState::PUMP_RUNNING : HeatCoolState::COMPRESSOR_RUNNING, BACKUP_HEATER_OFF_SETTLE_TIME_S * 1000UL);
           break;
@@ -1163,7 +1363,7 @@ public:
           uint32_t settle_elapsed_ms = now - backup_heater_start_time_ms_;
           uint32_t settle_time_ms = BACKUP_HEATER_PREDICTION_SETTLE_TIME_S * 1000UL;
           // Only check predicition after a minimum settle time to avoid disabling backup heater too early due to initial temperature fluctuations when turning it on.
-          if (predicted_temperature >= target_temperature + 2.0f && settle_elapsed_ms >= settle_time_ms)
+          if (predicted_temperature >= target_temperature + id(backup_heater_stop_delta).state && settle_elapsed_ms >= settle_time_ms)
           { // Margin to buffer some heat to reduce undershoot.
             ESP_LOGI("amber", "Disabling backup heater (predicted Temperature %.2f°C above target %.2f°C)", predicted_temperature, target_temperature);
             TurnOffBackupHeater();
@@ -1211,6 +1411,7 @@ public:
         if (id(defrost_active_sensor).state)
         {          
           pump_controller_->ApplySpeedChangeIfNeeded(false);
+          CheckDefrostFromDhwTank();
           ESP_LOGI("amber", "Defrost busy, waiting before making changes to compressor.");
           break;
         }
@@ -1218,7 +1419,20 @@ public:
         pump_controller_->ResetHeatingPidState();
         GetPidController().reset_integral_term();
         ResetMixingValvesIntegralTerm();
-        StartPumpP1IfNeeded();
+        if (defrost_from_dhw_tank_active_)
+        {
+          // The valve goes back to CV now. As after a hot switch from DHW: the hot tank water still in the unit is
+          // flushed into the heating circuit, and the zone pumps start once the valve has had its travel time.
+          defrost_from_dhw_tank_active_ = false;
+          hand_over_started_ms_ = now | 1;
+          tank_valve_return_started_ms_ = now | 1;
+        }
+        else if (tank_valve_return_started_ms_ == 0)
+        {
+          // Not after a fallback from a cold tank while the valve is still on its way back: the zone pumps then
+          // start once it has had its travel time.
+          StartSecondaryPumpsIfNeeded();
+        }
 
         if (id(temperature_outside_ta_avg_1h).state <= id(defrost_backup_heater_boost_temperature_sensor).state && !requested_to_stop_)
         {
@@ -1252,24 +1466,70 @@ public:
   void StopPumps()
   {
     pump_controller_->Stop();
-    StopPumpP1IfNeeded();
+    StopSecondaryPumpsIfNeeded();
   }
 
-  void StartPumpP1IfNeeded()
+  /// Starts the secondary pumps: P1 always, P2 only when zone 2 asks for it (see IsPumpP2Wanted).
+  void StartSecondaryPumpsIfNeeded()
   {
+    secondary_pumps_running_ = true;
     if(id(pump_p1_enabled).state && !id(pump_p1_relay_switch).state)
     {
       ESP_LOGI("amber", "Starting pump P1");
       id(pump_p1_relay_switch).turn_on();
     }
+    UpdatePumpP2();
   }
 
-  void StopPumpP1IfNeeded()
-  {  
+  void StopSecondaryPumpsIfNeeded()
+  {
+    secondary_pumps_running_ = false;
     if(id(pump_p1_enabled).state && id(pump_p1_relay_switch).state)
     {
       ESP_LOGI("amber", "Stopping pump P1");
       id(pump_p1_relay_switch).turn_off();
+    }
+    if(id(pump_p2_enabled).state && id(pump_p2_relay_switch).state)
+    {
+      ESP_LOGI("amber", "Stopping pump P2");
+      id(pump_p2_relay_switch).turn_off();
+    }
+  }
+
+  /// P2 is the circulation pump of zone 2. Like the original controller (M11.9 on, M11.10 off) it runs during
+  /// space heating only: on zone 2 heat demand, or on frost protection (then only while P0 runs, so together with the
+  /// P0 interval cycles, also when zone 1 keeps the secondary pumps active in IDLE). Not during cooling, including the
+  /// run-on of a cooling compressor after the demand switched to heating (the working mode is still cooling then).
+  bool IsPumpP2Wanted()
+  {
+    if (IsCoolingDemand() || IsWorkingMode(WORKING_MODE_COOLING))
+    {
+      return false;
+    }
+    if (id(heat_demand_active_sensor_zone_2).state)
+    {
+      return true;
+    }
+    bool frost_protection = id(frost_protection_stage1_active).state || id(frost_protection_stage2_active).state;
+    return frost_protection && pump_controller_->IsRunning();
+  }
+
+  void UpdatePumpP2()
+  {
+    if (!id(pump_p2_enabled).state)
+    {
+      return;
+    }
+    bool wanted = IsPumpP2Wanted();
+    if (wanted && !id(pump_p2_relay_switch).state)
+    {
+      ESP_LOGI("amber", "Starting pump P2");
+      id(pump_p2_relay_switch).turn_on();
+    }
+    else if (!wanted && id(pump_p2_relay_switch).state)
+    {
+      ESP_LOGI("amber", "Stopping pump P2 (no zone 2 heat demand)");
+      id(pump_p2_relay_switch).turn_off();
     }
   }
 

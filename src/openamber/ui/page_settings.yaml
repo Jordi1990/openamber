@@ -45,6 +45,7 @@ obj:
           - !include settings/page_settings_overview.yaml
           - !include settings/page_settings_tab_general.yaml
           - !include settings/page_settings_tab_general_systeem.yaml
+          - !include settings/page_settings_tab_general_display.yaml
           - !include settings/page_settings_tab_general_analytics.yaml
           - !include settings/page_settings_tab_general_stiltemodus.yaml
           - !include settings/page_settings_tab_general_hardware.yaml
@@ -71,6 +72,7 @@ obj:
           - !include settings/page_settings_tab_heating_stooklijn.yaml
           - !include settings/page_settings_tab_heating_stooklijn_z2.yaml
           - !include settings/page_settings_tab_heating_start_stop.yaml
+          - !include settings/page_settings_tab_heating_beveiliging.yaml
           - !include settings/page_settings_tab_heating_noodbedrijf.yaml
           - !include settings/page_settings_tab_cooling.yaml
           - !include settings/page_settings_tab_cooling_algemeen.yaml
@@ -80,6 +82,7 @@ obj:
           - !include settings/page_settings_tab_dhw_schema.yaml
           - !include settings/page_settings_tab_dhw_legionella.yaml
           - !include settings/page_settings_tab_dhw_winter.yaml
+          - !include settings/page_settings_tab_dhw_ontdooien.yaml
           - !include settings/page_settings_tab_bijverwarmen.yaml
           - !include settings/page_settings_tab_bijverwarmen_algemeen.yaml
           - !include settings/page_settings_tab_bijverwarmen_verwarmen.yaml
@@ -98,13 +101,210 @@ obj:
           - !include settings/page_settings_tab_advanced_pid_mv2.yaml
           - !include settings/page_settings_tab_advanced_bodemplaat.yaml
           - !include settings/page_settings_tab_advanced_defrost.yaml
+          - !include settings/page_settings_tab_advanced_defrost_general.yaml
+          - !include settings/page_settings_tab_advanced_defrost_vocht.yaml
           - !include settings/page_settings_tab_advanced_defrost_temps.yaml
+          - !include settings/page_settings_tab_advanced_defrost_end.yaml
+          - !include settings/page_settings_tab_advanced_defrost_status.yaml
           - !include settings/page_settings_tab_advanced_compressor.yaml
           - !include settings/page_settings_tab_advanced_fan.yaml
           - !include settings/page_settings_tab_advanced_fan_heat_ta.yaml
           - !include settings/page_settings_tab_advanced_fan_heat_hz.yaml
           - !include settings/page_settings_tab_advanced_fan_cool_ta.yaml
           - !include settings/page_settings_tab_advanced_fan_cool_hz.yaml
+          - !include settings/page_settings_tab_advanced_pump.yaml
+
+    - obj:
+        id: custom_defrost_confirm_modal
+        width: 100%
+        height: 100%
+        hidden: true
+        bg_color: 0x000000
+        bg_opa: 45%
+        radius: 18
+        border_width: 0
+        border_opa: 0%
+        pad_all: 0
+        scrollbar_mode: "OFF"
+        scrollable: false
+
+        widgets:
+          - obj:
+              id: custom_defrost_confirm_modal_card
+              width: 580
+              height: 280
+              align: CENTER
+              bg_color: 0xFFFFFF
+              bg_opa: 100%
+              radius: 18
+              border_width: 0
+              border_opa: 0%
+              pad_left: 22
+              pad_right: 22
+              pad_top: 18
+              pad_bottom: 18
+              scrollbar_mode: "OFF"
+              scrollable: false
+
+              widgets:
+                - label:
+                    text: "${t_defrost_controle_naar_openamber}"
+                    text_color: 0x1F2933
+                    text_font: font_text_24
+                    align: TOP_LEFT
+
+                - label:
+                    width: 100%
+                    text: "${t_buitenunit_regelt_defrost_niet_meer_zelf}"
+                    text_color: 0x1F2933
+                    text_font: font_text_20
+                    long_mode: WRAP
+                    align: TOP_LEFT
+                    y: 48
+
+                - obj:
+                    id: custom_defrost_confirm_modal_cancel_button
+                    width: 200
+                    height: 52
+                    align: BOTTOM_LEFT
+                    bg_color: 0xCBD5E1
+                    bg_opa: 100%
+                    radius: 14
+                    border_width: 0
+                    border_opa: 0%
+                    pad_all: 0
+                    scrollbar_mode: "OFF"
+                    scrollable: false
+                    on_click:
+                      - lvgl.widget.hide:
+                          id: custom_defrost_confirm_modal
+                    widgets:
+                      - label:
+                          text: "${t_annuleren}"
+                          text_color: 0x1F2933
+                          text_font: font_text_24
+                          align: CENTER
+
+                - obj:
+                    id: custom_defrost_confirm_modal_ok_button
+                    width: 200
+                    height: 52
+                    align: BOTTOM_RIGHT
+                    bg_color: 0x0072CE
+                    bg_opa: 100%
+                    radius: 14
+                    border_width: 0
+                    border_opa: 0%
+                    pad_all: 0
+                    scrollbar_mode: "OFF"
+                    scrollable: false
+                    on_click:
+                      - lvgl.widget.hide:
+                          id: custom_defrost_confirm_modal
+                      - select.set:
+                          id: defrost_control_select
+                          option: "OpenAmber"
+                    widgets:
+                      - label:
+                          text: "${t_activeren}"
+                          text_color: 0xFFFFFF
+                          text_font: font_text_24
+                          align: CENTER
+
+    - obj:
+        id: custom_defrost_force_modal
+        width: 100%
+        height: 100%
+        hidden: true
+        bg_color: 0x000000
+        bg_opa: 45%
+        radius: 18
+        border_width: 0
+        border_opa: 0%
+        pad_all: 0
+        scrollbar_mode: "OFF"
+        scrollable: false
+
+        widgets:
+          - obj:
+              id: custom_defrost_force_modal_card
+              width: 580
+              height: 280
+              align: CENTER
+              bg_color: 0xFFFFFF
+              bg_opa: 100%
+              radius: 18
+              border_width: 0
+              border_opa: 0%
+              pad_left: 22
+              pad_right: 22
+              pad_top: 18
+              pad_bottom: 18
+              scrollbar_mode: "OFF"
+              scrollable: false
+
+              widgets:
+                - label:
+                    text: "${t_defrost_forceren}"
+                    text_color: 0x1F2933
+                    text_font: font_text_24
+                    align: TOP_LEFT
+
+                - label:
+                    width: 100%
+                    text: "${t_de_buitenunit_start_direct_een_defrost_o}"
+                    text_color: 0x1F2933
+                    text_font: font_text_20
+                    long_mode: WRAP
+                    align: TOP_LEFT
+                    y: 48
+
+                - obj:
+                    id: custom_defrost_force_modal_cancel_button
+                    width: 200
+                    height: 52
+                    align: BOTTOM_LEFT
+                    bg_color: 0xCBD5E1
+                    bg_opa: 100%
+                    radius: 14
+                    border_width: 0
+                    border_opa: 0%
+                    pad_all: 0
+                    scrollbar_mode: "OFF"
+                    scrollable: false
+                    on_click:
+                      - lvgl.widget.hide:
+                          id: custom_defrost_force_modal
+                    widgets:
+                      - label:
+                          text: "${t_annuleren}"
+                          text_color: 0x1F2933
+                          text_font: font_text_24
+                          align: CENTER
+
+                - obj:
+                    id: custom_defrost_force_modal_ok_button
+                    width: 200
+                    height: 52
+                    align: BOTTOM_RIGHT
+                    bg_color: 0x0072CE
+                    bg_opa: 100%
+                    radius: 14
+                    border_width: 0
+                    border_opa: 0%
+                    pad_all: 0
+                    scrollbar_mode: "OFF"
+                    scrollable: false
+                    on_click:
+                      - lvgl.widget.hide:
+                          id: custom_defrost_force_modal
+                      - lambda: id(amber_ctrl).request_custom_defrost();
+                    widgets:
+                      - label:
+                          text: "${t_forceren}"
+                          text_color: 0xFFFFFF
+                          text_font: font_text_24
+                          align: CENTER
 
     - obj:
         id: outdoor_unit_optimizations_modal
@@ -141,7 +341,7 @@ obj:
               widgets:
                 - label:
                     id: outdoor_unit_optimizations_modal_title
-                    text: "Herstart vereist"
+                    text: "${t_herstart_vereist}"
                     text_color: 0x1F2933
                     text_font: font_text_24
                     align: TOP_LEFT
@@ -149,7 +349,7 @@ obj:
                 - label:
                     id: outdoor_unit_optimizations_modal_text
                     width: 100%
-                    text: "Om de standaard instellingen van de buitenunit te herstellen moet de complete warmtepomp inclusief buitenunit opnieuw worden opgestart door de stroom kort te onderbreken."
+                    text: "${t_om_de_standaard_instellingen_van_de_buit}"
                     text_color: 0x1F2933
                     text_font: font_text_20
                     long_mode: WRAP
@@ -175,7 +375,7 @@ obj:
                     widgets:
                       - label:
                           id: outdoor_unit_optimizations_modal_ok_label
-                          text: "Begrepen"
+                          text: "${t_begrepen}"
                           text_color: 0xFFFFFF
                           text_font: font_text_24
                           align: CENTER

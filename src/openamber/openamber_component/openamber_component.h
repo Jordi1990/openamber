@@ -28,6 +28,8 @@ class HeatCoolController;
 class PumpController;
 class CompressorController;
 class DeaerationRoutine;
+class FlowCalibrationRoutine;
+class CustomDefrostController;
 class MixingValveActuator;
 enum ThreeWayValvePosition
 {
@@ -60,6 +62,8 @@ private:
   PumpController *pump_controller_;
   CompressorController *compressor_controller_;
   DeaerationRoutine *deaeration_routine_;
+  FlowCalibrationRoutine *flow_calibration_routine_;
+  CustomDefrostController *custom_defrost_controller_;
   MixingValveActuator *mixing_valve_zone1_;
   MixingValveActuator *mixing_valve_zone2_;
   State deferred_machine_state_;
@@ -71,11 +75,20 @@ private:
   ThreeWayValvePosition valve_target_position_ = ThreeWayValvePosition::HEATING_COOLING;
   State valve_target_state_ = State::UNKNOWN;
   uint32_t valve_switch_started_ms_ = 0;
+  // Start of a hot switch valve move, 0 when no relay feedback check is pending.
+  uint32_t hot_switch_valve_started_ms_ = 0;
+  // True while the 3-way valve is held on DHW for a defrost on water from the DHW tank.
+  bool defrost_on_dhw_tank_ = false;
   // Live update: hold the state machine while an OTA update is being written.
   bool ota_in_progress_ = false;
   uint32_t ota_last_activity_ms_ = 0;
+  // Failed or aborted OTA updates since boot; the display compares it to see whether an update attempt failed.
+  uint32_t ota_failure_count_ = 0;
   uint32_t resume_check_started_ms_ = 0;
   uint32_t standby_started_ms_ = 0;
+  void StopFlowCalibrationForOta();
+  // Set when maintenance mode ends: the heat pump re-initializes before it returns to standby.
+  bool leaving_maintenance_ = false;
   void EnterStandby();
   void SetThreeWayValve(ThreeWayValvePosition position);
   ThreeWayValvePosition GetThreeWayValvePosition();
@@ -111,6 +124,7 @@ public:
   float get_mixing_valve_zone1_position() const;
   float get_mixing_valve_zone2_position() const;
   void reset_pump_interval();
+  void request_custom_defrost();
   bool is_maintenance_state() const;
   void start_deaeration_routine(bool extended);
   void stop_deaeration_routine();
@@ -124,13 +138,23 @@ public:
   uint32_t get_deaeration_remaining_seconds() const;
   std::string get_deaeration_phase_text() const;
   uint32_t get_deaeration_duration_seconds(bool extended) const;
+  void start_flow_calibration_routine();
+  void stop_flow_calibration_routine();
+  bool is_flow_calibration_running() const;
+  uint32_t get_flow_calibration_remaining_seconds() const;
+  int get_flow_calibration_progress_percent() const;
+  std::string get_flow_calibration_phase_text(const char *(*tr)(const char *) = nullptr) const;
+  uint32_t get_flow_calibration_duration_seconds() const;
 
   // Live update support
   void on_ota_started();
   void on_ota_progress();
   void on_ota_finished(bool success);
   bool is_ota_in_progress() const { return ota_in_progress_; }
+  uint32_t get_ota_failure_count() const { return ota_failure_count_; }
   bool is_standby() const { return state_ == State::STANDBY; }
+  /// True from the end of maintenance mode until the heat pump is back in standby (re-initialization, about 1.5 min).
+  bool is_leaving_maintenance() const;
 #ifdef USE_HOST
   // Simulator only: drop all controller state as if the ESP restarted, while the units keep their state.
   void simulate_restart();

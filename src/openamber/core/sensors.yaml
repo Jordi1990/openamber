@@ -8,12 +8,12 @@ sensor:
   unit_of_measurement: W
   entity_category: diagnostic
   lambda: |-
-      if (!id(flow_sensor_enabled).state)
+      if (!FlowSourceEnabled())
       {
         return 0.0;
       }
 
-      float qv = id(water_flow_rate).state / 60 / 1000;
+      float qv = id(active_water_flow).state / 60 / 1000;
       float dT = id(heat_exchanger_delta_t).state;
       float pw = qv * dT * 998 * 4190;
       return pw;
@@ -80,7 +80,7 @@ sensor:
     }
 
     if (id(backup_heater_active_sensor).state)
-      p += 2600.0f;
+      p += BACKUP_HEATER_POWER_W;
 
     if (id(crankcase_heater_active_sensor).state)
       p += 30.0f;
@@ -100,7 +100,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!id(flow_sensor_enabled).state) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(heat_demand_active_sensor).state) return 0.0f;
@@ -115,7 +116,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!id(flow_sensor_enabled).state) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(heat_demand_active_sensor).state) return 0.0f;
@@ -131,7 +133,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!id(flow_sensor_enabled).state) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(cool_demand_active_sensor).state) return 0.0f;
@@ -146,7 +149,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!id(flow_sensor_enabled).state) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(cool_demand_active_sensor).state) return 0.0f;
@@ -162,7 +166,8 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!id(flow_sensor_enabled).state) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (!id(dhw_active).state) return 0.0f;
     return fabsf(id(thermal_power).state);
@@ -176,10 +181,22 @@ sensor:
   accuracy_decimals: 0
   update_interval: 5s
   lambda: |-
-    if (!id(flow_sensor_enabled).state) return 0.0f;
+    // No flow value (no source, or the pump curve has none for this PWM): leave both samples out of the COP.
+    if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (!id(dhw_active).state) return 0.0f;
     return id(estimated_power_usage).state;
+
+# Heat taken from the water by a defrost (kJ, negative while defrosting): reset by the custom defrost controller at
+# the start of a defrost and read at its end for the defrost event. thermal_power updates once a minute.
+- platform: integration
+  id: custom_defrost_energy
+  internal: true
+  restore: false
+  sensor: thermal_power
+  time_unit: s
+  filters:
+    - multiply: 0.001
 
 # Per-mode energy buckets (kWh). Reset by the time: component.
 - platform: integration
@@ -558,7 +575,8 @@ sensor:
     else if (Ta >= -10.0f) tc = lerp(Ta, 0.0f, tc0, -10.0f, tc_m10);
     else                   tc = tc_m10;
 
-    return tc;
+    // Shift (e.g. night setback), kept within the range of the curve anchors.
+    return clamp(tc + id(heat_curve_shift).state, 15.0f, 45.0f);
 
   on_value:
     then:
@@ -596,7 +614,8 @@ sensor:
     else if (Ta >= 0.0f)   tc = lerp(Ta, 5.0f, tc5, 0.0f, tc0);
     else if (Ta >= -10.0f) tc = lerp(Ta, 0.0f, tc0, -10.0f, tc_m10);
     else                   tc = tc_m10;
-    return tc;
+    // Shift (e.g. night setback), kept within the range of the curve anchors.
+    return clamp(tc + id(heat_curve_z2_shift).state, 15.0f, 45.0f);
 
   on_value:
     then:
@@ -669,3 +688,144 @@ sensor:
     }
     return id(heat_cool_temperature_tc).state;
 
+# ── Defrost-regeling ──
+# 1 while heating with the compressor running outside a defrost, else 0: the time the custom defrost counts.
+- platform: template
+  id: custom_defrost_heating_with_compressor
+  internal: true
+  update_interval: 5s
+  lambda: |-
+    return id(current_compressor_frequency).state > 0 && !id(defrost_active_sensor).state &&
+           id(working_mode_switch).active_index() == WORKING_MODE_HEATING ? 1.0f : 0.0f;
+
+# Compressor time since the last defrost; reset by the custom defrost controller at the end of a defrost.
+- platform: integration
+  id: custom_defrost_runtime_sensor
+  name: "Defrost draaitijd sinds defrost"
+  sensor: custom_defrost_heating_with_compressor
+  time_unit: min
+  restore: true
+  # Whole minutes, as the counter always showed; the integration itself keeps the fraction.
+  filters:
+    - round: 0
+  accuracy_decimals: 0
+  unit_of_measurement: "min"
+  icon: "mdi:timer-outline"
+  entity_category: diagnostic
+  web_server:
+    sorting_group_id: custom_defrost
+
+- platform: template
+  id: custom_defrost_last_duration
+  name: "Defrost laatste defrostduur"
+  # Execution only (hot gas on the coil), without the outdoor unit's 5 min pre-phase, see custom_defrost_controller.h.
+  update_interval: never
+  accuracy_decimals: 0
+  unit_of_measurement: "s"
+  icon: "mdi:timer-outline"
+  entity_category: diagnostic
+  web_server:
+    sorting_group_id: custom_defrost
+
+- platform: template
+  id: custom_defrost_interval_sensor
+  name: "Defrost interval"
+  update_interval: never
+  accuracy_decimals: 0
+  unit_of_measurement: "min"
+  icon: "mdi:timer-sync-outline"
+  entity_category: diagnostic
+  web_server:
+    sorting_group_id: custom_defrost
+
+# The ice threshold in use: the setting plus the learned correction (custom_defrost_ice_threshold_offset).
+- platform: template
+  id: custom_defrost_ice_threshold_active
+  name: "Defrost drempel ijsteller actueel"
+  update_interval: never
+  accuracy_decimals: 0
+  unit_of_measurement: "Pa·h"
+  icon: "mdi:snowflake-thermometer"
+  entity_category: diagnostic
+  web_server:
+    sorting_group_id: custom_defrost
+
+# Vapour pressure excess of the outdoor air over ice at Tp while heating with the compressor (0 otherwise or without a
+# valid humidity): how fast frost grows on the coil.
+- platform: template
+  id: custom_defrost_icing_rate
+  name: "Defrost ijsgroei"
+  update_interval: 5s
+  accuracy_decimals: 0
+  unit_of_measurement: "Pa"
+  icon: "mdi:snowflake-thermometer"
+  entity_category: diagnostic
+  lambda: |-
+    if (id(custom_defrost_heating_with_compressor).state <= 0.0f) return 0.0f;
+    const float rate = CustomDefrostIcingRate(id(temperature_outside_ta).state, id(outdoor_humidity).state,
+                                              id(evaporation_temperature_tp).state,
+                                              id(custom_defrost_ice_max_tp).state);
+    return std::isnan(rate) ? 0.0f : rate;
+  web_server:
+    sorting_group_id: custom_defrost
+
+# Ice counter: the icing rate summed over time (Pa·h). Reset at the end of a defrost (custom defrost controller) and
+# when the frost has melted (custom_defrost_frost_melted).
+- platform: integration
+  id: custom_defrost_ice_load_sensor
+  name: "Defrost ijsteller"
+  sensor: custom_defrost_icing_rate
+  time_unit: h
+  restore: true
+  accuracy_decimals: 0
+  unit_of_measurement: "Pa·h"
+  icon: "mdi:snowflake-thermometer"
+  entity_category: diagnostic
+  web_server:
+    sorting_group_id: custom_defrost
+
+- platform: template
+  id: outdoor_humidity
+  name: "Luchtvochtigheid buiten"
+  update_interval: never
+  accuracy_decimals: 0
+  unit_of_measurement: "%"
+  device_class: humidity
+  web_server:
+    sorting_group_id: custom_defrost
+
+# Room temperature of the thermostat from the chosen source (room_temperature_source_select): the number
+# with Extern, otherwise the wired Tr sensor. Packages with their own options replace the lambda with
+# !extend and repeat these two cases (the BLE package).
+- platform: template
+  name: "Effectieve ruimtetemperatuur"
+  id: effective_room_temperature
+  unit_of_measurement: "°C"
+  device_class: temperature
+  state_class: measurement
+  accuracy_decimals: 1
+  update_interval: 10s
+  lambda: |-
+    if (id(room_temperature_source_select).current_option() == "Extern")
+      return id(external_room_temperature).state;
+    return id(room_temperature).state;
+
+# Follow the wired sensor right away.
+- id: !extend room_temperature
+  on_value:
+    then:
+      - component.update: effective_room_temperature
+
+# Flow from the selected source ("Debietbron"): external GPIO flow sensor, pump curve from the flow calibration or
+# pump feedback. Used for thermal power and COP.
+- platform: template
+  id: active_water_flow
+  name: "Debiet"
+  unit_of_measurement: "L/min"
+  device_class: volume_flow_rate
+  accuracy_decimals: 1
+  state_class: measurement
+  update_interval: 5s
+  lambda: 'return ActiveFlowLpm();'
+  web_server:
+    sorting_group_id: overview

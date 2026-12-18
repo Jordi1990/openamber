@@ -155,3 +155,47 @@ def test_heat_mode_switching_stooklijn_vs_manual_setpoint(clean_system):
     openamber.advance_time(seconds=6, step_s=2)
     openamber.step(ms=50)
     assert float(openamber.get_entity("current_setpoint") or 0) == pytest.approx(34.0, abs=0.5)
+
+
+def test_heating_curve_shift_per_zone_and_clamped(clean_system):
+    """The curve shift numbers move each zone's curve setpoint in parallel, within the 15..45°C range."""
+    openamber = clean_system
+
+    openamber.set_select("heat_mode_select", "Stooklijn")
+    set_outside_temperature(openamber, 5.0)
+    openamber.set_number("heat_curve_p5", 30.0)
+    openamber.set_number("heat_curve_z2_p5", 26.0)
+    openamber.advance_time(seconds=6, step_s=2)
+    openamber.step(ms=50)
+    assert float(openamber.get_entity("heat_curve_calculated_setpoint") or 0) == pytest.approx(30.0, abs=0.5)
+    assert float(openamber.get_entity("heat_curve_z2_calculated_setpoint") or 0) == pytest.approx(26.0, abs=0.5)
+
+    # Night setback: lower zone 1 by 3°C and zone 2 by 2°C; each zone only follows its own shift.
+    assert openamber.set_number("heat_curve_shift", -3.0)
+    assert openamber.set_number("heat_curve_z2_shift", -2.0)
+    openamber.step(ms=50)
+    assert float(openamber.get_entity("heat_curve_calculated_setpoint") or 0) == pytest.approx(27.0, abs=0.5)
+    assert float(openamber.get_entity("heat_curve_z2_calculated_setpoint") or 0) == pytest.approx(24.0, abs=0.5)
+    openamber.advance_time(seconds=6, step_s=2)
+    openamber.step(ms=50)
+    assert float(openamber.get_entity("current_setpoint") or 0) == pytest.approx(27.0, abs=0.5)
+
+    # The shifted setpoint stays within the range of the curve anchors.
+    assert openamber.set_number("heat_curve_shift", -10.0)
+    assert openamber.set_number("heat_curve_z2_shift", 10.0)
+    openamber.set_number("heat_curve_z2_p5", 40.0)
+    openamber.advance_time(seconds=6, step_s=2)
+    openamber.step(ms=50)
+    assert float(openamber.get_entity("heat_curve_calculated_setpoint") or 0) == pytest.approx(20.0, abs=0.5)
+    assert float(openamber.get_entity("heat_curve_z2_calculated_setpoint") or 0) == pytest.approx(45.0, abs=0.5)
+    openamber.set_number("heat_curve_shift", -10.0)
+    openamber.set_number("heat_curve_p5", 20.0)
+    openamber.advance_time(seconds=6, step_s=2)
+    openamber.step(ms=50)
+    assert float(openamber.get_entity("heat_curve_calculated_setpoint") or 0) == pytest.approx(15.0, abs=0.5)
+
+    # Back to 0: the curve setpoint is unshifted again.
+    assert openamber.set_number("heat_curve_shift", 0.0)
+    openamber.advance_time(seconds=6, step_s=2)
+    openamber.step(ms=50)
+    assert float(openamber.get_entity("heat_curve_calculated_setpoint") or 0) == pytest.approx(20.0, abs=0.5)

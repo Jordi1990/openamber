@@ -63,7 +63,7 @@
             }
           }
 
-- id: !extend water_flow_rate
+- id: !extend active_water_flow
   on_value:
     then:
       - script.execute: update_home_pump_tile_state
@@ -94,6 +94,8 @@
           lv_label_set_text(id(tile_compressor_value), str_sprintf("%.0f Hz", x).c_str());
           lv_obj_send_event(id(tile_compressor_value), lvgl::lv_update_event, nullptr);
           id(update_service_diag_summary_ui).execute();
+          if (x > 0) lv_obj_clear_state(id(set_custom_defrost_force_btn), LV_STATE_DISABLED);
+          else lv_obj_add_state(id(set_custom_defrost_force_btn), LV_STATE_DISABLED);
 
 - id: !extend expansion_valve_position
   on_value:
@@ -150,7 +152,7 @@
           id(update_water_mode_temperature_display).execute();
           id(update_service_diag_summary_ui).execute();
 
-- id: !extend ${room_temperature_source}
+- id: !extend effective_room_temperature
   on_value:
     then:
       - lambda: |-
@@ -219,11 +221,11 @@
             return lv_color_hex(0xEF4444);
           }(), LV_PART_MAIN);
           if (!isnan(x)) {
-            lv_label_set_text(id(wifi_status_label), "Verbonden");
+            lv_label_set_text(id(wifi_status_label), oa_tr("Verbonden"));
             lv_obj_send_event(id(wifi_status_label), lvgl::lv_update_event, nullptr);
             lv_obj_set_style_text_color(id(wifi_status_label), lv_color_hex(0x16A34A), LV_PART_MAIN);
           } else {
-            lv_label_set_text(id(wifi_status_label), "Niet verbonden");
+            lv_label_set_text(id(wifi_status_label), oa_tr("Niet verbonden"));
             lv_obj_send_event(id(wifi_status_label), lvgl::lv_update_event, nullptr);
             lv_obj_set_style_text_color(id(wifi_status_label), lv_color_hex(0xEF4444), LV_PART_MAIN);
           }
@@ -243,3 +245,47 @@
     then:
       - script.execute: update_header_model_badge
 
+# ── Geavanceerd: Defrost ──
+- id: !extend custom_defrost_runtime_sensor
+  on_value:
+    then:
+      - script.execute: update_custom_defrost_runtime_ui
+
+- id: !extend custom_defrost_interval_sensor
+  on_value:
+    then:
+      - script.execute: update_custom_defrost_runtime_ui
+
+- id: !extend custom_defrost_last_duration
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_custom_defrost_last_duration_val
+          text: !lambda |-
+            if (std::isnan(x)) return std::string("-");
+            char buf[24];
+            snprintf(buf, sizeof(buf), "%d:%02d min", (int) x / 60, (int) x % 60);
+            return std::string(buf);
+
+# ── Geavanceerd: Defrost, luchtvochtigheid ──
+- id: !extend custom_defrost_ice_load_sensor
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_custom_defrost_ice_load_val
+          text:
+            format: "%.0f Pa·h"
+            args: ['x']
+
+- id: !extend outdoor_humidity
+  on_value:
+    then:
+      - script.execute: update_custom_defrost_humidity_ui
+      # Home page: humidity below the outdoor temperature, hidden without a value.
+      - lambda: |-
+          if (std::isnan(x)) {
+            lv_obj_add_flag(id(water_tc_outdoor_humidity_row), LV_OBJ_FLAG_HIDDEN);
+            return;
+          }
+          lv_label_set_text(id(header_outdoor_humidity), str_sprintf("%.0f%%", x).c_str());
+          lv_obj_clear_flag(id(water_tc_outdoor_humidity_row), LV_OBJ_FLAG_HIDDEN);

@@ -13,7 +13,7 @@
   - lambda: |-
       id(update_firmware_ui).execute();
       // ── Service update progress overlay ──
-      if (id(service_update_install_in_progress)) {
+      if (id(service_update_install_in_progress) || id(service_update_failed)) {
         lv_obj_remove_flag(id(service_update_progress_overlay), LV_OBJ_FLAG_HIDDEN);
       } else {
         lv_obj_add_flag(id(service_update_progress_overlay), LV_OBJ_FLAG_HIDDEN);

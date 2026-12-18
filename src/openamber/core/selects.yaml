@@ -1,3 +1,9 @@
+# Options other packages add to the sensor source selects below, between the first option and Extern (the
+# BLE package: "BLE 1" to "BLE 3"). Package substitutions are lists that are joined, so each package lists
+# only its own options.
+substitutions:
+  sensor_source_package_options: []
+
 select:
 - platform: template
   id: backup_heating_mode
@@ -188,3 +194,98 @@ select:
 - platform: logger
   name: "Logging niveau"
 
+- platform: template
+  id: defrost_control_select
+  name: "Defrost controle"
+  optimistic: True
+  options:
+    - "Buitenunit"
+    - "OpenAmber"
+  # Restored after a restart; 3274 is written to match at initialization (WriteEEPROMConfiguration) and on a change.
+  initial_option: "Buitenunit"
+  restore_value: True
+  on_value:
+    then:
+      - lambda: |-
+          if (id(modbus_outside_online).state) WriteDefrostControlMode();
+  icon: "mdi:snowflake-melt"
+  entity_category: config
+  web_server:
+    sorting_group_id: custom_defrost
+
+# Which firmware releases this device is offered: Stabiel (default) or Beta. The beta channel also offers the
+# final release once it is out. Switching back to Stabiel on a beta offers "Stabiel installeren" on the display.
+- platform: template
+  id: firmware_update_channel
+  name: "Updatekanaal"
+  icon: mdi:source-branch
+  optimistic: true
+  options:
+    - "Stabiel"
+    - "Beta"
+  initial_option: "Stabiel"
+  restore_value: true
+  entity_category: config
+  web_server:
+    sorting_group_id: general_settings
+  on_value:
+    then:
+      - script.execute: apply_firmware_update_channel
+      - script.execute: check_firmware_update_channel
+
+# Room temperature source of the thermostat (effective_room_temperature): Tr is the wired sensor, Extern
+# the number external_room_temperature (filled from Home Assistant). The options of packages
+# (sensor_source_package_options) come in between. The choice is stored by index: Extern stays last, so
+# the package options keep the index they had before Extern existed.
+- platform: template
+  id: room_temperature_source_select
+  name: "Ruimtetemperatuur bron"
+  optimistic: true
+  options: ${ ["Tr"] + sensor_source_package_options + ["Extern"] }
+  initial_option: Tr
+  restore_value: true
+  entity_category: config
+  on_value:
+    then:
+      # Only the core options right away. A package with its own options updates the sensor after it has
+      # refreshed its source, otherwise the sensor briefly reads NAN and the thermostat turns off.
+      - if:
+          condition:
+            lambda: |-
+              auto option = id(room_temperature_source_select).current_option();
+              return option == "Tr" || option == "Extern";
+          then:
+            - component.update: effective_room_temperature
+
+# Outdoor humidity source of the custom defrost (outdoor_humidity): Geen leaves it empty, Extern uses
+# the number external_outdoor_humidity. Package options in between, like above.
+- platform: template
+  id: outdoor_humidity_source_select
+  name: "Luchtvochtigheid buiten bron"
+  optimistic: true
+  options: ${ ["Geen"] + sensor_source_package_options + ["Extern"] }
+  initial_option: Geen
+  restore_value: true
+  entity_category: config
+  web_server:
+    sorting_group_id: custom_defrost
+  on_value:
+    then:
+      - script.execute: update_outdoor_humidity_source
+
+# Source of the water flow used for thermal power and COP. Replaces the "Flow sensor aanwezig" switch.
+- platform: template
+  id: flow_source_select
+  name: "Debietbron"
+  optimistic: True
+  options:
+    - "Geen"
+    - "Externe flowsensor (GPIO)"
+    - "Pompcurve (flowkalibratie)"
+    - "Pompfeedback"
+  initial_option: "Geen"
+  restore_value: True
+  icon: "mdi:waves-arrow-right"
+  entity_category: config
+  web_server:
+    sorting_group_id: general_settings

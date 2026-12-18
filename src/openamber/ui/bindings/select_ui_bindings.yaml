@@ -9,7 +9,7 @@
   on_value:
     then:
       - lambda: |-
-          lv_label_set_text(id(water_mode_text), std::string((id(working_mode_switch).current_option().c_str())).c_str());
+          lv_label_set_text(id(water_mode_text), oa_tr(std::string(id(working_mode_switch).current_option().c_str()).c_str()));
           lv_obj_send_event(id(water_mode_text), lvgl::lv_update_event, nullptr);
           lv_label_set_text(id(water_mode_icon), std::string([&]() -> std::string {
             auto idx = id(working_mode_switch).active_index();
@@ -125,6 +125,25 @@
                 selected_index: !lambda |-
                   auto idx = id(display_screen_timeout_select).active_index();
                   return idx.has_value() ? idx.value() : 2;
+
+# ── System: Update channel dropdown ──
+- id: !extend firmware_update_channel
+  on_value:
+    then:
+      - if:
+          condition:
+            lambda: |-
+              auto idx = id(firmware_update_channel).active_index();
+              if (!idx.has_value()) return false;
+              return lv_dropdown_get_selected(id(service_update_channel_dd)->obj) != (uint16_t) idx.value();
+          then:
+            - lvgl.dropdown.update:
+                id: service_update_channel_dd
+                selected_index: !lambda |-
+                  auto idx = id(firmware_update_channel).active_index();
+                  return idx.has_value() ? idx.value() : 0;
+      # The channel decides whether the Updates card offers "Stabiel installeren".
+      - script.execute: update_firmware_ui
 
 # ── Settings: Backup heating mode dropdown ──
 - id: !extend backup_heating_mode
@@ -280,3 +299,42 @@
                 selected_index: !lambda |-
                   auto idx = id(dhw_pump_start_mode_select).active_index();
                   return idx.has_value() ? idx.value() : 0;
+
+# ── Settings: Defrost controle dropdown and tiles ──
+- id: !extend defrost_control_select
+  on_value:
+    then:
+      - script.execute: update_defrost_tiles_ui
+      - if:
+          condition:
+            lambda: |-
+              auto idx = id(defrost_control_select).active_index();
+              if (!idx.has_value()) return false;
+              return lv_dropdown_get_selected(id(set_custom_defrost_mode_dd)->obj) != (uint16_t) idx.value();
+          then:
+            - lvgl.dropdown.update:
+                id: set_custom_defrost_mode_dd
+                selected_index: !lambda |-
+                  auto idx = id(defrost_control_select).active_index();
+                  return idx.has_value() ? idx.value() : 0;
+
+# ── Source dropdowns: room temperature (Thermostaat) and outdoor humidity (Defrost) ──
+- id: !extend room_temperature_source_select
+  on_value:
+    then:
+      - lambda: sensor_source_update_ui();
+
+- id: !extend outdoor_humidity_source_select
+  on_value:
+    then:
+      - lambda: sensor_source_update_ui();
+      - script.execute: update_custom_defrost_humidity_ui
+
+# ── Settings: Debietbron dropdown ──
+- id: !extend flow_source_select
+  on_value:
+    then:
+      - lambda: |-
+          id(update_flow_sensor_calibration_ui).execute();
+          id(update_home_pump_tile_state).execute();
+          id(update_water_mode_efficiency_display).execute();

@@ -36,12 +36,19 @@ static const uint32_t MODBUS_CONNECTION_TIMEOUT_S = 2 * 60;
 static const uint32_t OTA_HOLD_TIMEOUT_S = 2 * 60;
 // After a restart, wait at most this long for the Modbus readbacks before deciding to take over the running units.
 static const uint32_t RESUME_READBACK_TIMEOUT_S = 30;
+// Firmware update via the display: download attempts before the update is reported as failed.
+static const int FIRMWARE_UPDATE_ATTEMPTS = 3;
 
 // Three-way valve
 static const uint32_t THREE_WAY_VALVE_SWITCH_TIME_S = 1 * 60;
-static const uint32_t THREE_WAY_VALVE_PROTECTION_DELTA_TEMPERATURE_C = 5.0f;
+// During DHW, Tc above the maximum supply temperature of zone 1 for this time means the valve does not keep the
+// DHW water out of the heating circuit: TO04.
 static const uint32_t THREE_WAY_VALVE_PROTECTION_HIGH_TEMPERATURE_TIME_S = 2 * 60;
-static const float THREE_WAY_VALVE_PROTECTION_TUO_TC_THRESHOLD_C = 5.0f;
+// A zone supply above its maximum supply temperature for this time while heating raises TO11.
+static const uint32_t MAX_SUPPLY_TEMPERATURE_SAFETY_DELAY_S = 60;
+// When Tc is already above the maximum as the DHW run starts, it must rise this much above its lowest value of the
+// run (the heating water cools down with the valve on DHW).
+static const float THREE_WAY_VALVE_PROTECTION_START_MARGIN_C = 3.0f;
 
 // Water delta-T safety check: the difference across the plate heat exchanger, in the direction the unit heats or
 // cools the water (heating and DHW: Tuo - Tui, cooling: Tui - Tuo), may not stay above this limit for
@@ -54,6 +61,8 @@ static const float COOLING_MAX_WATER_DELTA_T_C = 8.0f;
 static const float DHW_MAX_WATER_DELTA_T_C = 15.0f;
 // Tuo and Tui are read every 15 s, so this is about four readings in a row.
 static const uint32_t WATER_DELTA_T_SAFETY_DELAY_S = 60;
+// After a hot switch from DHW to heating the hot water still in the unit is flushed into the heating circuit.
+static const uint32_t HOT_SWITCH_DELTA_T_GRACE_S = 2 * 60;
 
 // Controlled stop: regulation resumes by itself after this time, so a forgotten stop cannot cool the house.
 static const uint32_t CONTROLLED_STOP_AUTO_RESUME_S = 30 * 60;
@@ -82,6 +91,20 @@ static const uint32_t DEFROST_PREPHASE_MAX_S = 330;
 static const float DEFROST_STANDBY_FREQUENCY_MARGIN_HZ = 5.0f;
 // After 2118 drops the unit switches the 4-way valve back and restarts the fan within 30 s.
 static const uint32_t DEFROST_RECOVERY_PHASE_S = 30;
+// Defrost on water from the DHW tank ("Ontdooien via tapwatervat"), as the original controller: only when the
+// heating circuit is too cold to defrost on (Tuo at the start of the defrost at or below this) ...
+static const float DEFROST_DHW_TANK_MAX_START_TUO_C = 22.5f;
+// ... and the tank is warm enough to help and not hotter than this.
+static const float DEFROST_DHW_TANK_MIN_TEMPERATURE_C = 30.0f;
+static const float DEFROST_DHW_TANK_MAX_TEMPERATURE_C = 60.0f;
+// Tw can hide a cold tank (cold water below the sensor, or a tank with a loading module that takes its water from
+// the cold side). The return temperature shows it: once the valve has had its travel time and the tank water has
+// reached the unit, Tui must be above its value at the start of the defrost. If not, the defrost goes back to the
+// heating circuit and the tank is not used again until after a DHW run.
+static const uint32_t DEFROST_DHW_TANK_CHECK_TIME_S = 90;
+// After using the DHW tank for a defrost the zone pumps wait this long before starting: the 3-way valve travel time
+// plus one update, as the main component moves the valve back in its next update after the controller drops the tank.
+static const uint32_t DEFROST_DHW_TANK_VALVE_RETURN_TIME_S = THREE_WAY_VALVE_SWITCH_TIME_S + 5;
 static const uint32_t FREQUENCY_CHANGE_INTERVAL_DOWN_S = 10;
 static const uint32_t FREQUENCY_CHANGE_INTERVAL_UP_S = 5 * 60;
 
@@ -156,6 +179,7 @@ static const uint32_t WORKING_MODE_STANDBY = 0;
 static const uint32_t WORKING_MODE_COOLING = 1;
 static const uint32_t WORKING_MODE_HEATING = 2;
 static const uint32_t WORKING_MODE_MAINTENANCE = 3;
+static const uint32_t WORKING_MODE_FORCED_DEFROST = 4;
 
 
 // ============================================================================
@@ -190,3 +214,91 @@ static const uint32_t DEAERATION_SHORT_LOW_SPEED_DURATION_S = 30;
 static const uint32_t DEAERATION_EXTENDED_CYCLES = 5;
 static const uint32_t DEAERATION_EXTENDED_HIGH_SPEED_DURATION_S = 2 * 60;
 static const uint32_t DEAERATION_EXTENDED_LOW_SPEED_DURATION_S = 60;
+
+// ============================================================================
+// FLOW CALIBRATION ROUTINE
+// ============================================================================
+// The backup element (EE) sits between Tui and Tuo, so with the compressor off and the element on,
+// flow = P / (rho * c * (dT_on - dT_off)), where dT_off is Tuo - Tui with the pump only (sensor offset plus any
+// heat loss in the condenser). Both are measured per pump step, so the offset and the loss drop out.
+
+static const uint32_t FLOW_CAL_STEP_COUNT = 5;
+static const float FLOW_CAL_STEP_PWM[FLOW_CAL_STEP_COUNT] = {100.0f, 85.0f, 70.0f, 55.0f, 40.0f};
+static const uint32_t FLOW_CAL_PUMP_START_TIMEOUT_S = 2 * 60;
+static const uint32_t FLOW_CAL_CIRCULATION_S = 3 * 60;       // Mix the water before the first offset step
+static const uint32_t FLOW_CAL_OFFSET_SETTLE_S = 60;         // Pump only, per step
+static const uint32_t FLOW_CAL_OFFSET_MEASURE_S = 90;
+static const uint32_t FLOW_CAL_HEATER_SETTLE_S = 2 * 60;     // Element on, per step
+static const uint32_t FLOW_CAL_HEATER_MEASURE_S = 90;
+static const uint32_t FLOW_CAL_COOLDOWN_S = 60;              // Element off, pump runs on to carry the heat away
+// Minimum pump PWM: from FLOW_CAL_MIN_PWM_SEARCH_START_PCT upwards in steps until the flow switch reports flow.
+// The flow switch (1212) is read every 15 s, so each step waits long enough for a fresh reading.
+static const float FLOW_CAL_MIN_PWM_SEARCH_START_PCT = 40.0f;
+static const float FLOW_CAL_MIN_PWM_SEARCH_END_PCT = 70.0f;
+static const float FLOW_CAL_MIN_PWM_SEARCH_STEP_PCT = 5.0f;
+static const uint32_t FLOW_CAL_MIN_PWM_FIRST_STEP_S = 45;       // Long enough for the flow switch to drop out
+static const uint32_t FLOW_CAL_MIN_PWM_STEP_S = 30;
+static const float FLOW_CAL_MIN_PWM_MARGIN_PCT = 5.0f;          // Added before writing "Pomp P0 PID minimum PWM"
+static const float FLOW_CAL_PID_MIN_PWM_FLOOR_PCT = 20.0f;      // Lowest value of "Pomp P0 PID minimum PWM"
+static const uint32_t FLOW_CAL_MIN_PWM_SEARCH_ESTIMATE_S = 2 * 60;
+static const uint32_t FLOW_CAL_SAMPLE_INTERVAL_S = 15;       // Tuo/Tui are read every 15 s
+static const uint32_t FLOW_CAL_MIN_SAMPLES = 5;
+static const float FLOW_CAL_MIN_HEATER_DELTA_T_K = 0.3f;     // Smaller rise: flow too high to measure
+static const float FLOW_CAL_MAX_TUO_C = 55.0f;               // Abort above this supply temperature
+// Electrical power of the backup element (nominal 3 kW at 230 V). Used for "Stroomverbruik" and the flow calibration.
+static const float BACKUP_HEATER_POWER_W = 2600.0f;
+// Option indexes of flow_source_select ("Debietbron").
+static const uint8_t FLOW_SOURCE_NONE = 0;
+static const uint8_t FLOW_SOURCE_GPIO = 1;           // External pulse flow sensor on GPIO
+static const uint8_t FLOW_SOURCE_PUMP_CURVE = 2;     // Pump curve from the flow calibration
+static const uint8_t FLOW_SOURCE_PUMP_FEEDBACK = 3;  // Pump PWM feedback (1221), medium/low estimate
+// Same water constants as the "Thermisch vermogen" sensor: 998 kg/m3 * 4190 J/(kg K) / 60000 -> W per (L/min * K).
+static const float FLOW_CAL_W_PER_LPM_K = 998.0f * 4190.0f / 60000.0f;
+
+// ============================================================================
+// CUSTOM DEFROST
+// ============================================================================
+
+// Defrost control mode (EEPROM 3274) select indices
+static const uint32_t DEFROST_CONTROL_BY_MASTER = 0;
+static const uint32_t DEFROST_CONTROL_BY_OUTDOOR_UNIT = 1;
+
+// Custom defrost mode select indices
+static const uint32_t CUSTOM_DEFROST_MODE_OUTDOOR_UNIT = 0;
+static const uint32_t CUSTOM_DEFROST_MODE_OPENAMBER = 1;
+
+// The coil must stay below CUSTOM_DEFROST_INTERVAL_TP_C this long before a defrost is requested.
+// Long enough to ignore a short Tp dip when the compressor steps up in frequency.
+static const uint32_t CUSTOM_DEFROST_CONFIRM_S = 10 * 60;
+// No defrost above this outdoor temperature.
+static const float CUSTOM_DEFROST_MAX_TA_C = 7.0f;
+// After the adaptive interval a coil below this temperature defrosts.
+static const float CUSTOM_DEFROST_INTERVAL_TP_C = -2.0f;
+// Time the outdoor unit gets to raise 2118 after working mode 4 was written; without it error TO10 is raised.
+static const uint32_t CUSTOM_DEFROST_CONFIRM_TIMEOUT_S = 120;
+// After a forced defrost the outdoor unit only accepts a new one after 30 min compressor time.
+static const uint32_t CUSTOM_DEFROST_OUTDOOR_UNIT_LOCK_S = 30 * 60;
+// Interval between defrosts adapts to the duration of the last defrost, like the outdoor unit's Smart mode.
+// The maximum is also the safety net: after it a coil below CUSTOM_DEFROST_INTERVAL_TP_C always defrosts.
+static const uint32_t CUSTOM_DEFROST_INTERVAL_MAX_MIN = 120;
+// With a valid humidity the ice counter decides; this long compressor time is only an emergency limit, for a sensor
+// that gives a valid but wrong value.
+static const uint32_t CUSTOM_DEFROST_HUMIDITY_EMERGENCY_MIN = 4 * 60;
+// The coil 10 min above this temperature (compressor running or stopped): the frost has melted, the ice counter goes to 0
+// and the runtime since the last defrost go to 0 (binary sensor custom_defrost_frost_melted).
+static const float CUSTOM_DEFROST_ICE_MELT_TP_C = 1.0f;
+// Adaptive ice threshold: after an ice counter defrost a short 2118 time (little ice) raises the threshold, a long one
+// lowers it, within these limits around the setting. This also corrects a humidity sensor that reads too high.
+static const float CUSTOM_DEFROST_ICE_THRESHOLD_STEP = 10.0f;
+static const float CUSTOM_DEFROST_ICE_THRESHOLD_OFFSET_MIN = -30.0f;
+static const float CUSTOM_DEFROST_ICE_THRESHOLD_OFFSET_MAX = 60.0f;
+static const uint32_t CUSTOM_DEFROST_INTERVAL_STEP_UP_MIN = 20;
+// The 2118 time of a forced defrost (no pre-phase) shows the amount of ice. With camera images of the coil: no frost
+// 2:14-2:30, light frost 2:45-3:30, clearly white 3:45-4:15, a coil iced shut 5:15-5:30. Up to 3 min is short
+// (interval +20 min). Over 4:30 is heavy: the interval was far too long, so it goes back to the minimum interval.
+static const uint32_t CUSTOM_DEFROST_SHORT_DEFROST_S = 3 * 60;
+static const uint32_t CUSTOM_DEFROST_HEAVY_DEFROST_S = 4 * 60 + 30;
+// For the adaptive ice threshold: up to 2 min means a clean coil (the outdoor unit's minimal defrost), so the threshold
+// goes up by the larger step. Up to 3 min (short) raises it by the normal step, over 4:30 (heavy) lowers it.
+static const uint32_t CUSTOM_DEFROST_MINIMAL_DEFROST_S = 2 * 60;
+static const float CUSTOM_DEFROST_ICE_THRESHOLD_STEP_CLEAN = 30.0f;

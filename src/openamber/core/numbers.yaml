@@ -7,6 +7,7 @@ number:
   min_value: -5
   max_value: 5
   step: 0.1
+  mode: box
   initial_value: 0
   restore_value: true
   optimistic: true
@@ -19,6 +20,7 @@ number:
   min_value: -5
   max_value: 5
   step: 0.1
+  mode: box
   initial_value: 0
   restore_value: true
   optimistic: true
@@ -31,6 +33,7 @@ number:
   min_value: -5
   max_value: 5
   step: 0.1
+  mode: box
   initial_value: 0
   restore_value: true
   optimistic: true
@@ -43,6 +46,7 @@ number:
   min_value: -5
   max_value: 5
   step: 0.1
+  mode: box
   initial_value: 0
   restore_value: true
   optimistic: true
@@ -55,6 +59,7 @@ number:
   min_value: -5
   max_value: 5
   step: 0.1
+  mode: box
   initial_value: 0
   restore_value: true
   optimistic: true
@@ -66,6 +71,7 @@ number:
   min_value: 0
   max_value: 10
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 5.0
@@ -81,6 +87,7 @@ number:
   min_value: 0
   max_value: 10
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 4.0
@@ -96,6 +103,7 @@ number:
   min_value: 0
   max_value: 10
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 7.0
@@ -111,6 +119,7 @@ number:
   min_value: 0.1
   max_value: 10
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 3.0
@@ -126,6 +135,7 @@ number:
   min_value: 0.1
   max_value: 10
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 5.0
@@ -141,6 +151,7 @@ number:
   min_value: 0.1
   max_value: 2.0
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 1
@@ -158,6 +169,7 @@ number:
   min_value: 15
   max_value: 45
   step: 1
+  mode: box
   restore_value: true
   initial_value: 25
   # Recalculate both heating curves at once, so the combined setpoint never mixes a new and an old zone value.
@@ -178,6 +190,7 @@ number:
   min_value: 15
   max_value: 45
   step: 1
+  mode: box
   restore_value: true
   initial_value: 27
   on_value: *heat_curve_changed
@@ -194,6 +207,7 @@ number:
   min_value: 15
   max_value: 45
   step: 1
+  mode: box
   restore_value: true
   initial_value: 28
   on_value: *heat_curve_changed
@@ -210,6 +224,7 @@ number:
   min_value: 15
   max_value: 45
   step: 1
+  mode: box
   restore_value: true
   initial_value: 30
   on_value: *heat_curve_changed
@@ -226,6 +241,7 @@ number:
   min_value: 15
   max_value: 45
   step: 1
+  mode: box
   restore_value: true
   initial_value: 35
   on_value: *heat_curve_changed
@@ -243,6 +259,7 @@ number:
   min_value: 15
   max_value: 45
   step: 1
+  mode: box
   restore_value: true
   initial_value: 22
   on_value: *heat_curve_changed
@@ -259,6 +276,7 @@ number:
   min_value: 15
   max_value: 45
   step: 1
+  mode: box
   restore_value: true
   initial_value: 24
   on_value: *heat_curve_changed
@@ -275,6 +293,7 @@ number:
   min_value: 15
   max_value: 45
   step: 1
+  mode: box
   restore_value: true
   initial_value: 26
   on_value: *heat_curve_changed
@@ -291,6 +310,7 @@ number:
   min_value: 15
   max_value: 45
   step: 1
+  mode: box
   restore_value: true
   initial_value: 28
   on_value: *heat_curve_changed
@@ -307,10 +327,46 @@ number:
   min_value: 15
   max_value: 45
   step: 1
+  mode: box
   restore_value: true
   initial_value: 30
   on_value: *heat_curve_changed
   entity_category: config
+  web_server:
+    sorting_group_id: heating_settings
+
+# Heating curve shift: added to the calculated curve setpoint, e.g. lowered at night (setback) by an
+# automation in Home Assistant. Meant to be written often from outside, so it is never stored in flash
+# and starts at 0 after every boot.
+- platform: template
+  id: heat_curve_shift
+  name: "Stooklijn verschuiving zone 1"
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -10
+  max_value: 10
+  step: 0.5
+  mode: box
+  restore_value: false
+  initial_value: 0
+  on_value: *heat_curve_changed
+  web_server:
+    sorting_group_id: heating_settings
+
+- platform: template
+  id: heat_curve_z2_shift
+  name: "Stooklijn verschuiving zone 2"
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -10
+  max_value: 10
+  step: 0.5
+  mode: box
+  restore_value: false
+  initial_value: 0
+  on_value: *heat_curve_changed
   web_server:
     sorting_group_id: heating_settings
 
@@ -323,6 +379,7 @@ number:
   min_value: 0
   max_value: 100
   step: 1
+  mode: box
   restore_value: true
   initial_value: 0
   entity_category: config
@@ -337,6 +394,7 @@ number:
   min_value: 0
   max_value: 100
   step: 1
+  mode: box
   restore_value: true
   initial_value: 100
   entity_category: config
@@ -352,6 +410,7 @@ number:
   min_value: 0
   max_value: 100
   step: 1
+  mode: box
   restore_value: true
   initial_value: 0
   entity_category: config
@@ -366,6 +425,7 @@ number:
   min_value: 0
   max_value: 100
   step: 1
+  mode: box
   restore_value: true
   initial_value: 100
   entity_category: config
@@ -381,6 +441,7 @@ number:
   min_value: 15
   max_value: 45
   step: 1
+  mode: box
   initial_value: 30
   entity_category: config
   on_value: 
@@ -388,6 +449,44 @@ number:
       - component.update: current_setpoint
   web_server: 
       sorting_group_id: manual_control
+
+# Maximum supply temperature per zone, as on the original controller: a hard limit, e.g. to protect floor heating.
+# The zone supply is Tv1/Tv2 with a mixing valve, otherwise Tc (zone 1 only). While heating, a zone supply above
+# its maximum for 60 s raises TO11 and stops (see HeatCoolController).
+# While DHW heats, Tc above the highest Tc of space heating for 2 minutes means the 3-way valve lets DHW water into
+# the heating circuit: TO04 and stop (see DHWController). That is the zone 1 maximum, or with mixing valves on both
+# zones the higher of the two maximums.
+- platform: template
+  id: max_supply_temperature_zone1
+  name: "Maximale aanvoertemperatuur zone 1"
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: 30
+  max_value: 75
+  step: 1
+  mode: box
+  initial_value: 50
+  restore_value: True
+  entity_category: config
+  web_server:
+      sorting_group_id: heating_settings
+
+- platform: template
+  id: max_supply_temperature_zone2
+  name: "Maximale aanvoertemperatuur zone 2"
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: 30
+  max_value: 75
+  step: 1
+  mode: box
+  initial_value: 50
+  restore_value: True
+  entity_category: config
+  web_server:
+      sorting_group_id: heating_settings
 
 - platform: template
   id: dhw_setpoint_temperature
@@ -398,6 +497,7 @@ number:
   min_value: 25
   max_value: 75
   step: 1
+  mode: box
   initial_value: 55
   restore_value: True
   entity_category: config
@@ -417,6 +517,7 @@ number:
   min_value: 5
   max_value: 25
   step: 1
+  mode: box
   initial_value: 15
   entity_category: config
   web_server: 
@@ -432,6 +533,7 @@ number:
   min_value: -20
   max_value: 10
   step: 1
+  mode: box
   initial_value: 5
   entity_category: config
   web_server: 
@@ -444,6 +546,7 @@ number:
   min_value: 0
   max_value: 5
   step: 0.01
+  mode: box
   initial_value: 0.12
   optimistic: true
   restore_value: true
@@ -459,6 +562,7 @@ number:
   min_value: 0
   max_value: 60
   step: 1
+  mode: box
   initial_value: 5
   optimistic: true
   restore_value: true
@@ -474,6 +578,7 @@ number:
   max_value: 600
   initial_value: 40
   step: 5
+  mode: box
   optimistic: true
   restore_value: true
   entity_category: config
@@ -492,10 +597,28 @@ number:
   max_value: 30
   initial_value: 30
   step: 1
+  mode: box
   optimistic: true
   restore_value: true
   entity_category: config
   web_server:
+      sorting_group_id: heating_settings
+
+- platform: template
+  id: backup_heater_stop_delta
+  name: "Backup element stop delta"
+  mode: box
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: 0.0
+  max_value: 10
+  initial_value: 2.0
+  step: 0.1
+  optimistic: true
+  restore_value: true
+  entity_category: config
+  icon: mdi:thermostat
+  web_server: 
       sorting_group_id: heating_settings
 
 - platform: template
@@ -505,6 +628,7 @@ number:
   min_value: 0
   max_value: 100
   step: 1
+  mode: box
   unit_of_measurement: "%"
   initial_value: 100
   restore_value: True
@@ -519,6 +643,7 @@ number:
   min_value: 0
   max_value: 100
   step: 1
+  mode: box
   unit_of_measurement: "%"
   initial_value: 100
   restore_value: True
@@ -533,6 +658,7 @@ number:
   min_value: 2.0
   max_value: 10.0
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 3.0
@@ -554,6 +680,7 @@ number:
   min_value: 20
   max_value: 100
   step: 1
+  mode: box
   unit_of_measurement: "%"
   initial_value: 70
   restore_value: True
@@ -568,6 +695,7 @@ number:
   min_value: 20
   max_value: 100
   step: 1
+  mode: box
   unit_of_measurement: "%"
   initial_value: 100
   restore_value: True
@@ -582,6 +710,7 @@ number:
   min_value: 20
   max_value: 100
   step: 1
+  mode: box
   unit_of_measurement: "%"
   initial_value: 100
   restore_value: True
@@ -597,6 +726,7 @@ number:
   min_value: 0.00
   max_value: 1.00
   step: 0.01
+  mode: box
   initial_value: 0.12
   restore_value: True
   entity_category: config
@@ -617,6 +747,7 @@ number:
   min_value: 0.0000
   max_value: 0.0100
   step: 0.0001
+  mode: box
   initial_value: 0.0015
   restore_value: True
   entity_category: config
@@ -637,6 +768,7 @@ number:
   min_value: 0.00
   max_value: 2.00
   step: 0.01
+  mode: box
   initial_value: 0.00
   restore_value: True
   entity_category: config
@@ -659,6 +791,7 @@ number:
   min_value: 5
   max_value: 25
   step: 1
+  mode: box
   initial_value: 7
   restore_value: True
   entity_category: config
@@ -675,6 +808,7 @@ number:
   min_value: 0.1
   max_value: 10
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 3.0
@@ -690,6 +824,7 @@ number:
   min_value: 0.1
   max_value: 10
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 5.0
@@ -705,6 +840,7 @@ number:
   min_value: 0.0
   max_value: 3.0
   step: 0.01
+  mode: box
   initial_value: 0.6
   restore_value: True
   entity_category: config
@@ -725,6 +861,7 @@ number:
   min_value: 0.0000
   max_value: 0.0500
   step: 0.0001
+  mode: box
   initial_value: 0.0020
   restore_value: True
   entity_category: config
@@ -745,6 +882,7 @@ number:
   min_value: 0.0
   max_value: 25.0
   step: 0.01
+  mode: box
   initial_value: 0.7
   restore_value: True
   entity_category: config
@@ -765,6 +903,7 @@ number:
   min_value: 0.0
   max_value: 5.0
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   initial_value: 1.0
   restore_value: True
@@ -785,6 +924,7 @@ number:
   min_value: 0.0
   max_value: 3.0
   step: 0.01
+  mode: box
   initial_value: 0.6
   restore_value: True
   entity_category: config
@@ -805,6 +945,7 @@ number:
   min_value: 0.0000
   max_value: 0.0500
   step: 0.0001
+  mode: box
   initial_value: 0.0020
   restore_value: True
   entity_category: config
@@ -825,6 +966,7 @@ number:
   min_value: 0.0
   max_value: 25.0
   step: 0.01
+  mode: box
   initial_value: 0.7
   restore_value: True
   entity_category: config
@@ -845,6 +987,7 @@ number:
   min_value: 0.0
   max_value: 5.0
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   initial_value: 1.0
   restore_value: True
@@ -866,6 +1009,7 @@ number:
   min_value: 0.0
   max_value: 5.0
   step: 0.01
+  mode: box
   initial_value: 1.0
   restore_value: True
   entity_category: config
@@ -886,6 +1030,7 @@ number:
   min_value: 0.0000
   max_value: 0.0500
   step: 0.0001
+  mode: box
   initial_value: 0.0050
   restore_value: True
   entity_category: config
@@ -906,6 +1051,7 @@ number:
   min_value: 0.0
   max_value: 25.0
   step: 0.01
+  mode: box
   initial_value: 0.0
   restore_value: True
   entity_category: config
@@ -926,6 +1072,7 @@ number:
   min_value: 0.0
   max_value: 5.0
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   initial_value: 1.0
   restore_value: True
@@ -947,6 +1094,7 @@ number:
   min_value: 0.0
   max_value: 5.0
   step: 0.01
+  mode: box
   initial_value: 1.0
   restore_value: True
   entity_category: config
@@ -967,6 +1115,7 @@ number:
   min_value: 0.0000
   max_value: 0.0500
   step: 0.0001
+  mode: box
   initial_value: 0.0050
   restore_value: True
   entity_category: config
@@ -987,6 +1136,7 @@ number:
   min_value: 0.0
   max_value: 25.0
   step: 0.01
+  mode: box
   initial_value: 0.0
   restore_value: True
   entity_category: config
@@ -1007,6 +1157,7 @@ number:
   min_value: 0.0
   max_value: 5.0
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   initial_value: 1.0
   restore_value: True
@@ -1027,6 +1178,7 @@ number:
   min_value: 0
   max_value: 100
   step: 1
+  mode: box
   unit_of_measurement: "%"
   initial_value: 100
   restore_value: True
@@ -1042,6 +1194,7 @@ number:
   min_value: 0
   max_value: 10
   step: 1
+  mode: box
   unit_of_measurement: "min"
   icon: "mdi:timer-alert-outline"
   initial_value: 0
@@ -1057,6 +1210,7 @@ number:
   min_value: 5
   max_value: 60
   step: 1
+  mode: box
   unit_of_measurement: "min"
   icon: "mdi:timer-outline"
   initial_value: 15
@@ -1072,6 +1226,7 @@ number:
   min_value: 2
   max_value: 10
   step: 1
+  mode: box
   unit_of_measurement: "min"
   icon: "mdi:clock-outline"
   initial_value: 2
@@ -1086,6 +1241,7 @@ number:
   restore_value: True
   initial_value: -3
   step: 1
+  mode: box
   min_value: -15
   max_value: 15
   unit_of_measurement: "°C"
@@ -1117,6 +1273,7 @@ number:
   min_value: 55
   max_value: 65
   step: 1
+  mode: box
   initial_value: 60
   restore_value: True
   optimistic: True
@@ -1134,6 +1291,7 @@ number:
   restore_value: True
   initial_value: 5
   step: 1
+  mode: box
   min_value: 0
   max_value: 10
   unit_of_measurement: "°C"
@@ -1152,6 +1310,7 @@ number:
   restore_value: True
   initial_value: 5
   step: 1
+  mode: box
   min_value: 0
   max_value: 25
   unit_of_measurement: "°C"
@@ -1170,6 +1329,7 @@ number:
   min_value: 10
   max_value: 30
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 20.5
@@ -1184,6 +1344,7 @@ number:
   min_value: 18
   max_value: 30
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 24.0
@@ -1198,6 +1359,7 @@ number:
   min_value: 0.1
   max_value: 5.0
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 0.3
@@ -1217,6 +1379,7 @@ number:
   min_value: 0.1
   max_value: 5.0
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 0.2
@@ -1235,6 +1398,7 @@ number:
   min_value: 0.1
   max_value: 5.0
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 0.5
@@ -1253,6 +1417,7 @@ number:
   min_value: 0.1
   max_value: 10.0
   step: 0.1
+  mode: box
   unit_of_measurement: "°C"
   device_class: "temperature"
   initial_value: 3.0
@@ -1274,6 +1439,7 @@ number:
   min_value: 0
   max_value: 60
   step: 5
+  mode: box
   unit_of_measurement: "min"
   icon: "mdi:timer-sand"
   initial_value: 0
@@ -1307,7 +1473,8 @@ number:
   set_action:
     - if:
         condition:
-          lambda: 'return id(amber_ctrl).is_maintenance_state();'
+          # The flow calibration owns the pump speed while it runs; a manual write would mislabel its PWM step.
+          lambda: 'return id(amber_ctrl).is_maintenance_state() && !id(amber_ctrl).is_flow_calibration_running();'
         then:
           - number.set:
               id: pump_control_pwm_number
@@ -1366,6 +1533,7 @@ number:
   min_value: 1.0
   max_value: 10.0
   step: 1.0
+  mode: box
   initial_value: 3.0
   entity_category: config
 
@@ -1375,6 +1543,7 @@ number:
   min_value: 1.0
   max_value: 20.0
   step: 1.0
+  mode: box
   initial_value: 6.0
   entity_category: config
 
@@ -1384,6 +1553,7 @@ number:
   min_value: 10.0
   max_value: 300.0
   step: 5.0
+  mode: box
   initial_value: 30.0
   entity_category: config
 
@@ -1393,6 +1563,102 @@ number:
   min_value: 5.0
   max_value: 120.0
   step: 5.0
+  mode: box
   initial_value: 10.0
   entity_category: config
 
+# ── Defrost-regeling ──
+- platform: template
+  id: custom_defrost_min_runtime
+  name: "Defrost minimaal interval"
+  optimistic: True
+  restore_value: True
+  initial_value: 35
+  min_value: 30
+  max_value: 120
+  step: 5
+  mode: box
+  unit_of_measurement: "min"
+  icon: "mdi:timer-sand"
+  entity_category: config
+  web_server:
+    sorting_group_id: custom_defrost
+
+- platform: template
+  id: custom_defrost_ice_threshold
+  name: "Defrost drempel ijsteller"
+  # Vapour pressure excess of the air over ice at Tp, summed over compressor time. 0 = off.
+  # 90 Pa·h: about 65-70 min on a foggy night around 0 °C; at 80 % RV over 120 min, so the interval comes first. 70 (the
+  # estimate from the Nov 2026 data) defrosted too early in practice: 90 s defrosts and no visible frost at 66 Pa·h.
+  optimistic: True
+  restore_value: True
+  initial_value: 90
+  min_value: 0
+  max_value: 300
+  step: 5
+  mode: box
+  unit_of_measurement: "Pa·h"
+  icon: "mdi:snowflake-thermometer"
+  entity_category: config
+  web_server:
+    sorting_group_id: custom_defrost
+
+- platform: template
+  id: custom_defrost_ice_max_tp
+  name: "Defrost ijsteller grens Tp"
+  # The ice counter only counts while Tp is below this. Tp is measured at the coldest point of the coil, so just below
+  # 0 °C much of the fins is still above freezing and condensate drains off as water; a saturated humidity sensor
+  # would count ice that never forms. Lower = only colder coils count.
+  optimistic: True
+  restore_value: True
+  initial_value: -1
+  min_value: -3
+  max_value: 0
+  step: 0.5
+  mode: box
+  unit_of_measurement: "°C"
+  icon: "mdi:thermometer-low"
+  entity_category: config
+  web_server:
+    sorting_group_id: custom_defrost
+
+# Values for the source "Extern" of room_temperature_source_select and outdoor_humidity_source_select,
+# filled from Home Assistant (number.set_value, for example in an automation). Not stored: unknown
+# after a reboot until Home Assistant sends a value.
+- platform: template
+  id: external_room_temperature
+  name: "Ruimtetemperatuur extern"
+  icon: mdi:home-thermometer
+  device_class: temperature
+  unit_of_measurement: "°C"
+  mode: box
+  min_value: -40
+  max_value: 80
+  step: 0.1
+  initial_value: .nan
+  optimistic: true
+  entity_category: config
+  web_server:
+    sorting_group_id: temperature_sensors
+  on_value:
+    then:
+      - component.update: effective_room_temperature
+
+- platform: template
+  id: external_outdoor_humidity
+  name: "Luchtvochtigheid buiten extern"
+  icon: mdi:water-percent
+  device_class: humidity
+  unit_of_measurement: "%"
+  mode: box
+  min_value: 0
+  max_value: 100
+  step: 1
+  initial_value: .nan
+  optimistic: true
+  entity_category: config
+  web_server:
+    sorting_group_id: custom_defrost
+  on_value:
+    then:
+      - script.execute: update_outdoor_humidity_source

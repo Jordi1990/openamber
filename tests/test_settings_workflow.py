@@ -37,7 +37,8 @@ def test_settings_overview_navigation(openamber):
 
 
 def test_general_system_and_silent_mode_pages(openamber):
-    """Verify the Systeem page holds the screen timeout and Stille modus has its own menu page."""
+    """Verify language and screen timeout have their own Display page, separate from Systeem, and Stille
+    modus has its own menu page."""
     assert openamber.click("nav_settings"), "Clicking nav_settings must succeed"
     openamber.step(ms=100)
     assert openamber.click("stab_general"), "Clicking stab_general must succeed"
@@ -47,7 +48,17 @@ def test_general_system_and_silent_mode_pages(openamber):
     openamber.step(ms=100)
     assert openamber.is_visible("panel_general_page_systeem"), "Systeem page must be visible"
     assert openamber.is_visible("set_general_system_dhw"), "Systeem rows must be visible"
-    assert openamber.is_visible("set_general_system_screen_timeout"), "Screen timeout must be on the Systeem page"
+    assert openamber.is_hidden("set_general_display_screen_timeout"), "Screen timeout must not be on the Systeem page"
+    assert openamber.is_hidden("set_general_display_language"), "Language must not be on the Systeem page"
+
+    assert openamber.click("settings_menu_back_btn"), "Clicking the menu back button must succeed"
+    openamber.step(ms=100)
+    assert openamber.click("general_stab_display"), "Clicking general_stab_display must succeed"
+    openamber.step(ms=100)
+    assert openamber.is_visible("panel_general_page_display"), "Display page must be visible"
+    assert openamber.is_visible("set_general_display_language"), "Language must be on the Display page"
+    assert openamber.is_visible("set_general_display_screen_timeout"), "Screen timeout must be on the Display page"
+    assert openamber.is_hidden("set_general_system_dhw"), "Systeem rows must be hidden on the Display page"
 
     assert openamber.click("settings_menu_back_btn"), "Clicking the menu back button must succeed"
     openamber.step(ms=100)
@@ -55,7 +66,7 @@ def test_general_system_and_silent_mode_pages(openamber):
     openamber.step(ms=100)
     assert openamber.is_visible("panel_general_page_stiltemodus"), "Stille modus page must be visible"
     assert openamber.is_visible("set_silent_mode_enabled_row"), "Silent mode switch row must be visible"
-    assert openamber.is_hidden("set_general_system_screen_timeout"), "Systeem rows must be hidden on Stille modus"
+    assert openamber.is_hidden("set_general_display_screen_timeout"), "Display rows must be hidden on Stille modus"
 
 
 def test_sensor_calibration_pager_workflow(openamber):
@@ -188,24 +199,28 @@ def test_service_overview_navigation(openamber):
     openamber.step(ms=100)
     assert openamber.is_visible("service_overview_page"), "service_overview_page must be visible again"
 
-    # Click Ontluchten (service_tab_deaeration)
-    assert openamber.click("service_tab_deaeration"), "Clicking service_tab_deaeration must succeed"
+    # The manual control pages sit under the Onderhoudsmodus tile.
+    assert openamber.click("service_tab_maintenance_tools"), "Clicking service_tab_maintenance_tools must succeed"
     openamber.step(ms=100)
-    assert openamber.is_visible("service_deaeration_panel"), "service_deaeration_panel must be visible"
+    assert openamber.is_visible("service_maintenance_tools_panel"), "service_maintenance_tools_panel must be visible"
     assert openamber.is_hidden("service_overview_page"), "service_overview_page must be hidden"
 
-    # Click back button to return to service overview
-    assert openamber.click("service_menu_back_btn"), "Clicking service_menu_back_btn must succeed"
-    openamber.step(ms=100)
-    assert openamber.is_visible("service_overview_page"), "service_overview_page must be visible again"
+    for tile, panel in (
+        ("service_tab_deaeration", "service_deaeration_panel"),
+        ("service_tab_flow_calibration", "service_flow_cal_panel"),
+        ("service_tab_compressor", "service_mpanel_compressor"),
+    ):
+        assert openamber.click(tile), f"Clicking {tile} must succeed"
+        openamber.step(ms=100)
+        assert openamber.is_visible(panel), f"{panel} must be visible"
+        assert openamber.is_hidden("service_maintenance_tools_panel"), "service_maintenance_tools_panel must be hidden"
 
-    # Click Buitenunit (service_tab_compressor)
-    assert openamber.click("service_tab_compressor"), "Clicking service_tab_compressor must succeed"
-    openamber.step(ms=100)
-    assert openamber.is_visible("service_mpanel_compressor"), "service_mpanel_compressor must be visible"
-    assert openamber.is_hidden("service_overview_page"), "service_overview_page must be hidden"
+        # Back returns to the Onderhoudsmodus page
+        assert openamber.click("service_menu_back_btn"), "Clicking service_menu_back_btn must succeed"
+        openamber.step(ms=100)
+        assert openamber.is_visible("service_maintenance_tools_panel"), "service_maintenance_tools_panel must be visible again"
 
-    # Click back button to return to service overview
+    # Back once more returns to the service overview
     assert openamber.click("service_menu_back_btn"), "Clicking service_menu_back_btn must succeed"
     openamber.step(ms=100)
     assert openamber.is_visible("service_overview_page"), "service_overview_page must be visible again"

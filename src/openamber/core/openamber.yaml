@@ -13,7 +13,7 @@ external_components:
   - source:
       type: local
       path: openamber
-    components: [openamber_component, native_build_flags, eebus, tiny_mqtt, modbus_frame_padding]
+    components: [openamber_component, native_build_flags, eebus, tiny_mqtt, modbus_frame_padding, psram_bss]
 
 debug:
 
@@ -27,18 +27,31 @@ esphome:
     - openamber/controllers/timing.h
     - openamber/controllers/pump_controller.h
     - openamber/controllers/compressor_controller.h
+    - openamber/controllers/custom_defrost_controller.h
     - openamber/controllers/base_controller.h
     - openamber/controllers/dhw_controller.h
     - openamber/controllers/mixing_valve_actuator.h
     - openamber/controllers/heat_cool_controller.h
     - openamber/controllers/routine_controller.h
     - openamber/controllers/deaeration_routine.h
+    - openamber/controllers/flow_calibration_routine.h
     - openamber/controllers/openamber_component.h
   on_boot:
+    # "Flow sensor aanwezig" (switch) became "Debietbron" (select): carry an enabled sensor over once.
+    - priority: -100
+      then:
+        - lambda: |-
+            if (id(flow_sensor_enabled).state) {
+              if (!FlowSourceEnabled()) {
+                id(flow_source_select).make_call().set_index(FLOW_SOURCE_GPIO).perform();
+              }
+              id(flow_sensor_enabled).turn_off();
+            }
     - priority: 600
       then:
         - script.execute: apply_pid_settings
         - script.execute: apply_thermostat_settings
+        - script.execute: apply_firmware_update_channel
         - delay: 5min
         - if:
             condition:
@@ -118,12 +131,17 @@ ota:
 
 http_request:
   buffer_size_tx: 1024
+  # Seconds without data before a request (and the firmware download of an update) is aborted. The ESPHome default
+  # of 4.5 s aborts a firmware download on any short WiFi dropout, so an update via the display fails on a weak
+  # signal. The http_request watchdog follows this value (3x + 1 s).
+  timeout: 20s
 
 update:
   - platform: http_request
     id: firmware_update
     name: Firmware Update
-    source: http://openamber.nl/openamber.manifest.json
+    # Stable channel by default; the Updatekanaal select (apply_firmware_update_channel) switches it at runtime.
+    source: ${firmware_manifest_stable_url}
 
 web_server:
   port: 80
@@ -153,6 +171,9 @@ web_server:
     - id: diagnostic
       name: "Diagnostiek"
       sorting_weight: 60
+    - id: custom_defrost
+      name: "Defrost-regeling"
+      sorting_weight: 65
     - id: error_codes
       name: "Foutcodes"
       sorting_weight: 70

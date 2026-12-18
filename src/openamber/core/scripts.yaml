@@ -3,6 +3,14 @@ script:
   mode: restart
   then: []
 
+# Writes the flow calibration (flow per step, minimum PWM, P0 PID minimum) to flash right away instead of at the
+# next flash_write_interval (5 min), so a reboot right after a run does not lose it. The restored globals store
+# their new value within about 1 s, hence the delay.
+- id: flow_cal_save_script
+  then:
+    - delay: 2s
+    - lambda: 'global_preferences->sync();'
+
 - id: apply_pid_settings
   then:
     - lambda: |-
@@ -73,3 +81,44 @@ script:
           }
         target_temperature_low: !lambda 'return id(thermostat_default_heat_setpoint).state;'
         target_temperature_high: !lambda 'return id(thermostat_default_cool_setpoint).state;'
+
+# Point the firmware update entity at the manifest of the chosen update channel.
+- id: apply_firmware_update_channel
+  then:
+    - lambda: |-
+        auto idx = id(firmware_update_channel).active_index();
+        bool beta = idx.has_value() && idx.value() == 1;
+        id(firmware_update).set_source_url(beta ? "${firmware_manifest_beta_url}" : "${firmware_manifest_stable_url}");
+
+# Check the chosen channel's manifest. A channel chosen before the clock is synchronized is checked once it is.
+- id: check_firmware_update_channel
+  mode: restart
+  then:
+    - wait_until:
+        condition:
+          lambda: 'return id(my_time).now().is_valid();'
+        timeout: 30min
+    - if:
+        condition:
+          lambda: 'return id(my_time).now().is_valid();'
+        then:
+          - update.check:
+              id: firmware_update
+        else:
+          - logger.log: "Skipping firmware update check for the new channel until time is synchronized"
+
+# Publishes the outdoor humidity of the core options of outdoor_humidity_source_select: the number
+# external_outdoor_humidity with Extern, empty with Geen. Other options are published by their package.
+- id: update_outdoor_humidity_source
+  then:
+    - lambda: |-
+        float value;
+        if (id(outdoor_humidity_source_select).current_option() == "Extern")
+          value = id(external_outdoor_humidity).state;
+        else if (id(outdoor_humidity_source_select).active_index().value_or(0) == 0)
+          value = NAN;
+        else
+          return;
+        float current = id(outdoor_humidity).state;
+        if (std::isnan(value) ? !std::isnan(current) : value != current)
+          id(outdoor_humidity).publish_state(value);
