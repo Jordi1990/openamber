@@ -80,7 +80,10 @@ binary_sensor:
         return false;
       }
 
-      if(id(dhw_active).state)
+      // Once there is demand it stays until the setpoint is reached, also while the 3-way valve still moves and
+      // the DHW cycle has not started yet (dhw_active). Otherwise Tw around the restart threshold switches the
+      // valve back and forth.
+      if(id(dhw_active).state || id(dhw_demand_active_sensor).state)
       {
         return true;
       }

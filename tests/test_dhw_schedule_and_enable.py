@@ -295,3 +295,41 @@ def test_dhw_schedule_matching_weekday_and_master_switch_interlock(clean_system)
             openamber.set_switch(f"dhw_schedule_{day}_enabled_switch", True)
         openamber.set_switch("dhw_schedule_enabled_switch", False)
         openamber.step(ms=50)
+
+
+def test_dhw_demand_holds_while_three_way_valve_moves(clean_system):
+    """
+    Demand that starts below the restart threshold must hold while the 3-way valve moves to DHW, also when Tw
+    rises back above the threshold before the DHW cycle has started. The valve may not switch back to heating.
+    """
+    openamber = clean_system
+
+    openamber.set_number("dhw_setpoint_temperature", 50.0)
+    openamber.set_number("dhw_restart_dhw_delta", 5.0)
+    assert openamber.get_entity("state_machine_state_main") == "Heat/Cool"
+
+    # Just below the restart threshold (45 °C): demand starts and the valve moves to DHW.
+    openamber.set_sensor("dhw_temperature_tw_sensor", 44.9)
+    openamber.step(ms=200)
+    assert openamber.get_entity("dhw_demand_active_sensor") is True
+    assert openamber.get_entity("three_way_valve_dhw_switch") is True
+
+    # Tw back just above the threshold while the valve still moves and the DHW cycle has not started.
+    openamber.advance_time(seconds=20, step_s=5)
+    assert openamber.get_entity("dhw_active") is not True
+    openamber.set_sensor("dhw_temperature_tw_sensor", 45.1)
+    openamber.step(ms=200)
+    assert openamber.get_entity("dhw_demand_active_sensor") is True, "Demand must hold until the setpoint is reached"
+
+    # After the valve travel time the DHW cycle starts and the valve never went back to heating.
+    for _ in range(16):
+        openamber.advance_time(seconds=5, step_s=1)
+        assert openamber.get_entity("three_way_valve_dhw_switch") is True, "3-way valve must stay on DHW"
+        assert openamber.get_entity("state_machine_state_main") != "Heat/Cool"
+    assert openamber.get_entity("state_machine_state_main") == "DHW"
+    assert openamber.get_entity("dhw_active") is True
+
+    # Demand ends at the setpoint as before.
+    openamber.set_sensor("dhw_temperature_tw_sensor", 50.5)
+    openamber.step(ms=200)
+    assert openamber.get_entity("dhw_demand_active_sensor") is False
