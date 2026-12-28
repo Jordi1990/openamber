@@ -3,8 +3,9 @@
 With heat demand a DHW run is interrupted once it reaches the maximum duration: DHW demand drops, heating takes the
 running compressor over (hot switch) and has priority for "Verwarmen na onderbreking tapwater", or until the heat
 demand ends. Afterwards the interrupted run is finished up to the setpoint, also above the restart threshold.
-The maximum depends on the 1 h average outside temperature (like Daikin's extra running time): the base duration at
-or below the cold temperature, base + extra at or above the mild temperature, linear in between.
+The maximum is set like a heating curve on the 1 h average outside temperature: the cold weather duration at or below
+the cold temperature, the mild weather duration at the mild temperature, linear in between, no maximum above it.
+The mild weather duration is never shorter than the cold one, the mild temperature stays above the cold one.
 A run that is within the finish margin of its setpoint at the maximum is finished first, at most 30 min longer.
 Without heat demand, during a legionella run or with the switch off DHW keeps running as before.
 """
@@ -16,10 +17,11 @@ from helpers import FlowMonitor, advance_until_state, elapsed_s, now_s, set_outs
 
 @pytest.fixture
 def max_duration(clean_system):
-    """Switch on with base 30 min, no extra and 30 min heating priority; DHW heats slowly without backup heater."""
+    """Switch on with 30 min at every temperature up to 10 °C (Ta is 7 °C) and 30 min heating priority; DHW heats
+    slowly without backup heater."""
     openamber = clean_system
-    openamber.set_number("dhw_max_duration_number", 30)
-    openamber.set_number("dhw_max_duration_extra_number", 0)
+    openamber.set_number("dhw_max_duration_cold_number", 30)
+    openamber.set_number("dhw_max_duration_mild_number", 30)
     openamber.set_number("dhw_max_duration_cold_temperature", 0)
     openamber.set_number("dhw_max_duration_mild_temperature", 10)
     openamber.set_number("dhw_heating_priority_duration_number", 30)
@@ -30,8 +32,8 @@ def max_duration(clean_system):
     openamber.step(ms=50)
     yield openamber
     openamber.set_switch("dhw_max_duration_enabled_switch", False)
-    openamber.set_number("dhw_max_duration_number", 60)
-    openamber.set_number("dhw_max_duration_extra_number", 30)
+    openamber.set_number("dhw_max_duration_cold_number", 60)
+    openamber.set_number("dhw_max_duration_mild_number", 90)
     openamber.set_number("dhw_heating_priority_duration_number", 30)
     openamber.set_number("dhw_max_duration_finish_margin", 2)
     openamber.set_number("dhw_backup_min_avg_rate", 0.12)
@@ -206,11 +208,55 @@ def test_switching_off_ends_heating_priority(max_duration):
     assert openamber.get_entity("dhw_demand_active_sensor") is True
 
 
-@pytest.mark.parametrize("ta, expected", [(-5.0, 60.0), (0.0, 60.0), (5.0, 75.0), (10.0, 90.0), (15.0, 90.0)])
+@pytest.mark.parametrize("ta, expected", [(-5.0, 60.0), (0.0, 60.0), (5.0, 75.0), (10.0, 90.0), (15.0, None)])
 def test_max_duration_depends_on_outside_temperature(clean_system, ta, expected):
-    """Base 60 min at or below 0 °C, 60 + 30 min at or above 10 °C, linear in between (the defaults)."""
+    """60 min at or below 0 °C, 90 min at 10 °C, linear in between, no maximum above 10 °C (the defaults)."""
     openamber = clean_system
     set_outside_temperature(openamber, ta)
     openamber.advance_time(seconds=61, step_s=5)
     openamber.step(ms=50)
-    assert openamber.get_entity("dhw_max_duration_current_sensor") == pytest.approx(expected, abs=0.5)
+    value = openamber.get_entity("dhw_max_duration_current_sensor")
+    if expected is None:
+        assert value is None
+    else:
+        assert value == pytest.approx(expected, abs=0.5)
+
+
+def test_no_interruption_above_mild_temperature(max_duration):
+    """Above the mild outside temperature there is no maximum: the run goes on with heat demand."""
+    openamber = max_duration
+    openamber.set_number("dhw_max_duration_mild_temperature", 5)
+    monitor = FlowMonitor(openamber)
+    try:
+        _start_dhw_during_heating(openamber, monitor)
+        monitor.advance(45 * 60, step=30)
+        assert openamber.get_entity("state_machine_state_main") == "DHW"
+        assert openamber.get_entity("dhw_heating_priority_active_sensor") is False
+    finally:
+        openamber.set_number("dhw_max_duration_mild_temperature", 10)
+
+
+def test_mild_settings_never_below_cold_settings(clean_system):
+    """The mild weather duration is never shorter than the cold one, the mild temperature stays 1 °C above the cold
+    one: changing one moves the other along."""
+    openamber = clean_system
+    try:
+        openamber.set_number("dhw_max_duration_mild_number", 45)
+        openamber.step(ms=50)
+        assert openamber.get_entity("dhw_max_duration_mild_number") == pytest.approx(60)
+        openamber.set_number("dhw_max_duration_cold_number", 120)
+        openamber.step(ms=50)
+        assert openamber.get_entity("dhw_max_duration_mild_number") == pytest.approx(120)
+
+        openamber.set_number("dhw_max_duration_mild_temperature", -5)
+        openamber.step(ms=50)
+        assert openamber.get_entity("dhw_max_duration_mild_temperature") == pytest.approx(1)
+        openamber.set_number("dhw_max_duration_cold_temperature", 12)
+        openamber.step(ms=50)
+        assert openamber.get_entity("dhw_max_duration_mild_temperature") == pytest.approx(13)
+    finally:
+        openamber.set_number("dhw_max_duration_cold_temperature", 0)
+        openamber.set_number("dhw_max_duration_mild_temperature", 10)
+        openamber.set_number("dhw_max_duration_cold_number", 60)
+        openamber.set_number("dhw_max_duration_mild_number", 90)
+        openamber.step(ms=50)

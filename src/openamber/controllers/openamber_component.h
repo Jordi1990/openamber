@@ -993,13 +993,16 @@ ThreeWayValvePosition OpenAmberComponent::GetThreeWayValvePosition()
 }
 
 /// @brief Time left in the current DHW run before the maximum DHW duration is reached, 0 once reached. UINT32_MAX
-/// when no run is active or the maximum DHW duration is switched off. A later wind-down of the compressor before the
-/// interruption can use this.
+/// when no run is active, the maximum DHW duration is switched off or there is no maximum (above the mild outside
+/// temperature). A later wind-down of the compressor before the interruption can use this.
 uint32_t OpenAmberComponent::GetDhwRunRemainingMs() const
 {
   if (!dhw_run_active_ || !id(dhw_max_duration_enabled_switch).state)
     return UINT32_MAX;
-  const uint32_t max_ms = (uint32_t) (GetDhwMaxDurationMinutes() * 60000.0f);
+  const float max_minutes = GetDhwMaxDurationMinutes();
+  if (std::isnan(max_minutes))
+    return UINT32_MAX;
+  const uint32_t max_ms = (uint32_t) (max_minutes * 60000.0f);
   const uint32_t elapsed_ms = App.get_loop_component_start_time() - dhw_run_started_ms_;
   return elapsed_ms >= max_ms ? 0 : max_ms - elapsed_ms;
 }
@@ -1014,7 +1017,10 @@ bool OpenAmberComponent::IsDhwRunAlmostDone() const
   const float setpoint = id(current_dhw_setpoint_sensor).state;
   if (std::isnan(tw) || std::isnan(setpoint) || tw < setpoint - id(dhw_max_duration_finish_margin).state)
     return false;
-  const uint32_t max_ms = (uint32_t) (GetDhwMaxDurationMinutes() * 60000.0f);
+  const float max_minutes = GetDhwMaxDurationMinutes();
+  if (std::isnan(max_minutes))
+    return false;
+  const uint32_t max_ms = (uint32_t) (max_minutes * 60000.0f);
   return !HasElapsedMs(dhw_run_started_ms_, max_ms + DHW_MAX_DURATION_FINISH_MAX_S * 1000UL,
                        App.get_loop_component_start_time());
 }

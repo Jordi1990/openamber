@@ -79,7 +79,7 @@ switch:
     sorting_group_id: dhw_settings
 
 # Maximum DHW duration: with heat demand a long DHW run is interrupted and space heating gets priority for a while
-# (see dhw_max_duration_number). Defaults to off so existing installs keep DHW priority as before.
+# (see dhw_max_duration_cold_number). Defaults to off so existing installs keep DHW priority as before.
 - platform: template
   id: dhw_max_duration_enabled_switch
   name: "Tapwater maximale duur"

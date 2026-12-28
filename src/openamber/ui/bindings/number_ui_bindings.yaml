@@ -642,20 +642,20 @@
             format: "%.0f°C"
             args: ['x']
 
-- id: !extend dhw_max_duration_number
+- id: !extend dhw_max_duration_cold_number
   on_value:
     then:
       - lvgl.label.update:
-          id: set_dhw_max_duration_val
+          id: set_dhw_max_duration_cold_dur_val
           text:
             format: "%.0f min"
             args: ['x']
 
-- id: !extend dhw_max_duration_extra_number
+- id: !extend dhw_max_duration_mild_number
   on_value:
     then:
       - lvgl.label.update:
-          id: set_dhw_max_duration_extra_val
+          id: set_dhw_max_duration_mild_dur_val
           text:
             format: "%.0f min"
             args: ['x']
