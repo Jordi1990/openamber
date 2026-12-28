@@ -2742,3 +2742,59 @@
 - nl: "Nog geen flowkalibratie: start die via Service > Onderhoud"
   de: "Noch keine Durchflusskalibrierung: über Service > Wartung starten"
   en: "No flow calibration yet: start it via Service > Maintenance"
+- key: t_max_duur
+  nl: "Max. duur"
+  de: "Max. Dauer"
+  en: "Max. duration"
+- key: t_maximale_tapwaterduur
+  nl: "Maximale tapwaterduur"
+  de: "Maximale Warmwasserdauer"
+  en: "Maximum DHW duration"
+- key: t_onderbreek_tapwater_bij_warmtevraag
+  nl: "Onderbreek tapwater bij warmtevraag"
+  de: "Warmwasser bei Heizbedarf unterbrechen"
+  en: "Interrupt DHW when there is heat demand"
+- key: t_duur_bij_koud_weer
+  nl: "Duur bij koud weer"
+  de: "Dauer bei kaltem Wetter"
+  en: "Duration in cold weather"
+- key: t_op_of_onder_de_koude_buitentemperatuur
+  nl: "Op of onder de koude buitentemperatuur"
+  de: "Bei oder unter der kalten Außentemperatur"
+  en: "At or below the cold outdoor temperature"
+- key: t_extra_duur_bij_zacht_weer
+  nl: "Extra duur bij zacht weer"
+  de: "Zusätzliche Dauer bei mildem Wetter"
+  en: "Extra duration in mild weather"
+- key: t_op_of_boven_de_zachte_buitentemperatuur
+  nl: "Op of boven de zachte buitentemperatuur"
+  de: "Bei oder über der milden Außentemperatur"
+  en: "At or above the mild outdoor temperature"
+- key: t_koude_buitentemperatuur
+  nl: "Koude buitentemperatuur"
+  de: "Kalte Außentemperatur"
+  en: "Cold outdoor temperature"
+- key: t_zachte_buitentemperatuur
+  nl: "Zachte buitentemperatuur"
+  de: "Milde Außentemperatur"
+  en: "Mild outdoor temperature"
+- key: t_daartussen_loopt_de_duur_geleidelijk_op
+  nl: "Daartussen loopt de duur geleidelijk op"
+  de: "Dazwischen steigt die Dauer allmählich an"
+  en: "In between the duration rises gradually"
+- key: t_verwarmen_na_onderbreking
+  nl: "Verwarmen na onderbreking"
+  de: "Heizen nach Unterbrechung"
+  en: "Heating after interruption"
+- key: t_daarna_wordt_het_vat_verder_opgewarmd
+  nl: "Daarna wordt het vat verder opgewarmd"
+  de: "Danach wird der Speicher weiter aufgeheizt"
+  en: "Then the tank is heated further"
+- key: t_afmaken_binnen
+  nl: "Afmaken binnen"
+  de: "Fertig laden innerhalb"
+  en: "Finish within"
+- key: t_vat_bijna_op_setpoint_eerst_afmaken
+  nl: "Vat bijna op setpoint: eerst afmaken"
+  de: "Speicher fast am Sollwert: erst fertig laden"
+  en: "Tank almost at setpoint: finish first"

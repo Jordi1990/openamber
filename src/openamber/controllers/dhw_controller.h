@@ -41,6 +41,24 @@ enum class DHWState
   WAIT_FOR_STATE_SWITCH,
 };
 
+/// @brief Maximum DHW duration in minutes at the current 1 h average outside temperature (switch "Tapwater maximale
+/// duur"): the base duration at or below the cold temperature, base + extra at or above the mild temperature, linear
+/// in between. Like Daikin's extra running time on mild days: the house loses less heat then. Without an outside
+/// temperature the base duration applies.
+inline float GetDhwMaxDurationMinutes()
+{
+  const float base = id(dhw_max_duration_number).state;
+  const float extra = id(dhw_max_duration_extra_number).state;
+  const float cold = id(dhw_max_duration_cold_temperature).state;
+  const float mild = id(dhw_max_duration_mild_temperature).state;
+  const float ta = id(temperature_outside_ta_avg_1h).state;
+  if (std::isnan(ta) || ta <= cold)
+    return base;
+  if (ta >= mild || mild <= cold)
+    return base + extra;
+  return base + extra * (ta - cold) / (mild - cold);
+}
+
 class DHWController : public BaseController<DHWState>
 {
 private:

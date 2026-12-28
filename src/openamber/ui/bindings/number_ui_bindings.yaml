@@ -642,6 +642,60 @@
             format: "%.0f°C"
             args: ['x']
 
+- id: !extend dhw_max_duration_number
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_max_duration_val
+          text:
+            format: "%.0f min"
+            args: ['x']
+
+- id: !extend dhw_max_duration_extra_number
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_max_duration_extra_val
+          text:
+            format: "%.0f min"
+            args: ['x']
+
+- id: !extend dhw_max_duration_cold_temperature
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_max_duration_cold_val
+          text:
+            format: "%.0f°C"
+            args: ['x']
+
+- id: !extend dhw_max_duration_mild_temperature
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_max_duration_mild_val
+          text:
+            format: "%.0f°C"
+            args: ['x']
+
+- id: !extend dhw_max_duration_finish_margin
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_max_duration_finish_val
+          text:
+            format: "%.0f°C"
+            args: ['x']
+
+- id: !extend dhw_heating_priority_duration_number
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_heating_priority_val
+          text:
+            format: "%.0f min"
+            args: ['x']
+
 - id: !extend dhw_backup_min_avg_rate
   on_value:
     then:

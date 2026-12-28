@@ -162,6 +162,10 @@ static const uint32_t BACKUP_HEATER_OFF_SETTLE_TIME_S = 2 * 60;
 // at its value from the defrost start, and at the latest after this time.
 static const uint32_t DEFROST_BACKUP_HEATER_BOOST_MAX_S = 15 * 60;
 static const uint32_t DHW_BACKUP_HEATER_GRACE_PERIOD_S = 10 * 60;
+// Maximum DHW duration: a run that is within the finish margin of its setpoint at the maximum duration is finished
+// instead of interrupted, but at most this long after the maximum, so a tank that stays just below its setpoint
+// cannot hold off space heating.
+static const uint32_t DHW_MAX_DURATION_FINISH_MAX_S = 30 * 60;
 
 // Dhw
 static const uint32_t DHW_PUMP_TEMPERATURE_SETTLE_TIME_S = 2 * 60;

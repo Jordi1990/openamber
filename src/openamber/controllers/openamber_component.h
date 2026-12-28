@@ -174,6 +174,8 @@ void OpenAmberComponent::update()
     }
   }
 
+  UpdateDhwMaxDuration();
+
   ThreeWayValvePosition current_valve_position = GetThreeWayValvePosition();
   ThreeWayValvePosition desired_valve_position = GetDesiredThreeWayValvePosition();
   State desired_state = modbus_disconnected_error_occurred_ ? State::WAIT_MODBUS_CONNECTION : (desired_valve_position == ThreeWayValvePosition::DHW ? State::DHW_HEAT : State::HEAT_COOL);
@@ -987,6 +989,89 @@ ThreeWayValvePosition OpenAmberComponent::GetThreeWayValvePosition()
   else
   {
     return ThreeWayValvePosition::HEATING_COOLING;
+  }
+}
+
+/// @brief Time left in the current DHW run before the maximum DHW duration is reached, 0 once reached. UINT32_MAX
+/// when no run is active or the maximum DHW duration is switched off. A later wind-down of the compressor before the
+/// interruption can use this.
+uint32_t OpenAmberComponent::GetDhwRunRemainingMs() const
+{
+  if (dhw_run_started_ms_ == 0 || !id(dhw_max_duration_enabled_switch).state)
+    return UINT32_MAX;
+  const uint32_t max_ms = (uint32_t) (GetDhwMaxDurationMinutes() * 60000.0f);
+  const uint32_t elapsed_ms = App.get_loop_component_start_time() - dhw_run_started_ms_;
+  return elapsed_ms >= max_ms ? 0 : max_ms - elapsed_ms;
+}
+
+/// @brief A DHW run past its maximum duration that is within the finish margin of its setpoint is finished instead of
+/// interrupted: stopping a few degrees before the setpoint only costs an extra start later. At most
+/// DHW_MAX_DURATION_FINISH_MAX_S past the maximum, so a tank that stays just below its setpoint does not hold off space
+/// heating.
+bool OpenAmberComponent::IsDhwRunAlmostDone() const
+{
+  const float tw = id(dhw_temperature_tw_sensor).state;
+  const float setpoint = id(current_dhw_setpoint_sensor).state;
+  if (std::isnan(tw) || std::isnan(setpoint) || tw < setpoint - id(dhw_max_duration_finish_margin).state)
+    return false;
+  const uint32_t max_ms = (uint32_t) (GetDhwMaxDurationMinutes() * 60000.0f);
+  return !HasElapsedMs(dhw_run_started_ms_, max_ms + DHW_MAX_DURATION_FINISH_MAX_S * 1000UL,
+                       App.get_loop_component_start_time());
+}
+
+/// @brief Maximum DHW duration (switch "Tapwater maximale duur"), like the DHW max. operation time and DHW mode
+/// restriction of Mitsubishi Ecodan. A DHW run that reaches the maximum duration (GetDhwMaxDurationMinutes) while
+/// there is heat demand is interrupted: DHW demand drops (dhw_heating_priority_active_sensor), so the DHW controller
+/// stops as on any end of demand (a running defrost or oil return cycle is finished first) and heating takes the
+/// compressor over (hot switch). Space heating then has priority for "Verwarmen na onderbreking tapwater", or until
+/// the heat demand ends. Afterwards the interrupted run is finished up to the setpoint (dhw_resume_interrupted_run).
+/// Without heat demand the run continues, as with Daikin: the maximum only applies when the house needs the heat.
+/// A run that is almost at its setpoint is finished first (IsDhwRunAlmostDone). Never during a legionella run or an
+/// SG Ready boost.
+void OpenAmberComponent::UpdateDhwMaxDuration()
+{
+  const uint32_t now = App.get_loop_component_start_time();
+  const bool enabled = id(dhw_max_duration_enabled_switch).state;
+
+  if (id(dhw_active).state)
+  {
+    if (dhw_run_started_ms_ == 0)
+      dhw_run_started_ms_ = now | 1;
+  }
+  else
+  {
+    dhw_run_started_ms_ = 0;
+  }
+
+  if (id(dhw_heating_priority_active_sensor).state)
+  {
+    const uint32_t priority_ms = (uint32_t) id(dhw_heating_priority_duration_number).state * 60000UL;
+    const bool elapsed = HasElapsedMs(dhw_heating_priority_started_ms_, priority_ms, now);
+    const bool heat_demand = id(heat_demand_active_sensor).state;
+    if (!enabled || elapsed || !heat_demand)
+    {
+      ESP_LOGI("amber", "Maximum DHW duration: heating priority ended (%s), DHW may continue.",
+               !enabled ? "switched off" : (elapsed ? "time elapsed" : "no heat demand"));
+      dhw_heating_priority_started_ms_ = 0;
+      id(dhw_heating_priority_active_sensor).publish_state(false);
+    }
+  }
+  else if (enabled && GetDhwRunRemainingMs() == 0 && !id(dhw_legionella_run_active_sensor).state &&
+           !id(sg_ready_max_boost_mode_active_sensor).state && id(heat_demand_active_sensor).state &&
+           !IsDhwRunAlmostDone())
+  {
+    ESP_LOGI("amber", "Maximum DHW duration of %.0f min reached with heat demand, interrupting DHW for %.0f min of heating.",
+             GetDhwMaxDurationMinutes(), id(dhw_heating_priority_duration_number).state);
+    dhw_heating_priority_started_ms_ = now | 1;
+    id(dhw_resume_interrupted_run) = true;
+    id(dhw_heating_priority_active_sensor).publish_state(true);
+  }
+
+  // The interrupted run is done once the tank reaches its setpoint, or when DHW is switched off.
+  if (id(dhw_resume_interrupted_run) &&
+      (id(dhw_temperature_tw_sensor).state >= id(current_dhw_setpoint_sensor).state || !id(dhw_enabled_switch).state))
+  {
+    id(dhw_resume_interrupted_run) = false;
   }
 }
 

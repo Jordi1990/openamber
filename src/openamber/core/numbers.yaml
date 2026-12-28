@@ -539,6 +539,105 @@ number:
   web_server: 
       sorting_group_id: dhw_settings
 
+# Maximum DHW duration (switch dhw_max_duration_enabled_switch): with heat demand a DHW run is interrupted after
+# this time and space heating gets priority for dhw_heating_priority_duration_number. The duration depends on the
+# 1 h average outside temperature: the base duration at or below dhw_max_duration_cold_temperature, base + extra at
+# or above dhw_max_duration_mild_temperature, linear in between (dhw_max_duration_current_sensor).
+- platform: template
+  id: dhw_max_duration_number
+  name: "Tapwater maximale duur bij koud weer"
+  restore_value: True
+  optimistic: True
+  unit_of_measurement: "min"
+  min_value: 30
+  max_value: 120
+  step: 5
+  mode: box
+  initial_value: 60
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: dhw_max_duration_extra_number
+  name: "Tapwater extra duur bij zacht weer"
+  restore_value: True
+  optimistic: True
+  unit_of_measurement: "min"
+  min_value: 0
+  max_value: 90
+  step: 5
+  mode: box
+  initial_value: 30
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: dhw_max_duration_cold_temperature
+  name: "Tapwater maximale duur buitentemperatuur koud"
+  restore_value: True
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -20
+  max_value: 15
+  step: 1
+  mode: box
+  initial_value: 0
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: dhw_max_duration_mild_temperature
+  name: "Tapwater maximale duur buitentemperatuur zacht"
+  restore_value: True
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -10
+  max_value: 20
+  step: 1
+  mode: box
+  initial_value: 10
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+# Maximum DHW duration: a run that is this close to its setpoint at the maximum duration is finished instead of
+# interrupted (at most DHW_MAX_DURATION_FINISH_MAX_S longer).
+- platform: template
+  id: dhw_max_duration_finish_margin
+  name: "Tapwater maximale duur afmaken binnen"
+  restore_value: True
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: 0
+  max_value: 10
+  step: 1
+  mode: box
+  initial_value: 2
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: dhw_heating_priority_duration_number
+  name: "Verwarmen na onderbreking tapwater"
+  restore_value: True
+  optimistic: True
+  unit_of_measurement: "min"
+  min_value: 30
+  max_value: 120
+  step: 5
+  mode: box
+  initial_value: 30
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
 - platform: template
   id: dhw_backup_min_avg_rate
   name: "Tapwater backup heater min verwarmsnelheid"
