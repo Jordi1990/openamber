@@ -997,7 +997,7 @@ ThreeWayValvePosition OpenAmberComponent::GetThreeWayValvePosition()
 /// interruption can use this.
 uint32_t OpenAmberComponent::GetDhwRunRemainingMs() const
 {
-  if (dhw_run_started_ms_ == 0 || !id(dhw_max_duration_enabled_switch).state)
+  if (!dhw_run_active_ || !id(dhw_max_duration_enabled_switch).state)
     return UINT32_MAX;
   const uint32_t max_ms = (uint32_t) (GetDhwMaxDurationMinutes() * 60000.0f);
   const uint32_t elapsed_ms = App.get_loop_component_start_time() - dhw_run_started_ms_;
@@ -1035,12 +1035,15 @@ void OpenAmberComponent::UpdateDhwMaxDuration()
 
   if (id(dhw_active).state)
   {
-    if (dhw_run_started_ms_ == 0)
-      dhw_run_started_ms_ = now | 1;
+    if (!dhw_run_active_)
+    {
+      dhw_run_active_ = true;
+      dhw_run_started_ms_ = now;
+    }
   }
   else
   {
-    dhw_run_started_ms_ = 0;
+    dhw_run_active_ = false;
   }
 
   if (id(dhw_heating_priority_active_sensor).state)
@@ -1062,7 +1065,7 @@ void OpenAmberComponent::UpdateDhwMaxDuration()
   {
     ESP_LOGI("amber", "Maximum DHW duration of %.0f min reached with heat demand, interrupting DHW for %.0f min of heating.",
              GetDhwMaxDurationMinutes(), id(dhw_heating_priority_duration_number).state);
-    dhw_heating_priority_started_ms_ = now | 1;
+    dhw_heating_priority_started_ms_ = now;
     id(dhw_resume_interrupted_run) = true;
     id(dhw_heating_priority_active_sensor).publish_state(true);
   }

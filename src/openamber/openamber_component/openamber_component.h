@@ -80,7 +80,9 @@ private:
   // True while the 3-way valve is held on DHW for a defrost on water from the DHW tank.
   bool defrost_on_dhw_tank_ = false;
   // Maximum DHW duration: start of the current DHW run (dhw_active) and of the heating priority after an
-  // interrupted run, 0 when none.
+  // interrupted run. A flag marks the run, not a start time of now | 1: that lies 1 ms after now when now is even,
+  // so the elapsed time in the same update wraps around and the maximum counts as reached at once.
+  bool dhw_run_active_ = false;
   uint32_t dhw_run_started_ms_ = 0;
   uint32_t dhw_heating_priority_started_ms_ = 0;
   // Live update: hold the state machine while an OTA update is being written.
