@@ -122,8 +122,9 @@ class OpenAmberClient:
         return self._check_status(res, f"set_sensor({sensor_id}, {value})")
 
     def set_number(self, number_id: str, value: float) -> bool:
-        """Publish a new float state to a number entity."""
-        res = self.send_cmd({"cmd": "set_number", "id": number_id, "value": float(value)})
+        """Publish a new float state to a number entity. NaN is sent as null and published as NAN (no value)."""
+        value = float(value)
+        res = self.send_cmd({"cmd": "set_number", "id": number_id, "value": None if math.isnan(value) else value})
         return self._check_status(res, f"set_number({number_id}, {value})")
 
     def set_switch(self, switch_id: str, value: bool) -> bool:

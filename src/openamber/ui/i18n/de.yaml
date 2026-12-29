@@ -523,3 +523,6 @@ substitutions:
   t_externe_flowsensor_gpio: "Externer Durchflusssensor (GPIO)"
   t_pompcurve_flowkalibratie: "Pumpenkennlinie (Durchflusskalibrierung)"
   t_pompfeedback: "Pumpen-Rückmeldung"
+  t_bron_thermisch_vermogen: "Quelle thermische Leistung"
+  t_tui_tuo_met_debiet_of_extern_via_home_as: "Tui-Tuo mit Durchfluss oder extern über Home Assistant"
+  t_intern_tui_tuo: "Intern (Tui-Tuo)"

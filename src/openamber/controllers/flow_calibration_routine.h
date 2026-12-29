@@ -922,7 +922,8 @@ inline uint8_t FlowSourceIndex()
 }
 
 /// @brief True when a usable flow source is selected, so thermal power and COP can be calculated. The pump curve
-/// only counts once a flow calibration has run; until then it behaves like "Geen".
+/// only counts once a flow calibration has run; until then it behaves like "Geen". "Extern" counts even before Home
+/// Assistant sent a value: the flow is unknown (NAN) until then.
 inline bool FlowSourceEnabled()
 {
   const uint8_t source = FlowSourceIndex();
@@ -944,7 +945,24 @@ inline float ActiveFlowLpm()
     case FLOW_SOURCE_PUMP_FEEDBACK:
       if (!id(internal_pump_active).state) return 0.0f;
       return id(experimental_flow_medium_low).state;
+    case FLOW_SOURCE_EXTERNAL:
+      return id(external_water_flow).state;
     default:
       return NAN;
   }
+}
+
+/// @brief True when "Thermisch vermogen bron" is Extern and Home Assistant sent a value; otherwise the thermal power
+/// is calculated internally from the flow and Tuo - Tui (the fallback of Extern).
+inline bool ThermalPowerExternalActive()
+{
+  return id(thermal_power_source_select).active_index().value_or(THERMAL_POWER_SOURCE_INTERNAL) ==
+             THERMAL_POWER_SOURCE_EXTERNAL &&
+         !std::isnan(id(external_thermal_power).state);
+}
+
+/// @brief True when there is a thermal power to show and to use for COP: an external value or a flow source.
+inline bool ThermalPowerAvailable()
+{
+  return ThermalPowerExternalActive() || FlowSourceEnabled();
 }

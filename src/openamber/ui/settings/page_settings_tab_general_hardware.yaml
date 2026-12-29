@@ -35,6 +35,7 @@ widgets:
                     - "${t_externe_flowsensor_gpio}"
                     - "${t_pompcurve_flowkalibratie}"
                     - "${t_pompfeedback}"
+                    - "${t_extern}"
                   text_font: font_text_20
                   dropdown_list: { text_font: font_text_20 }
                   on_value:
@@ -78,3 +79,29 @@ widgets:
                           - number.increment: flow_sensor_calibration
                         widgets:
                           - label: { text: "\U000F0415", styles: setting_step_icon_style }
+
+        # Thermal power source (thermal_power_source_select): Tui-Tuo or a value from Home Assistant.
+        - obj:
+            id: set_general_hardware_thermal_power_source
+            styles: setting_row_style
+            widgets:
+              - label: { text: "${t_bron_thermisch_vermogen}", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
+              - label: { id: set_thermal_power_source_desc, text: "${t_tui_tuo_met_debiet_of_extern_via_home_as}", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
+              - dropdown:
+                  id: set_thermal_power_source_dd
+                  width: 360
+                  height: 40
+                  align: TOP_RIGHT
+                  y: -4
+                  symbol: "\U000F0140"
+                  options:
+                    - "${t_intern_tui_tuo}"
+                    - "${t_extern}"
+                  text_font: font_text_20
+                  dropdown_list: { text_font: font_text_20 }
+                  on_value:
+                    then:
+                      - lambda: |-
+                          auto val = lv_dropdown_get_selected(id(set_thermal_power_source_dd)->obj);
+                          if (val == id(thermal_power_source_select).active_index().value_or(THERMAL_POWER_SOURCE_INTERNAL)) return;
+                          id(thermal_power_source_select).make_call().set_index(val).perform();

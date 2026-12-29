@@ -283,9 +283,30 @@ select:
     - "Externe flowsensor (GPIO)"
     - "Pompcurve (flowkalibratie)"
     - "Pompfeedback"
+    - "Extern"
   initial_option: "Geen"
   restore_value: True
   icon: "mdi:waves-arrow-right"
   entity_category: config
   web_server:
     sorting_group_id: general_settings
+
+# Source of the thermal power ("Thermisch vermogen", used for COP and heat energy): Intern calculates it from the
+# flow and Tuo - Tui, Extern uses the number external_thermal_power (filled from Home Assistant, for example from a
+# heat meter). Without a value from Home Assistant, Extern falls back to Intern.
+- platform: template
+  id: thermal_power_source_select
+  name: "Thermisch vermogen bron"
+  optimistic: True
+  options:
+    - "Intern (Tui-Tuo)"
+    - "Extern"
+  initial_option: "Intern (Tui-Tuo)"
+  restore_value: True
+  icon: "mdi:fire-circle"
+  entity_category: config
+  web_server:
+    sorting_group_id: general_settings
+  on_value:
+    then:
+      - component.update: thermal_power

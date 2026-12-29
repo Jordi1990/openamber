@@ -338,3 +338,11 @@
           id(update_flow_sensor_calibration_ui).execute();
           id(update_home_pump_tile_state).execute();
           id(update_water_mode_efficiency_display).execute();
+
+# ── Settings: Thermisch vermogen bron dropdown ──
+- id: !extend thermal_power_source_select
+  on_value:
+    then:
+      - lambda: |-
+          id(update_flow_sensor_calibration_ui).execute();
+          id(update_water_mode_efficiency_display).execute();
