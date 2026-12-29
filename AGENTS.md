@@ -80,7 +80,8 @@ The display is optional (Leejow has none) and so is Home Assistant: the heat pum
 either. Everything a user can set or start on the display must also be possible from Home Assistant.
 
 - Every setting is an ESPHome entity (`number`, `select`, `switch`, `button`, `datetime`, ...) in
-  `src/openamber/core/`, with `restore_value: true` where it must survive a reboot. The display widget
+  `src/openamber/core/` that survives a reboot: `restore_value: true` for numbers and selects,
+  `restore_mode: RESTORE_DEFAULT_OFF` or `RESTORE_DEFAULT_ON` for switches. The display widget
   only calls that entity (`number.increment`, `select.set`, `switch.toggle`, ...); never keep a setting
   only in a UI global or a C++ member.
 - Actions (start a routine, boost, reset) are a `button` or `switch` entity, not only an `on_click` lambda.
