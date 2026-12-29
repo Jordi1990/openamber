@@ -141,19 +141,19 @@ def test_external_power_from_home_assistant(clean_system):
     assert openamber.get_widget("set_power_source_dd")["text"] == "Extern"
 
 
-def test_channel_on_options_page_only_with_meter(meter_page):
+def test_channel_on_sources_page_only_with_meter(meter_page):
     openamber = meter_page
     openamber.step(ms=1100)
     assert openamber.get_widget("power_meter_channel_row")["hidden"] is True
     _search_and_pair(openamber, FOUND_SHELLY_GEN2)
-    # Algemeen -> Opties
+    # Algemeen -> Meetbronnen
     openamber.click("nav_home")
     openamber.step(ms=100)
     openamber.click("nav_settings")
     openamber.step(ms=100)
     openamber.click("stab_general")
     openamber.step(ms=100)
-    openamber.click("general_stab_hardware")
+    openamber.click("general_stab_meetbronnen")
     openamber.step(ms=1100)
     assert openamber.get_widget("power_meter_channel_row")["hidden"] is False
     assert openamber.set_dropdown("power_meter_channel_dd", 1)

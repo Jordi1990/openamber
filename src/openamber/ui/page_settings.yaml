@@ -49,6 +49,7 @@ obj:
           - !include settings/page_settings_tab_general_analytics.yaml
           - !include settings/page_settings_tab_general_stiltemodus.yaml
           - !include settings/page_settings_tab_general_hardware.yaml
+          - !include settings/page_settings_tab_general_meetbronnen.yaml
           - !include settings/page_settings_tab_general_mengventielen.yaml
           - !include settings/page_settings_tab_general_mengventielen_z1.yaml
           - !include settings/page_settings_tab_general_mengventielen_z2.yaml

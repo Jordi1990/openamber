@@ -524,7 +524,7 @@ substitutions:
   t_pompcurve_flowkalibratie: "Pumpenkennlinie (Durchflusskalibrierung)"
   t_pompfeedback: "Pumpen-Rückmeldung"
   t_energiemeter: "Energiezähler"
-  t_meet_het_stroomverbruik_met_een_shelly_of_homewizard: "Shelly oder HomeWizard im Netzwerk, ohne Passwort. Unter Optionen als Leistungsquelle wählen."
+  t_meet_het_stroomverbruik_met_een_shelly_of_homewizard: "Shelly oder HomeWizard im Netzwerk, ohne Passwort. Unter Messquellen als Leistungsquelle wählen."
   t_nog_geen_meter_gekoppeld: "Noch kein Zähler gekoppelt"
   t_kanaal_energiemeter: "Kanal Energiezähler"
   t_totaal_of_de_fase_waarop_de_warmtepomp_zit: "Summe, oder die Phase der Wärmepumpe"
@@ -535,3 +535,4 @@ substitutions:
   t_gevonden_meters: "Gefundene Zähler"
   t_vermogensbron: "Leistungsquelle"
   t_voor_stroomverbruik_en_cop: "Für Stromverbrauch und COP"
+  t_meetbronnen: "Messquellen"

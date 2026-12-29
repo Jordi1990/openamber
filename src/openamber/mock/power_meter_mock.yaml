@@ -9,6 +9,7 @@
 # unreachable. Any other host goes to the network, so a test can serve its own answers.
 packages:
   power_meter: !include ../power_meter_package/power_meter_common.yaml
+  power_meter_ui: !include ../power_meter_package/power_meter_ui.yaml
 
 esphome:
   includes:

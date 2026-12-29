@@ -1,7 +1,7 @@
 #pragma once
 
 // Source dropdowns of the room temperature (Thermostaat -> Algemeen), of the outdoor humidity of the custom
-// defrost (Defrost -> Algemeen) and of the power use (Algemeen -> Opties). They show the options of
+// defrost (Defrost -> Algemeen) and of the power use (Algemeen -> Meetbronnen). They show the options of
 // room_temperature_source_select, outdoor_humidity_source_select and power_source_select (core/selects.yaml):
 // the first option, the options of other packages and Extern last. Other packages name their own options with
 // sensor_source_label_hook (the BLE package: its paired sensors) or power_source_label_hook (the power meter

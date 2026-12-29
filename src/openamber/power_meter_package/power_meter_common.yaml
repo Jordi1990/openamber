@@ -1,11 +1,10 @@
 # External energy meter (Shelly, HomeWizard) as power source: the meter is read over the local network
 # by the power_meter component and is the option "Energiemeter" of power_source_select (Vermogensbron,
-# core/selects.yaml). Pairing works like Bluetooth: Settings -> Connectiviteit -> Energiemeter searches
-# the network (mDNS) and lists the meters it finds. The meter can also be set from Home Assistant with
-# "Energiemeter type" and "Energiemeter adres" (IP address, or hostname, with an optional :port).
-# power_meter_package.yaml adds this for the devices; the simulator adds mock/power_meter_mock.yaml.
-packages:
-  settings: !include settings.yaml
+# core/selects.yaml). The meter is set from Home Assistant with "Energiemeter type" and "Energiemeter
+# adres" (IP address, or hostname, with an optional :port), or paired on the display
+# (power_meter_ui.yaml: Settings -> Connectiviteit -> Energiemeter searches the network with mDNS).
+# This file has no display code, so builds without a display (Leejow) include it alone;
+# power_meter_package.yaml adds it with the display page, the simulator through mock/power_meter_mock.yaml.
 
 substitutions:
   # Between Geschat and Extern (stored by index).
@@ -22,12 +21,11 @@ power_meter:
 
 esphome:
   includes:
-    - openamber/power_meter_package/power_meter_ui.h
+    - openamber/power_meter_package/power_meter_logic.h
   on_boot:
     - priority: -100
       then:
         - lambda: |-
-            power_source_label_hook = power_meter_source_label;
             // A changed IP of the meter (DHCP) is stored, so the next boot uses it too.
             id(power_meter_client).set_on_host_changed([](const std::string &host) {
               id(power_meter_host).make_call().set_value(host).perform();
@@ -35,12 +33,6 @@ esphome:
             power_meter_boot_ready = true;
             power_meter_apply();
             power_meter_check_source();
-            power_meter_update_ui();
-
-interval:
-  - interval: 1s
-    then:
-      - lambda: power_meter_update_ui();
 
 select:
   # Kind of the paired meter; the index is esphome::power_meter::MeterType.
@@ -65,7 +57,6 @@ select:
             if (!power_meter_boot_ready) return;
             power_meter_apply();
             power_meter_check_source();
-            power_meter_update_ui();
 
   # Which value of the meter is the heat pump: the total of all phases/channels, or one of them (a
   # meter that also measures other groups, or a phase that only feeds the heat pump).
@@ -89,7 +80,6 @@ select:
         - lambda: |-
             if (!power_meter_boot_ready) return;
             power_meter_apply();
-            power_meter_update_ui();
 
   - id: !extend power_source_select
     on_value:
@@ -97,7 +87,6 @@ select:
         - lambda: |-
             if (!power_meter_boot_ready) return;
             power_meter_check_source();
-            power_meter_update_ui();
 
 text:
   # Address of the paired meter: IPv4 address or hostname, optionally with ":port".
@@ -116,7 +105,6 @@ text:
             if (!power_meter_boot_ready) return;
             power_meter_apply();
             power_meter_check_source();
-            power_meter_update_ui();
   # mDNS instance name of the paired meter, shown on the display and in the Vermogensbron dropdown.
   - platform: template
     id: power_meter_name
@@ -147,7 +135,6 @@ button:
       - lambda: |-
           if (!power_meter_boot_ready) return;
           id(power_meter_client).begin_discovery();
-          power_meter_update_ui();
 
 sensor:
   # Power of the paired meter (its chosen channel); unknown without a current reading.

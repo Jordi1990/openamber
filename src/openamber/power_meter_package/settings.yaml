@@ -1,7 +1,7 @@
 # Energiemeter page under Settings -> Connectiviteit: the paired meter with its reading and a search for
 # meters on the network (power_meter_ui.h fills it). It fits the screen without scrolling (scrolling is slow
 # on the display), so it shows at most DISCOVERY_LIMIT found meters. The Vermogensbron dropdown and the
-# channel of the meter are under Algemeen -> Opties (ui/sensor_source_ui.h and the channel row below).
+# channel of the meter are under Algemeen -> Meetbronnen (ui/sensor_source_ui.h and the channel row below).
 lvgl:
   widgets:
     - obj:
@@ -111,17 +111,17 @@ lvgl:
                           - !include { file: found_row.yaml, vars: { index: 1 } }
                           - !include { file: found_row.yaml, vars: { index: 2 } }
 
-    # Channel of the paired meter (power_meter_channel_select), on Algemeen -> Opties below Vermogensbron.
+    # Channel of the paired meter (power_meter_channel_select), on Algemeen -> Meetbronnen below Vermogensbron.
     - obj:
         id: !extend page_settings
         widgets:
           - menu:
               id: !extend settings_menu
               pages:
-                - id: !extend panel_general_page_hardware
+                - id: !extend panel_general_page_meetbronnen
                   widgets:
                     - obj:
-                        id: !extend set_general_hardware_rows
+                        id: !extend set_general_meetbronnen_rows
                         widgets:
                           - obj:
                               id: power_meter_channel_row

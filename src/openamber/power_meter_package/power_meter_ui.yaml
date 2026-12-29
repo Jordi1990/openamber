@@ -1,0 +1,22 @@
+# Display part of the power meter package: the Energiemeter page (settings.yaml), the channel row on
+# Algemeen -> Meetbronnen and the meter's name in the Vermogensbron dropdown (power_meter_ui.h).
+# Needs power_meter_common.yaml and the display UI.
+packages:
+  settings: !include settings.yaml
+
+esphome:
+  includes:
+    - openamber/power_meter_package/power_meter_ui.h
+  on_boot:
+    # After power_meter_common.yaml's boot lambda (same priority, later package).
+    - priority: -100
+      then:
+        - lambda: |-
+            power_source_label_hook = power_meter_source_label;
+            power_meter_update_ui();
+
+# The page and the dropdown follow the meter and changes made from Home Assistant.
+interval:
+  - interval: 1s
+    then:
+      - lambda: power_meter_update_ui();

@@ -1,3 +1,5 @@
-# External energy meter for the devices (Shelly, HomeWizard over WiFi/Ethernet); see power_meter_common.yaml.
+# External energy meter for the display builds: the meter logic and entities (power_meter_common.yaml) and the
+# display page (power_meter_ui.yaml). Builds without a display include power_meter_common.yaml alone.
 packages:
   common: !include power_meter_common.yaml
+  ui: !include power_meter_ui.yaml
