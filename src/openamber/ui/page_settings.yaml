@@ -71,6 +71,8 @@ obj:
           - !include settings/page_settings_tab_heating_algemeen.yaml
           - !include settings/page_settings_tab_heating_stooklijn.yaml
           - !include settings/page_settings_tab_heating_stooklijn_z2.yaml
+          - !include settings/page_settings_tab_power_curve.yaml
+          - !include settings/page_settings_tab_power_curve_point.yaml
           - !include settings/page_settings_tab_heating_start_stop.yaml
           - !include settings/page_settings_tab_heating_beveiliging.yaml
           - !include settings/page_settings_tab_heating_noodbedrijf.yaml
@@ -81,7 +83,6 @@ obj:
           - !include settings/page_settings_tab_dhw_algemeen.yaml
           - !include settings/page_settings_tab_dhw_schema.yaml
           - !include settings/page_settings_tab_dhw_legionella.yaml
-          - !include settings/page_settings_tab_dhw_winter.yaml
           - !include settings/page_settings_tab_dhw_ontdooien.yaml
           - !include settings/page_settings_tab_bijverwarmen.yaml
           - !include settings/page_settings_tab_bijverwarmen_algemeen.yaml

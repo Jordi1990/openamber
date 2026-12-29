@@ -119,43 +119,13 @@ def test_service_sensors_demand_and_external_signals_page_5(clean_system):
     openamber.step(ms=100)
 
 
-def test_dhw_power_and_winter_dropdown_ui_bindings(clean_system):
+def test_dhw_pump_start_dropdown_ui_binding(clean_system):
     """
-    Verify that changing DHW select entities (as from Home Assistant / Web UI / flash restore)
-    updates the LVGL dropdown widgets on the display:
-    - dhw_compressor_mode -> set_dhw_power_dd ('Basisvermogen')
-    - dhw_compressor_mode_max -> set_dhw_winter_dd ('Wintervermogen')
-    - dhw_pump_start_mode_select -> set_dhw_pump_dd ('Tapwaterpomp startmodus')
+    Verify that changing dhw_pump_start_mode_select (as from Home Assistant / Web UI / flash restore)
+    updates set_dhw_pump_dd ('Tapwaterpomp startmodus') on the display.
     """
     openamber = clean_system
 
-    # 1. Basisvermogen (dhw_compressor_mode -> set_dhw_power_dd)
-    openamber.set_select("dhw_compressor_mode", "Zeer laag")
-    openamber.step(ms=100)
-    dd_power = openamber.get_widget("set_dhw_power_dd")
-    assert dd_power.get("text") == "Zeer laag", (
-        f"Expected set_dhw_power_dd to show 'Zeer laag', got '{dd_power.get('text')}'"
-    )
-    assert dd_power.get("selected_index") == 1
-
-    openamber.set_select("dhw_compressor_mode", "Beperkt")
-    openamber.step(ms=100)
-    assert openamber.get_widget("set_dhw_power_dd").get("text") == "Beperkt"
-
-    # 2. Wintervermogen (dhw_compressor_mode_max -> set_dhw_winter_dd)
-    openamber.set_select("dhw_compressor_mode_max", "Maximaal")
-    openamber.step(ms=100)
-    dd_winter = openamber.get_widget("set_dhw_winter_dd")
-    assert dd_winter.get("text") == "Maximaal", (
-        f"Expected set_dhw_winter_dd to show 'Maximaal', got '{dd_winter.get('text')}'"
-    )
-    assert dd_winter.get("selected_index") == 3
-
-    openamber.set_select("dhw_compressor_mode_max", "Gemiddeld")
-    openamber.step(ms=100)
-    assert openamber.get_widget("set_dhw_winter_dd").get("text") == "Gemiddeld"
-
-    # 3. Tapwaterpomp startmodus (dhw_pump_start_mode_select -> set_dhw_pump_dd)
     openamber.set_select("dhw_pump_start_mode_select", "Samen met compressor")
     openamber.step(ms=100)
     assert openamber.get_widget("set_dhw_pump_dd").get("selected_index") == 1

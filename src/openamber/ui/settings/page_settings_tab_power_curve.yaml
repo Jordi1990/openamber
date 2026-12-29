@@ -1,0 +1,7 @@
+# Menu Page: Vermogenscurve. One page for the heating, cooling and DHW power curve (maximum compressor frequency
+# per outdoor temperature): power_curve_ui_curve says which, the tiles set it. Shared to save heap.
+# ------------------------------------------------------------
+id: panel_power_curve
+title: "${t_vermogenscurve}"
+styles: setting_page_style
+widgets: !include page_settings_tab_power_curve_content.yaml

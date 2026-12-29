@@ -1,0 +1,7 @@
+# Menu Page: one point (Ta and max frequency) of the power curve shown on panel_power_curve.
+# power_curve_ui_curve / power_curve_ui_point say which point the steppers change.
+# ------------------------------------------------------------
+id: panel_power_curve_point
+title: "${t_curvepunt}"
+styles: setting_page_style
+widgets: !include page_settings_tab_power_curve_point_content.yaml

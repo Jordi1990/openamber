@@ -8,7 +8,7 @@ A start that times out without P07 is retried after the minimum off time. Only C
 failed starts in a row raise TO02 (error_compressor_start_timeout), which blocks all demand until it is reset.
 """
 
-from helpers import advance_until_state
+from helpers import advance_until_state, set_power_option
 
 P07 = 0x40
 ERROR = "error_compressor_start_timeout"
@@ -40,7 +40,7 @@ def request_heating(openamber, tc=28.0, target=35.0):
     openamber.set_select("heat_mode_select", "Extern setpoint")
     openamber.set_number("manual_setpoint", target)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=target)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_number("compressor_start_delta_heating", 2.0)
     openamber.set_number("backup_heater_degmin_threshold", 9999.0)
     openamber.set_sensor("heat_cool_temperature_tc", tc)

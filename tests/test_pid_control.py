@@ -1,6 +1,7 @@
 """Tests for PID temperature controller and virtual time integration."""
 
 import pytest
+from helpers import set_power_option
 
 
 def test_pid_virtual_time_integration(clean_system):
@@ -136,7 +137,7 @@ def test_pid_deadband_setting_governs_compressor_modulation(clean_system, deadba
     openamber.set_number("pid_heat_deadband", deadband)
     openamber.set_number("compressor_hysteresis", 0.0)  # only the PID deadband under test
     openamber.set_number("backup_heater_degmin_threshold", 999.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_switch("heat_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 25.0)
     openamber.set_sensor("heat_cool_temperature_tc", 25.0)
@@ -200,7 +201,7 @@ def test_compressor_hysteresis_holds_mode_near_setpoint(clean_system, hysteresis
     openamber.set_number("pid_heat_deadband", 0.2)
     openamber.set_number("compressor_hysteresis", hysteresis)
     openamber.set_number("backup_heater_degmin_threshold", 999.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_switch("heat_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 25.0)
     openamber.set_sensor("heat_cool_temperature_tc", 25.0)

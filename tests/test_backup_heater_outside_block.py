@@ -10,7 +10,7 @@ import os
 import pytest
 import yaml
 
-from helpers import advance_until_state, set_outside_temperature
+from helpers import advance_until_state, set_outside_temperature, set_power_option
 from test_entity_schema_sync import ESPHomeYamlLoader
 
 NUMBERS_YAML = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -38,7 +38,7 @@ def _start_heating_with_deficit(openamber, backup_mode="Intern verwarmingselemen
     openamber.set_climate("pid_heat_temperature_control", target_temperature=TARGET)
     openamber.set_number("compressor_start_delta_heating", 2.0)
     openamber.set_number("compressor_stop_delta_heating", 2.0)
-    openamber.set_select("heat_compressor_mode", "Beperkt")
+    set_power_option(openamber, "heat", "Beperkt")
     openamber.set_select("backup_heating_mode", backup_mode)
     openamber.set_number("backup_heater_degmin_threshold", 10.0)
     _set_water_temperature(openamber, TARGET - 15.0)

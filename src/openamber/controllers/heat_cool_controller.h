@@ -247,11 +247,6 @@ private:
     return id(cool_demand_active_sensor).state;
   }
 
-  auto& GetActiveCompressorMode()
-  {
-    return IsCoolingDemand() ? id(cool_compressor_mode) : id(heat_compressor_mode);
-  }
-
   float GetControlTemperature()
   {
     // When mixing valve are enabled, always use Tc
@@ -273,9 +268,10 @@ private:
 
   int GetMaxAllowedCompressorMode()
   {
-    // Cooling uses the lower part of the range: the highest compressor modes should not be needed for cooling.
-    auto scale = IsCoolingDemand() ? CompressorController::PowerScale::LOW : CompressorController::PowerScale::HIGH;
-    int max_allowed = CompressorController::MapPowerSelectToMode(GetActiveCompressorMode(), scale);
+    // The power curve of the active mode gives the highest level for the current outdoor temperature; the PID
+    // output is spread over levels 1 up to that level.
+    auto curve = IsCoolingDemand() ? CompressorController::PowerCurve::COOLING : CompressorController::PowerCurve::HEATING;
+    int max_allowed = CompressorController::GetPowerCurveMaxLevel(curve);
     return CompressorController::ApplySilentModeLimit(max_allowed);
   }
 

@@ -18,8 +18,11 @@ select:
   web_server: 
     sorting_group_id: heating_settings
 
+# Replaced by the power curves (power_curve.yaml). Kept internal under its old name, so its restored
+# option can be carried over to the curves once at boot.
 - platform: template
   id: heat_compressor_mode
+  internal: True
   name: "Verwarmen vermogen"
   restore_value: True
   optimistic: True
@@ -36,8 +39,11 @@ select:
   web_server: 
       sorting_group_id: heating_settings
 
+# Replaced by the power curves (power_curve.yaml). Kept internal under its old name, so its restored
+# option can be carried over to the curves once at boot.
 - platform: template
   id: cool_compressor_mode
+  internal: True
   name: "Koelen vermogen"
   restore_value: True
   optimistic: True
@@ -72,8 +78,11 @@ select:
   web_server: 
     sorting_group_id: general_settings
 
+# Replaced by the power curves (power_curve.yaml). Kept internal under its old name, so its restored
+# option can be carried over to the curves once at boot.
 - platform: template
   id: dhw_compressor_mode
+  internal: True
   name: "Tapwater basisvermogen"
   restore_value: True
   optimistic: True
@@ -90,8 +99,11 @@ select:
   web_server: 
       sorting_group_id: dhw_settings
 
+# Replaced by the power curves (power_curve.yaml). Kept internal under its old name, so its restored
+# option can be carried over to the curves once at boot.
 - platform: template
   id: dhw_compressor_mode_max
+  internal: True
   name: "Tapwater wintervermogen"
   restore_value: True
   optimistic: True

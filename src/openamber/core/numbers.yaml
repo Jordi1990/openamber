@@ -523,8 +523,11 @@ number:
   web_server: 
       sorting_group_id: dhw_settings
 
+# Replaced by the DHW power curve (power_curve.yaml). Kept internal under its old name, so its restored value
+# can be carried over to the curve once at boot.
 - platform: template
   id: dhw_temperature_threshold_max_compressor_mode
+  internal: True
   name: "Buitentemperatuur Tapwater winter vermogen"
   restore_value: True
   optimistic: True

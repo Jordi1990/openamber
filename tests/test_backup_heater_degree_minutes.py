@@ -13,6 +13,7 @@ Covers:
 """
 
 import pytest
+from helpers import set_power_option
 
 
 def test_backup_heater_degree_minute_accumulation_triggers_internal_heater(clean_system):
@@ -36,7 +37,7 @@ def test_backup_heater_degree_minute_accumulation_triggers_internal_heater(clean
     openamber.set_climate("pid_heat_temperature_control", target_temperature=target_temperature)
     openamber.set_number("compressor_start_delta_heating", 2.0)
     openamber.set_number("compressor_stop_delta_heating", 2.0)
-    openamber.set_select("heat_compressor_mode", "Beperkt")
+    set_power_option(openamber, "heat", "Beperkt")
     openamber.set_select("backup_heating_mode", "Intern verwarmingselement")
     openamber.set_number("backup_heater_degmin_threshold", 10.0)
 
@@ -113,7 +114,7 @@ def test_backup_heater_mode_external_activates_external_relay(clean_system):
     openamber.set_climate("pid_heat_temperature_control", target_temperature=target_temperature)
     openamber.set_number("compressor_start_delta_heating", 2.0)
     openamber.set_number("compressor_stop_delta_heating", 2.0)
-    openamber.set_select("heat_compressor_mode", "Beperkt")
+    set_power_option(openamber, "heat", "Beperkt")
     openamber.set_select("backup_heating_mode", "Externe backup verwarming")
     openamber.set_number("backup_heater_degmin_threshold", 10.0)
 
@@ -187,7 +188,7 @@ def test_backup_heater_no_degree_minute_time_jump_after_defrost(clean_system):
     openamber.set_climate("pid_heat_temperature_control", target_temperature=target_temperature)
     openamber.set_number("compressor_start_delta_heating", 2.0)
     openamber.set_number("compressor_stop_delta_heating", 2.0)
-    openamber.set_select("heat_compressor_mode", "Beperkt")
+    set_power_option(openamber, "heat", "Beperkt")
     openamber.set_select("backup_heating_mode", "Intern verwarmingselement")
     openamber.set_number("backup_heater_degmin_threshold", 30.0)
 

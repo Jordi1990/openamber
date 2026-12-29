@@ -1,0 +1,170 @@
+# update_power_curve_ui fills the title, the chart and the point buttons for power_curve_ui_curve.
+- obj:
+    styles: setting_row_style
+    widgets:
+      - label: { id: power_curve_title, text: "--", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
+      - label: { id: power_curve_now, text: "--", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
+
+- obj:
+    styles: setting_row_style
+    height: 150
+    scrollable: false
+    widgets:
+      - label: { text: "90", x: 2, y: 0, text_color: 0x6B7280, text_font: font_text_20 }
+      - label: { text: "55", x: 2, y: 42, text_color: 0x6B7280, text_font: font_text_20 }
+      - label: { text: "20", x: 2, y: 84, text_color: 0x6B7280, text_font: font_text_20 }
+      - line:
+          points:
+            - 38, 6
+            - 38, 100
+          line_width: 2
+          line_color: 0x9CA3AF
+      - line:
+          points:
+            - 38, 100
+            - 658, 100
+          line_width: 2
+          line_color: 0x9CA3AF
+      - label: { id: power_curve_x_min, text: "--", x: 38, y: 104, text_color: 0x6B7280, text_font: font_text_20 }
+      - label: { id: power_curve_x_max, text: "--", x: 610, y: 104, text_color: 0x6B7280, text_font: font_text_20 }
+      - label: { text: "${t_curve}", x: 690, y: 20, text_color: 0x1F3B68, text_font: font_text_20 }
+      - label: { text: "${t_vaste_grens}", x: 690, y: 52, text_color: 0xD97706, text_font: font_text_20 }
+      # Fixed limit per outdoor temperature, below the curve in the drawing order.
+      - line:
+          id: power_curve_fixed_line
+          x: 38
+          y: 0
+          line_width: 2
+          line_color: 0xD97706
+          points:
+            - 0, 6
+            - 620, 6
+      - line:
+          id: power_curve_line
+          x: 38
+          y: 0
+          line_width: 4
+          line_color: 0x1F3B68
+          line_rounded: true
+          points:
+            - 0, 60
+            - 155, 60
+            - 310, 60
+            - 465, 60
+            - 620, 60
+
+# The 5 points, in the order they are entered; a tap opens the point page.
+- obj:
+    styles: setting_row_style
+    layout:
+      type: FLEX
+      flex_flow: ROW
+      flex_align_main: SPACE_EVENLY
+      flex_align_cross: CENTER
+      pad_column: 8
+    widgets:
+      - obj:
+          id: power_curve_point_1_btn
+          width: 112
+          height: SIZE_CONTENT
+          styles: setting_step_btn_style
+          pressed:
+            styles: setting_step_btn_pressed_style
+          radius: 12
+          pad_all: 4
+          scrollable: false
+          layout: { type: FLEX, flex_flow: COLUMN, flex_align_cross: CENTER, pad_row: 2 }
+          on_click:
+            - lambda: 'id(power_curve_ui_point) = 0;'
+            - lvgl.menu.set_page:
+                id: settings_menu
+                page: panel_power_curve_point
+            - script.execute: update_power_curve_point_ui
+          widgets:
+            - label: { text: "P1", text_color: 0x6B7280, text_font: font_text_20 }
+            - label: { id: power_curve_point_1_ta, text: "--°C", text_color: 0x1F2933, text_font: font_text_24 }
+            - label: { id: power_curve_point_1_hz, text: "-- Hz", text_color: 0x1F2933, text_font: font_text_24 }
+      - obj:
+          id: power_curve_point_2_btn
+          width: 112
+          height: SIZE_CONTENT
+          styles: setting_step_btn_style
+          pressed:
+            styles: setting_step_btn_pressed_style
+          radius: 12
+          pad_all: 4
+          scrollable: false
+          layout: { type: FLEX, flex_flow: COLUMN, flex_align_cross: CENTER, pad_row: 2 }
+          on_click:
+            - lambda: 'id(power_curve_ui_point) = 1;'
+            - lvgl.menu.set_page:
+                id: settings_menu
+                page: panel_power_curve_point
+            - script.execute: update_power_curve_point_ui
+          widgets:
+            - label: { text: "P2", text_color: 0x6B7280, text_font: font_text_20 }
+            - label: { id: power_curve_point_2_ta, text: "--°C", text_color: 0x1F2933, text_font: font_text_24 }
+            - label: { id: power_curve_point_2_hz, text: "-- Hz", text_color: 0x1F2933, text_font: font_text_24 }
+      - obj:
+          id: power_curve_point_3_btn
+          width: 112
+          height: SIZE_CONTENT
+          styles: setting_step_btn_style
+          pressed:
+            styles: setting_step_btn_pressed_style
+          radius: 12
+          pad_all: 4
+          scrollable: false
+          layout: { type: FLEX, flex_flow: COLUMN, flex_align_cross: CENTER, pad_row: 2 }
+          on_click:
+            - lambda: 'id(power_curve_ui_point) = 2;'
+            - lvgl.menu.set_page:
+                id: settings_menu
+                page: panel_power_curve_point
+            - script.execute: update_power_curve_point_ui
+          widgets:
+            - label: { text: "P3", text_color: 0x6B7280, text_font: font_text_20 }
+            - label: { id: power_curve_point_3_ta, text: "--°C", text_color: 0x1F2933, text_font: font_text_24 }
+            - label: { id: power_curve_point_3_hz, text: "-- Hz", text_color: 0x1F2933, text_font: font_text_24 }
+      - obj:
+          id: power_curve_point_4_btn
+          width: 112
+          height: SIZE_CONTENT
+          styles: setting_step_btn_style
+          pressed:
+            styles: setting_step_btn_pressed_style
+          radius: 12
+          pad_all: 4
+          scrollable: false
+          layout: { type: FLEX, flex_flow: COLUMN, flex_align_cross: CENTER, pad_row: 2 }
+          on_click:
+            - lambda: 'id(power_curve_ui_point) = 3;'
+            - lvgl.menu.set_page:
+                id: settings_menu
+                page: panel_power_curve_point
+            - script.execute: update_power_curve_point_ui
+          widgets:
+            - label: { text: "P4", text_color: 0x6B7280, text_font: font_text_20 }
+            - label: { id: power_curve_point_4_ta, text: "--°C", text_color: 0x1F2933, text_font: font_text_24 }
+            - label: { id: power_curve_point_4_hz, text: "-- Hz", text_color: 0x1F2933, text_font: font_text_24 }
+      - obj:
+          id: power_curve_point_5_btn
+          width: 112
+          height: SIZE_CONTENT
+          styles: setting_step_btn_style
+          pressed:
+            styles: setting_step_btn_pressed_style
+          radius: 12
+          pad_all: 4
+          scrollable: false
+          layout: { type: FLEX, flex_flow: COLUMN, flex_align_cross: CENTER, pad_row: 2 }
+          on_click:
+            - lambda: 'id(power_curve_ui_point) = 4;'
+            - lvgl.menu.set_page:
+                id: settings_menu
+                page: panel_power_curve_point
+            - script.execute: update_power_curve_point_ui
+          widgets:
+            - label: { text: "P5", text_color: 0x6B7280, text_font: font_text_20 }
+            - label: { id: power_curve_point_5_ta, text: "--°C", text_color: 0x1F2933, text_font: font_text_24 }
+            - label: { id: power_curve_point_5_hz, text: "-- Hz", text_color: 0x1F2933, text_font: font_text_24 }

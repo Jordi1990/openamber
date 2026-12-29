@@ -521,14 +521,14 @@
         // Cooling not allowed: grey out the other cooling settings and disable their controls. Opacity on the
         // rows leaves the colours that update_manual_setpoint_ui sets for the cooling mode untouched.
         lv_obj_t *rows[] = {
-          id(set_cool_power_row), id(set_comp_start_cool_row), id(set_comp_stop_cool_row),
+          id(set_comp_start_cool_row), id(set_comp_stop_cool_row),
           id(set_cool_mode_row), id(set_cool_setpoint_row), id(set_cool_manual_sp_row),
         };
         for (lv_obj_t *row : rows) {
           lv_obj_set_style_opa(row, allowed ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
         }
         lv_obj_t *controls[] = {
-          id(set_cool_power_dd)->obj, id(set_cool_mode_dd)->obj,
+          id(set_cool_mode_dd)->obj,
           id(set_comp_start_cool_dec), id(set_comp_start_cool_inc),
           id(set_comp_stop_cool_dec), id(set_comp_stop_cool_inc),
           id(set_cool_setpoint_dec), id(set_cool_setpoint_inc),
@@ -1657,6 +1657,129 @@
         lv_obj_set_style_text_color(id(set_cool_setpoint_val), (id(cool_mode_select).current_option() == "Intern setpoint" ? lv_color_hex(0x1F2933) : lv_color_hex(0x9CA3AF)), LV_PART_MAIN);
         lv_obj_set_style_bg_color(id(set_cool_setpoint_dec), (id(cool_mode_select).current_option() == "Intern setpoint" ? lv_color_hex(0xE6F1FB) : lv_color_hex(0xE5E7EB)), LV_PART_MAIN);
         lv_obj_set_style_bg_color(id(set_cool_setpoint_inc), (id(cool_mode_select).current_option() == "Intern setpoint" ? lv_color_hex(0xE6F1FB) : lv_color_hex(0xE5E7EB)), LV_PART_MAIN);
+
+- id: update_power_curve_ui
+  # Shared power curve page for power_curve_ui_curve (0 heating, 1 cooling, 2 DHW): line through the points sorted
+  # by Ta (x from the lowest to the highest Ta, y on a fixed 20-90 Hz axis, 6..100 px), the point buttons in the order the
+  # points are entered, and the limit at the current Ta. Also refreshes the point page.
+  mode: restart
+  then:
+    - lambda: |-
+        const int curve = id(power_curve_ui_curve);
+        if (curve < 0 || curve > 2) return;
+        using PC = CompressorController::PowerCurve;
+        const PC pc = (PC) curve;
+        const char *const titles[3] = {oa_tr("Verwarmen"), oa_tr("Koelen"), oa_tr("Tapwater")};
+        lv_label_set_text(id(power_curve_title), titles[curve]);
+        lv_obj_t *ta_lbl[5] = {id(power_curve_point_1_ta), id(power_curve_point_2_ta), id(power_curve_point_3_ta),
+                               id(power_curve_point_4_ta), id(power_curve_point_5_ta)};
+        lv_obj_t *hz_lbl[5] = {id(power_curve_point_1_hz), id(power_curve_point_2_hz), id(power_curve_point_3_hz),
+                               id(power_curve_point_4_hz), id(power_curve_point_5_hz)};
+
+        float ta[5], hz[5];
+        int count = 0;
+        for (int i = 0; i < 5; i++) {
+          const float t = CompressorController::GetPowerCurveTaNumber(pc, i)->state;
+          const float h = CompressorController::GetPowerCurveHzNumber(pc, i)->state;
+          if (std::isnan(t)) lv_label_set_text(ta_lbl[i], "--°C");
+          else lv_label_set_text_fmt(ta_lbl[i], "%.0f°C", (double) t);
+          if (std::isnan(h)) lv_label_set_text(hz_lbl[i], "-- Hz");
+          else lv_label_set_text_fmt(hz_lbl[i], "%.0f Hz", (double) h);
+          if (std::isnan(t) || std::isnan(h)) continue;
+          int pos = count++;
+          while (pos > 0 && ta[pos - 1] > t) { ta[pos] = ta[pos - 1]; hz[pos] = hz[pos - 1]; pos--; }
+          ta[pos] = t;
+          hz[pos] = h;
+        }
+        id(update_power_curve_point_ui).execute();
+        if (count == 0) return;
+
+        static lv_point_precise_t pts[5];
+        const float t_min = ta[0], t_max = ta[count - 1];
+        const float span = t_max - t_min;
+        for (int i = 0; i < count; i++) {
+          float x = span >= 1.0f ? (ta[i] - t_min) / span * 620.0f : (count > 1 ? i * 620.0f / (count - 1) : 0.0f);
+          float y = 100.0f - (hz[i] - 20.0f) / 70.0f * 94.0f;
+          if (y < 6.0f) y = 6.0f;
+          if (y > 100.0f) y = 100.0f;
+          pts[i].x = (lv_coord_t) x;
+          pts[i].y = (lv_coord_t) y;
+        }
+        lv_line_set_points(id(power_curve_line)->obj, pts, count);
+
+        // Fixed limit: a step at every band boundary between the lowest and highest Ta of the curve. 0 Hz (outside
+        // the operating range) is drawn at the bottom, as the compressor then runs at its lowest level.
+        const bool cooling = pc == PC::COOLING;
+        const float *bounds = cooling ? OUTDOOR_UNIT_COOLING_BAND_BOUNDS_C : OUTDOOR_UNIT_HEATING_BAND_BOUNDS_C;
+        const float *max_hz = cooling ? OUTDOOR_UNIT_COOLING_BAND_MAX_HZ : OUTDOOR_UNIT_HEATING_BAND_MAX_HZ;
+        constexpr int cooling_bounds = sizeof(OUTDOOR_UNIT_COOLING_BAND_BOUNDS_C) / sizeof(float);
+        constexpr int heating_bounds = sizeof(OUTDOOR_UNIT_HEATING_BAND_BOUNDS_C) / sizeof(float);
+        const int bound_count = cooling ? cooling_bounds : heating_bounds;
+        static lv_point_precise_t fixed_pts[2 * std::max(cooling_bounds, heating_bounds) + 2];
+        int fixed_count = 0;
+        auto add_fixed = [&](float x, float limit_hz) {
+          fixed_pts[fixed_count].x = (lv_coord_t) x;
+          fixed_pts[fixed_count].y = (lv_coord_t) (100.0f - (std::max(limit_hz, 20.0f) - 20.0f) / 70.0f * 94.0f);
+          fixed_count++;
+        };
+        int band = 0;
+        while (band < bound_count && t_min >= bounds[band]) band++;
+        add_fixed(0.0f, max_hz[band]);
+        for (; span >= 1.0f && band < bound_count && bounds[band] < t_max; band++) {
+          const float x = (bounds[band] - t_min) / span * 620.0f;
+          add_fixed(x, max_hz[band]);
+          add_fixed(x, max_hz[band + 1]);
+        }
+        add_fixed(620.0f, max_hz[band]);
+        lv_line_set_points(id(power_curve_fixed_line)->obj, fixed_pts, fixed_count);
+        lv_label_set_text_fmt(id(power_curve_x_min), "%.0f°C", (double) t_min);
+        lv_label_set_text_fmt(id(power_curve_x_max), "%.0f°C", (double) t_max);
+
+        const float outside = id(temperature_outside_ta).state;
+        if (std::isnan(outside)) {
+          lv_label_set_text(id(power_curve_now), oa_tr("Buitentemperatuur onbekend"));
+        } else {
+          bool fixed_limit = false;
+          const float limit = CompressorController::GetEffectiveMaxFrequency(pc, fixed_limit);
+          lv_label_set_text_fmt(id(power_curve_now), "%s: %.0f Hz (%.1f°C)%s%s", oa_tr("Nu"), (double) limit, (double) outside,
+                                fixed_limit ? " - " : "", fixed_limit ? oa_tr("Vaste grens") : "");
+        }
+
+- id: update_power_curve_point_ui
+  # Point page: title and values of power_curve_ui_point on the curve power_curve_ui_curve.
+  mode: restart
+  then:
+    - lambda: |-
+        const int curve = id(power_curve_ui_curve);
+        const int point = id(power_curve_ui_point);
+        if (curve < 0 || curve > 2 || point < 0 || point > 4) return;
+        using PC = CompressorController::PowerCurve;
+        const char *const titles[3] = {oa_tr("Verwarmen"), oa_tr("Koelen"), oa_tr("Tapwater")};
+        lv_label_set_text_fmt(id(power_curve_point_title), "%s - P%d", titles[curve], point + 1);
+        const float t = CompressorController::GetPowerCurveTaNumber((PC) curve, point)->state;
+        const float h = CompressorController::GetPowerCurveHzNumber((PC) curve, point)->state;
+        if (std::isnan(t)) lv_label_set_text(id(power_curve_point_ta_val), "--°C");
+        else lv_label_set_text_fmt(id(power_curve_point_ta_val), "%.0f°C", (double) t);
+        if (std::isnan(h)) lv_label_set_text(id(power_curve_point_hz_val), "-- Hz");
+        else lv_label_set_text_fmt(id(power_curve_point_hz_val), "%.0f Hz", (double) h);
+
+- id: power_curve_ui_step
+  # Step button on the point page: one step down or up of the Ta or the frequency of the selected point.
+  parameters:
+    ta: bool
+    up: bool
+  then:
+    - lambda: |-
+        const int curve = id(power_curve_ui_curve);
+        const int point = id(power_curve_ui_point);
+        if (curve < 0 || curve > 2 || point < 0 || point > 4) return;
+        using PC = CompressorController::PowerCurve;
+        number::Number *n = ta ? CompressorController::GetPowerCurveTaNumber((PC) curve, point)
+                               : CompressorController::GetPowerCurveHzNumber((PC) curve, point);
+        auto call = n->make_call();
+        if (up) call.number_increment(false);
+        else call.number_decrement(false);
+        call.perform();
 
 - id: update_heat_curve_chart
   mode: restart

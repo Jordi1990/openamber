@@ -22,7 +22,7 @@ Covers:
 
 import pytest
 
-from helpers import advance_until_state
+from helpers import advance_until_state, set_power_option, set_dhw_winter_curve
 
 def test_silent_mode_entities_and_ui_navigation(clean_system):
     """
@@ -136,7 +136,7 @@ def test_silent_mode_heating_limits_and_dynamic_adjustment(clean_system):
     openamber.set_number("manual_setpoint", 40.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=40.0)
     openamber.set_number("backup_heater_degmin_threshold", 999.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
 
     # Set wide silent window to cover any time
     openamber.set_time("silent_mode_start_time", 0, 0, 0)
@@ -202,7 +202,7 @@ def test_silent_mode_heating_softstart_capping(clean_system):
     openamber.set_select("heat_mode_select", "Extern setpoint")
     openamber.set_number("manual_setpoint", 35.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")  # Normal max = 10
+    set_power_option(openamber, "heat", "Maximaal")  # Normal max = 10
 
     openamber.set_time("silent_mode_start_time", 0, 0, 0)
     openamber.set_time("silent_mode_end_time", 23, 59, 0)
@@ -240,7 +240,7 @@ def test_silent_mode_cooling_limit(clean_system):
     openamber.set_select("cool_mode_select", "Intern setpoint")
     openamber.set_number("cooling_setpoint_number", 18.0)
     openamber.set_climate("pid_cool_temperature_control", target_temperature=18.0)
-    openamber.set_select("cool_compressor_mode", "Maximaal")  # mode 7
+    set_power_option(openamber, "cool", "Maximaal")  # mode 7
 
     openamber.set_time("silent_mode_start_time", 0, 0, 0)
     openamber.set_time("silent_mode_end_time", 23, 59, 0)
@@ -281,9 +281,7 @@ def test_silent_mode_dhw_limit(clean_system):
     """
     openamber = clean_system
 
-    openamber.set_select("dhw_compressor_mode", "Maximaal")  # base mode 10
-    openamber.set_select("dhw_compressor_mode_max", "Maximaal")  # winter mode 10
-    openamber.set_number("dhw_temperature_threshold_max_compressor_mode", 5.0)
+    set_dhw_winter_curve(openamber, "Maximaal", "Maximaal", 5.0)  # mode 10, also below 5 °C
     openamber.set_sensor("temperature_outside_ta", 10.0)  # base mode initially
 
     openamber.set_time("silent_mode_start_time", 0, 0, 0)
@@ -309,7 +307,7 @@ def test_silent_mode_dhw_limit(clean_system):
     openamber.advance_time(seconds=200, step_s=20)
     openamber.step(ms=50)
 
-    # In winter mode, dhw_compressor_mode_max is 10, but silent mode still caps it to 4
+    # Below 5 °C the DHW curve still allows 10, but silent mode still caps it to 4
     actual_mode = int(openamber.get_entity("compressor_control_select") or 0)
     assert actual_mode == 4, f"DHW winter mode should still be capped at mode 4 by silent mode, got {actual_mode}"
 
@@ -349,7 +347,7 @@ def test_silent_mode_heating_limit_per_option(clean_system, silent_option, expec
     openamber.set_number("manual_setpoint", 40.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=40.0)
     openamber.set_number("backup_heater_degmin_threshold", 999.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
 
     openamber.set_time("silent_mode_start_time", 0, 0, 0)
     openamber.set_time("silent_mode_end_time", 23, 59, 0)
@@ -396,7 +394,7 @@ def test_silent_mode_caps_defrost_recovery_boost(clean_system):
     openamber.set_number("manual_setpoint", 35.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
     openamber.set_number("backup_heater_degmin_threshold", 999.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_sensor("temperature_outside_ta", 5.0)
 
     openamber.set_time("silent_mode_start_time", 0, 0, 0)

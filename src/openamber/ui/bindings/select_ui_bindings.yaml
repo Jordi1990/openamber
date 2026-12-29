@@ -197,23 +197,6 @@
                   auto idx = id(silent_mode_compressor_mode).active_index();
                   return idx.has_value() ? idx.value() : 3;
 
-# ── Settings: Heat power dropdown ──
-- id: !extend heat_compressor_mode
-  on_value:
-    then:
-      - lambda: |-
-          if ([&]() -> bool {
-            auto idx = id(heat_compressor_mode).active_index();
-            if (!idx.has_value()) return false;
-            return lv_dropdown_get_selected(id(set_heat_power_dd)->obj) != (uint16_t) idx.value();
-          }()) {
-            id(set_heat_power_dd)->set_selected_index([&]() -> int {
-            auto idx = id(heat_compressor_mode).active_index();
-            return idx.has_value() ? idx.value() : 0;
-          }(), LV_ANIM_OFF);
-            lv_obj_send_event(id(set_heat_power_dd)->obj, lvgl::lv_update_event, nullptr);
-          }
-
 # ── Settings: Cooling mode dropdown ──
 - id: !extend cool_mode_select
   on_value:
@@ -231,57 +214,6 @@
             lv_obj_send_event(id(set_cool_mode_dd)->obj, lvgl::lv_update_event, nullptr);
           }
           id(update_manual_setpoint_ui).execute();
-
-# ── Settings: Cooling power dropdown ──
-- id: !extend cool_compressor_mode
-  on_value:
-    then:
-      - lambda: |-
-          if ([&]() -> bool {
-            auto idx = id(cool_compressor_mode).active_index();
-            if (!idx.has_value()) return false;
-            return lv_dropdown_get_selected(id(set_cool_power_dd)->obj) != (uint16_t) idx.value();
-          }()) {
-            id(set_cool_power_dd)->set_selected_index([&]() -> int {
-            auto idx = id(cool_compressor_mode).active_index();
-            return idx.has_value() ? idx.value() : 0;
-          }(), LV_ANIM_OFF);
-            lv_obj_send_event(id(set_cool_power_dd)->obj, lvgl::lv_update_event, nullptr);
-          }
-
-# ── Settings: DHW base power dropdown ──
-- id: !extend dhw_compressor_mode
-  on_value:
-    then:
-      - if:
-          condition:
-            lambda: |-
-              auto idx = id(dhw_compressor_mode).active_index();
-              if (!idx.has_value()) return false;
-              return lv_dropdown_get_selected(id(set_dhw_power_dd)->obj) != (uint16_t) idx.value();
-          then:
-            - lvgl.dropdown.update:
-                id: set_dhw_power_dd
-                selected_index: !lambda |-
-                  auto idx = id(dhw_compressor_mode).active_index();
-                  return idx.has_value() ? idx.value() : 0;
-
-# ── Settings: DHW winter power dropdown ──
-- id: !extend dhw_compressor_mode_max
-  on_value:
-    then:
-      - if:
-          condition:
-            lambda: |-
-              auto idx = id(dhw_compressor_mode_max).active_index();
-              if (!idx.has_value()) return false;
-              return lv_dropdown_get_selected(id(set_dhw_winter_dd)->obj) != (uint16_t) idx.value();
-          then:
-            - lvgl.dropdown.update:
-                id: set_dhw_winter_dd
-                selected_index: !lambda |-
-                  auto idx = id(dhw_compressor_mode_max).active_index();
-                  return idx.has_value() ? idx.value() : 0;
 
 # ── Settings: DHW pump start mode dropdown ──
 - id: !extend dhw_pump_start_mode_select

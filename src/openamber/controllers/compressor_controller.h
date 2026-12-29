@@ -42,8 +42,9 @@ private:
   uint32_t start_wait_started_ms_ = 0;
   uint32_t last_discharge_limit_step_ms_ = 0;
   bool discharge_limit_active_ = false;
-  int heating_ambient_band_ = -1;
-  int cooling_ambient_band_ = -1;
+  // Static so the display can read the fixed limit (GetEffectiveMaxFrequency); there is one compressor.
+  static inline int heating_ambient_band_ = -1;
+  static inline int cooling_ambient_band_ = -1;
   int last_logged_ambient_limit_ = -1;
 
   /// @brief Ta offset for a step from one band to another: only a step to a lower, non-zero limit is
@@ -93,7 +94,8 @@ private:
 
   /// @brief Maximum compressor frequency for the current outdoor temperature, with the fixed Ta bands and
   /// limits of the outdoor unit (firmware v1.18). 0 outside the operating range, NaN when Ta is unknown.
-  float GetAmbientMaxFrequency(bool cooling)
+  /// update_band: false only looks at the band Ta gives now, without storing it (display).
+  static float GetAmbientMaxFrequency(bool cooling, bool update_band = true)
   {
     const float ta = id(temperature_outside_ta).state;
     if (std::isnan(ta))
@@ -106,9 +108,13 @@ private:
     const int bound_count = cooling
       ? sizeof(OUTDOOR_UNIT_COOLING_BAND_BOUNDS_C) / sizeof(OUTDOOR_UNIT_COOLING_BAND_BOUNDS_C[0])
       : sizeof(OUTDOOR_UNIT_HEATING_BAND_BOUNDS_C) / sizeof(OUTDOOR_UNIT_HEATING_BAND_BOUNDS_C[0]);
-    int &band = cooling ? cooling_ambient_band_ : heating_ambient_band_;
-    band = UpdateAmbientBand(band, ta, bounds, bound_count, max_hz,
-                             cooling ? 0.0f : OUTDOOR_UNIT_HEATING_LOW_LIMIT_RESTART_C);
+    int &stored_band = cooling ? cooling_ambient_band_ : heating_ambient_band_;
+    const int band = UpdateAmbientBand(stored_band, ta, bounds, bound_count, max_hz,
+                                       cooling ? 0.0f : OUTDOOR_UNIT_HEATING_LOW_LIMIT_RESTART_C);
+    if (update_band)
+    {
+      stored_band = band;
+    }
     return max_hz[band];
   }
 
@@ -287,6 +293,248 @@ private:
   }
 
 public:
+  /// @brief The power curves: maximum compressor frequency per outdoor temperature.
+  enum class PowerCurve
+  {
+    HEATING = 0,
+    COOLING = 1,
+    DHW = 2,
+  };
+
+private:
+  static constexpr int POWER_CURVE_COUNT = 3;
+  // Ta the curve value was last calculated for (hysteresis) and the last logged level, per curve.
+  static inline float power_curve_anchor_ta_[POWER_CURVE_COUNT] = {NAN, NAN, NAN};
+  static inline int power_curve_logged_level_[POWER_CURVE_COUNT] = {-1, -1, -1};
+
+  struct PowerCurvePoint
+  {
+    float ta;
+    float hz;
+  };
+
+public:
+  static number::Number *GetPowerCurveTaNumber(PowerCurve curve, int point)
+  {
+    static number::Number *const numbers[POWER_CURVE_COUNT][POWER_CURVE_POINTS] = {
+      {&id(power_curve_heat_ta_1), &id(power_curve_heat_ta_2), &id(power_curve_heat_ta_3), &id(power_curve_heat_ta_4), &id(power_curve_heat_ta_5)},
+      {&id(power_curve_cool_ta_1), &id(power_curve_cool_ta_2), &id(power_curve_cool_ta_3), &id(power_curve_cool_ta_4), &id(power_curve_cool_ta_5)},
+      {&id(power_curve_dhw_ta_1), &id(power_curve_dhw_ta_2), &id(power_curve_dhw_ta_3), &id(power_curve_dhw_ta_4), &id(power_curve_dhw_ta_5)},
+    };
+    return numbers[(int)curve][point];
+  }
+
+  static number::Number *GetPowerCurveHzNumber(PowerCurve curve, int point)
+  {
+    static number::Number *const numbers[POWER_CURVE_COUNT][POWER_CURVE_POINTS] = {
+      {&id(power_curve_heat_hz_1), &id(power_curve_heat_hz_2), &id(power_curve_heat_hz_3), &id(power_curve_heat_hz_4), &id(power_curve_heat_hz_5)},
+      {&id(power_curve_cool_hz_1), &id(power_curve_cool_hz_2), &id(power_curve_cool_hz_3), &id(power_curve_cool_hz_4), &id(power_curve_cool_hz_5)},
+      {&id(power_curve_dhw_hz_1), &id(power_curve_dhw_hz_2), &id(power_curve_dhw_hz_3), &id(power_curve_dhw_hz_4), &id(power_curve_dhw_hz_5)},
+    };
+    return numbers[(int)curve][point];
+  }
+
+private:
+  /// @brief The points of a curve that have a value, sorted by Ta. The points may be entered in any order.
+  static int GetSortedPowerCurvePoints(PowerCurve curve, PowerCurvePoint *points)
+  {
+    int count = 0;
+    for (int i = 0; i < POWER_CURVE_POINTS; i++)
+    {
+      const float ta = GetPowerCurveTaNumber(curve, i)->state;
+      const float hz = GetPowerCurveHzNumber(curve, i)->state;
+      if (std::isnan(ta) || std::isnan(hz))
+      {
+        continue;
+      }
+      int pos = count++;
+      while (pos > 0 && points[pos - 1].ta > ta)
+      {
+        points[pos] = points[pos - 1];
+        pos--;
+      }
+      points[pos] = {ta, hz};
+    }
+    return count;
+  }
+
+  static const char *PowerCurveName(PowerCurve curve)
+  {
+    switch (curve)
+    {
+      case PowerCurve::COOLING: return "cooling";
+      case PowerCurve::DHW: return "DHW";
+      default: return "heating";
+    }
+  }
+
+public:
+  /// @brief Value of a curve at an outdoor temperature: linear between the points, flat outside them.
+  /// Without Ta the highest frequency of the curve applies. NaN when the curve has no points.
+  static float EvaluatePowerCurve(PowerCurve curve, float ta)
+  {
+    PowerCurvePoint points[POWER_CURVE_POINTS];
+    const int count = GetSortedPowerCurvePoints(curve, points);
+    if (count == 0)
+    {
+      return NAN;
+    }
+    if (std::isnan(ta))
+    {
+      float max_hz = points[0].hz;
+      for (int i = 1; i < count; i++)
+      {
+        max_hz = std::max(max_hz, points[i].hz);
+      }
+      return max_hz;
+    }
+    if (ta <= points[0].ta)
+    {
+      return points[0].hz;
+    }
+    for (int i = 1; i < count; i++)
+    {
+      if (ta <= points[i].ta)
+      {
+        const float span = points[i].ta - points[i - 1].ta;
+        if (span < 0.01f)
+        {
+          return points[i].hz;
+        }
+        const float fraction = (ta - points[i - 1].ta) / span;
+        return points[i - 1].hz + fraction * (points[i].hz - points[i - 1].hz);
+      }
+    }
+    return points[count - 1].hz;
+  }
+
+  /// @brief Outdoor temperature the curve is evaluated at: follows Ta with POWER_CURVE_TA_HYSTERESIS_C.
+  static float GetPowerCurveTa(PowerCurve curve)
+  {
+    const float ta = id(temperature_outside_ta).state;
+    float &anchor = power_curve_anchor_ta_[(int)curve];
+    if (std::isnan(ta))
+    {
+      anchor = NAN;
+      return NAN;
+    }
+    if (std::isnan(anchor) || std::fabs(ta - anchor) >= POWER_CURVE_TA_HYSTERESIS_C)
+    {
+      anchor = ta;
+    }
+    return anchor;
+  }
+
+  /// @brief Maximum frequency of a curve for the current outdoor temperature (NaN when the curve has no points).
+  static float GetPowerCurveMaxFrequency(PowerCurve curve)
+  {
+    return EvaluatePowerCurve(curve, GetPowerCurveTa(curve));
+  }
+
+  /// @brief Frequency limit that really applies now: the lowest of the curve and the fixed limit per outdoor
+  /// temperature. Read-only, for the display. Outside the operating range that is the frequency of level 1.
+  /// NaN when Ta is unknown.
+  /// @param fixed_limit_applies Set to true when the fixed limit is the lowest.
+  static float GetEffectiveMaxFrequency(PowerCurve curve, bool &fixed_limit_applies)
+  {
+    const bool cooling = curve == PowerCurve::COOLING;
+    const float ta = id(temperature_outside_ta).state;
+    fixed_limit_applies = false;
+    if (std::isnan(ta))
+    {
+      return NAN;
+    }
+    // Same hysteresis as GetPowerCurveTa, without moving the anchor.
+    const float anchor = power_curve_anchor_ta_[(int)curve];
+    const bool follow_ta = std::isnan(anchor) || std::fabs(ta - anchor) >= POWER_CURVE_TA_HYSTERESIS_C;
+    const float curve_hz = EvaluatePowerCurve(curve, follow_ta ? ta : anchor);
+    const float fixed_hz = std::max(GetAmbientMaxFrequency(cooling, false), OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[0]);
+    fixed_limit_applies = std::isnan(curve_hz) || fixed_hz < curve_hz;
+    return fixed_limit_applies ? fixed_hz : curve_hz;
+  }
+
+  /// @brief Highest level (1..10) whose frequency stays within max_hz, from the table the outdoor unit runs
+  /// (heating table for heating and DHW). Falls back to the table OpenAmber writes until it has been read.
+  static int FrequencyToLevel(bool cooling, float max_hz)
+  {
+    const float *fallback = cooling ? OPENAMBER_COOLING_FREQUENCY_TABLE_HZ : OPENAMBER_HEATING_FREQUENCY_TABLE_HZ;
+    int level = 1;
+    for (int candidate = 2; candidate <= 10; candidate++)
+    {
+      float frequency = GetLevelFrequency(cooling, candidate);
+      if (std::isnan(frequency) || frequency <= 0.0f)
+      {
+        frequency = fallback[candidate - 1];
+      }
+      // Half a Hz of slack so a curve value that equals a table frequency always reaches that level.
+      if (frequency <= max_hz + 0.5f)
+      {
+        level = candidate;
+      }
+    }
+    return level;
+  }
+
+  /// @brief Highest compressor level the power curve allows for the current outdoor temperature (1..10).
+  static int GetPowerCurveMaxLevel(PowerCurve curve)
+  {
+    const float max_hz = GetPowerCurveMaxFrequency(curve);
+    if (std::isnan(max_hz))
+    {
+      return 10;
+    }
+    const int level = FrequencyToLevel(curve == PowerCurve::COOLING, max_hz);
+    int &logged = power_curve_logged_level_[(int)curve];
+    if (logged != level)
+    {
+      ESP_LOGI("amber", "Power curve %s: %.0f Hz at Ta %.1f°C, maximum compressor level %d.",
+               PowerCurveName(curve), max_hz, id(temperature_outside_ta).state, level);
+      logged = level;
+    }
+    return level;
+  }
+
+  /// @brief Carries the old power selects over to the power curves, once: heating and cooling become a flat
+  /// curve at the frequency of the selected level; DHW gets the winter power up to the winter threshold and the
+  /// base power from 1 °C above it. Frequencies come from the table OpenAmber writes.
+  static void MigratePowerSelectsToCurves()
+  {
+    auto set_curve = [](PowerCurve curve, const float *ta, const float *hz) {
+      for (int i = 0; i < POWER_CURVE_POINTS; i++)
+      {
+        if (ta != nullptr)
+        {
+          GetPowerCurveTaNumber(curve, i)->make_call().set_value(ta[i]).perform();
+        }
+        GetPowerCurveHzNumber(curve, i)->make_call().set_value(hz[i]).perform();
+      }
+    };
+    auto level_hz = [](const float *table, int level) { return table[std::max(1, std::min(level, 10)) - 1]; };
+
+    const float heat_hz = level_hz(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ, MapPowerSelectToMode(id(heat_compressor_mode), PowerScale::HIGH));
+    const float heat[POWER_CURVE_POINTS] = {heat_hz, heat_hz, heat_hz, heat_hz, heat_hz};
+    set_curve(PowerCurve::HEATING, nullptr, heat);
+
+    const float cool_hz = level_hz(OPENAMBER_COOLING_FREQUENCY_TABLE_HZ, MapPowerSelectToMode(id(cool_compressor_mode), PowerScale::LOW));
+    const float cool[POWER_CURVE_POINTS] = {cool_hz, cool_hz, cool_hz, cool_hz, cool_hz};
+    set_curve(PowerCurve::COOLING, nullptr, cool);
+
+    const float base_hz = level_hz(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ, MapPowerSelectToMode(id(dhw_compressor_mode), PowerScale::HIGH));
+    const float winter_hz = level_hz(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ, MapPowerSelectToMode(id(dhw_compressor_mode_max), PowerScale::HIGH));
+    float threshold = id(dhw_temperature_threshold_max_compressor_mode).state;
+    if (std::isnan(threshold))
+    {
+      threshold = 5.0f;
+    }
+    // The lowest point stays within the Ta range of the curve numbers (-25 °C).
+    const float dhw_ta[POWER_CURVE_POINTS] = {std::max(threshold - 15.0f, -25.0f), threshold - 5.0f, threshold, threshold + 1.0f, threshold + 10.0f};
+    const float dhw_hz[POWER_CURVE_POINTS] = {winter_hz, winter_hz, winter_hz, base_hz, base_hz};
+    set_curve(PowerCurve::DHW, dhw_ta, dhw_hz);
+
+    ESP_LOGI("amber", "Power selects carried over to the power curves: heating %.0f Hz, cooling %.0f Hz, DHW %.0f Hz up to %.0f°C and %.0f Hz above.",
+             heat_hz, cool_hz, winter_hz, threshold, base_hz);
+  }
+
   /// @brief How a user-facing power select (e.g. "Beperkt" .. "Maximaal") maps onto the compressor modes 1..10.
   enum class PowerScale
   {
@@ -487,7 +735,7 @@ public:
     // Increase compressor mode by 3 steps to speed up recovery after defrost
     int defrost_recovery_mode = current_compressor_mode + 3;
     auto compressor_set_call = id(compressor_control_select).make_call();
-    int capped_mode_index = std::min(defrost_recovery_mode, MapPowerSelectToMode(id(heat_compressor_mode), PowerScale::HIGH));
+    int capped_mode_index = std::min(defrost_recovery_mode, GetPowerCurveMaxLevel(PowerCurve::HEATING));
     capped_mode_index = ApplySilentModeLimit(capped_mode_index);
     capped_mode_index = CapToAmbientFrequencyLimit(capped_mode_index);
     capped_mode_index = ApplyDischargeSideLimit(capped_mode_index, current_compressor_mode);

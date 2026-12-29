@@ -3,7 +3,7 @@ Only tests real user inputs (temperatures, setpoints, user switches/selects).
 """
 
 import pytest
-from helpers import advance_until_state, start_space_heating
+from helpers import advance_until_state, start_space_heating, set_power_option, set_dhw_winter_curve
 
 
 def test_dhw_demand_while_idle_heats_dhw(clean_system):
@@ -213,7 +213,7 @@ def test_dhw_compressor_limit_modes(clean_system, mode_name, expected_index):
     """
     openamber = clean_system
 
-    openamber.set_select("dhw_compressor_mode", mode_name)
+    set_power_option(openamber, "dhw", mode_name)
     openamber.set_sensor("temperature_outside_ta", 10.0)  # Ta 10 > threshold 5 -> normal base mode
     openamber.set_sensor("dhw_temperature_tw_sensor", 38.0)
     openamber.step(ms=50)
@@ -235,9 +235,8 @@ def test_dhw_compressor_limit_winter_mode(clean_system):
     """
     openamber = clean_system
 
-    openamber.set_number("dhw_temperature_threshold_max_compressor_mode", 5.0)
-    openamber.set_select("dhw_compressor_mode", "Beperkt")  # Base mode would be index 4
-    openamber.set_select("dhw_compressor_mode_max", "Maximaal")  # Winter mode is index 10
+    # DHW power curve: winter power Maximaal (index 10) up to 5 °C, base power Beperkt (index 4) above it.
+    set_dhw_winter_curve(openamber, "Beperkt", "Maximaal", 5.0)
     openamber.set_sensor("temperature_outside_ta", 0.0)  # Ta 0.0 <= threshold 5.0 -> winter mode
     openamber.set_sensor("dhw_temperature_tw_sensor", 38.0)
     openamber.step(ms=50)

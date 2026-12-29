@@ -156,7 +156,7 @@ def test_cooling_allowed_ui_switch(clean_system):
 
 
 COOLING_CONTROLS = (
-    "set_cool_power_dd", "set_comp_start_cool_dec", "set_comp_start_cool_inc",
+    "set_comp_start_cool_dec", "set_comp_start_cool_inc",
     "set_comp_stop_cool_dec", "set_comp_stop_cool_inc",
     "set_cool_mode_dd", "set_cool_setpoint_dec", "set_cool_setpoint_inc",
     "set_cool_manual_sp_dec", "set_cool_manual_sp_inc",

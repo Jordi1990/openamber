@@ -1,6 +1,7 @@
 """Tests for virtual time advancement, timers, and settle time in OpenAmber."""
 
 import pytest
+from helpers import set_power_option
 
 
 def test_virtual_time_engine(clean_system):
@@ -38,7 +39,7 @@ def test_backup_heater_prediction_settle_time_flow(clean_system):
     assert openamber.set_climate("pid_heat_temperature_control", target_temperature=target_temperature)
     assert openamber.set_number("compressor_start_delta_heating", 2.0)
     assert openamber.set_number("compressor_stop_delta_heating", 5.0)
-    assert openamber.set_select("heat_compressor_mode", "Beperkt")
+    assert set_power_option(openamber, "heat", "Beperkt")
     assert openamber.set_select("backup_heating_mode", "Intern verwarmingselement")
     # Keep threshold high during startup so backup heater does not turn on early
     assert openamber.set_number("backup_heater_degmin_threshold", 100.0)

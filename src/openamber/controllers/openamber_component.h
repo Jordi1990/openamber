@@ -1009,31 +1009,31 @@ ThreeWayValvePosition OpenAmberComponent::GetDesiredThreeWayValvePosition()
 void OpenAmberComponent::WriteHeatingFrequencyTable()
 {
     // Patch heating frequency table to have more control in low load situations.
-    id(heating_frequency_index_1).make_call().set_value(20).perform();
-    id(heating_frequency_index_2).make_call().set_value(28).perform();
-    id(heating_frequency_index_3).make_call().set_value(36).perform();
-    id(heating_frequency_index_4).make_call().set_value(43).perform();
-    id(heating_frequency_index_5).make_call().set_value(55).perform();
-    id(heating_frequency_index_6).make_call().set_value(63).perform();
-    id(heating_frequency_index_7).make_call().set_value(72).perform();
-    id(heating_frequency_index_8).make_call().set_value(79).perform();
-    id(heating_frequency_index_9).make_call().set_value(85).perform();
-    id(heating_frequency_index_10).make_call().set_value(90).perform();
+    id(heating_frequency_index_1).make_call().set_value(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[0]).perform();
+    id(heating_frequency_index_2).make_call().set_value(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[1]).perform();
+    id(heating_frequency_index_3).make_call().set_value(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[2]).perform();
+    id(heating_frequency_index_4).make_call().set_value(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[3]).perform();
+    id(heating_frequency_index_5).make_call().set_value(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[4]).perform();
+    id(heating_frequency_index_6).make_call().set_value(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[5]).perform();
+    id(heating_frequency_index_7).make_call().set_value(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[6]).perform();
+    id(heating_frequency_index_8).make_call().set_value(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[7]).perform();
+    id(heating_frequency_index_9).make_call().set_value(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[8]).perform();
+    id(heating_frequency_index_10).make_call().set_value(OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[9]).perform();
 }
 
 void OpenAmberComponent::WriteCoolingFrequencyTable()
 {
     id(cooling_frequency_index_0).make_call().set_value(0).perform();
-    id(cooling_frequency_index_1).make_call().set_value(20).perform();
-    id(cooling_frequency_index_2).make_call().set_value(26).perform();
-    id(cooling_frequency_index_3).make_call().set_value(30).perform();
-    id(cooling_frequency_index_4).make_call().set_value(36).perform();
-    id(cooling_frequency_index_5).make_call().set_value(43).perform();
-    id(cooling_frequency_index_6).make_call().set_value(48).perform();
-    id(cooling_frequency_index_7).make_call().set_value(55).perform();
-    id(cooling_frequency_index_8).make_call().set_value(69).perform();
-    id(cooling_frequency_index_9).make_call().set_value(74).perform();
-    id(cooling_frequency_index_10).make_call().set_value(82).perform();
+    id(cooling_frequency_index_1).make_call().set_value(OPENAMBER_COOLING_FREQUENCY_TABLE_HZ[0]).perform();
+    id(cooling_frequency_index_2).make_call().set_value(OPENAMBER_COOLING_FREQUENCY_TABLE_HZ[1]).perform();
+    id(cooling_frequency_index_3).make_call().set_value(OPENAMBER_COOLING_FREQUENCY_TABLE_HZ[2]).perform();
+    id(cooling_frequency_index_4).make_call().set_value(OPENAMBER_COOLING_FREQUENCY_TABLE_HZ[3]).perform();
+    id(cooling_frequency_index_5).make_call().set_value(OPENAMBER_COOLING_FREQUENCY_TABLE_HZ[4]).perform();
+    id(cooling_frequency_index_6).make_call().set_value(OPENAMBER_COOLING_FREQUENCY_TABLE_HZ[5]).perform();
+    id(cooling_frequency_index_7).make_call().set_value(OPENAMBER_COOLING_FREQUENCY_TABLE_HZ[6]).perform();
+    id(cooling_frequency_index_8).make_call().set_value(OPENAMBER_COOLING_FREQUENCY_TABLE_HZ[7]).perform();
+    id(cooling_frequency_index_9).make_call().set_value(OPENAMBER_COOLING_FREQUENCY_TABLE_HZ[8]).perform();
+    id(cooling_frequency_index_10).make_call().set_value(OPENAMBER_COOLING_FREQUENCY_TABLE_HZ[9]).perform();
 }
 
 void OpenAmberComponent::CheckModbusConnectionTimeout()

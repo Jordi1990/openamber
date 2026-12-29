@@ -633,15 +633,6 @@
             format: "%.0f°C"
             args: ['x']
 
-- id: !extend dhw_temperature_threshold_max_compressor_mode
-  on_value:
-    then:
-      - lvgl.label.update:
-          id: set_dhw_winter_temp_val
-          text:
-            format: "%.0f°C"
-            args: ['x']
-
 - id: !extend dhw_backup_min_avg_rate
   on_value:
     then:
@@ -900,3 +891,155 @@
           text:
             format: "%.1f °C"
             args: ['x']
+
+# ── Settings: power curves (Vermogenscurve) ──
+- id: !extend power_curve_heat_ta_1
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_heat_ta_2
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_heat_ta_3
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_heat_ta_4
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_heat_ta_5
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_heat_hz_1
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_heat_hz_2
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_heat_hz_3
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_heat_hz_4
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_heat_hz_5
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_cool_ta_1
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_cool_ta_2
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_cool_ta_3
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_cool_ta_4
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_cool_ta_5
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_cool_hz_1
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_cool_hz_2
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_cool_hz_3
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_cool_hz_4
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_cool_hz_5
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_dhw_ta_1
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_dhw_ta_2
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_dhw_ta_3
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_dhw_ta_4
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_dhw_ta_5
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_dhw_hz_1
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_dhw_hz_2
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_dhw_hz_3
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_dhw_hz_4
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+
+- id: !extend power_curve_dhw_hz_5
+  on_value:
+    then:
+      - script.execute: update_power_curve_ui
+

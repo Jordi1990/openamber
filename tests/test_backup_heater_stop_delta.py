@@ -1,4 +1,5 @@
 """Tests for the configurable backup heater stop delta (backup_heater_stop_delta)."""
+from helpers import set_power_option
 
 
 def test_backup_heater_stop_delta_honored_above_compressor_delta(clean_system):
@@ -17,7 +18,7 @@ def test_backup_heater_stop_delta_honored_above_compressor_delta(clean_system):
     assert openamber.set_number("compressor_start_delta_heating", 2.0)
     assert openamber.set_number("compressor_stop_delta_heating", 1.0)
     assert openamber.set_number("backup_heater_stop_delta", 5.0)
-    assert openamber.set_select("heat_compressor_mode", "Beperkt")
+    assert set_power_option(openamber, "heat", "Beperkt")
     assert openamber.set_select("backup_heating_mode", "Intern verwarmingselement")
     assert openamber.set_number("backup_heater_degmin_threshold", 100.0)
 
@@ -95,7 +96,7 @@ def test_external_backup_mode_uses_compressor_delta_while_element_off(clean_syst
     assert openamber.set_number("compressor_start_delta_heating", 2.0)
     assert openamber.set_number("compressor_stop_delta_heating", 1.0)
     assert openamber.set_number("backup_heater_stop_delta", 10.0)
-    assert openamber.set_select("heat_compressor_mode", "Beperkt")
+    assert set_power_option(openamber, "heat", "Beperkt")
     assert openamber.set_select("backup_heating_mode", "Externe backup verwarming")
     # High threshold so the degmin path never turns the element on during this test
     assert openamber.set_number("backup_heater_degmin_threshold", 600.0)
