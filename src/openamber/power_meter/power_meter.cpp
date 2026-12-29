@@ -1,6 +1,8 @@
 #include "power_meter.h"
 
 #include "esphome/components/json/json_util.h"
+
+#include <ArduinoJson.h>
 #include "esphome/components/network/util.h"
 #include "esphome/core/application.h"
 #include "esphome/core/hal.h"
@@ -20,8 +22,9 @@ namespace esphome::power_meter {
 
 static const char *const TAG = "power_meter";
 
-// A Shelly.GetStatus answer is 2-4 kB; anything far beyond this is not a meter.
-static constexpr size_t MAX_RESPONSE = 32768;
+// A Shelly.GetStatus answer is 2-4 kB; anything far beyond this is not a meter. The buffer only exists
+// during a request.
+static constexpr size_t MAX_RESPONSE = 16384;
 // After this many failed requests in a row the meter's hostname is looked up again (its IP may have changed).
 static constexpr uint8_t HOST_LOOKUP_AFTER_FAILURES = 3;
 static constexpr uint32_t HOST_LOOKUP_INTERVAL_MS = 60000;
@@ -120,8 +123,34 @@ static bool parse_homewizard(JsonObjectConst root, uint8_t channel, float &power
   return channel <= 3 && read_number(root[KEYS[channel]], power);
 }
 
+// Only the power fields of an answer are kept while parsing, so a few kB of status JSON (WiFi, cloud, energy
+// counters) costs a few hundred bytes of heap instead of a full document.
+static void build_filter(MeterType type, JsonDocument &filter) {
+  switch (type) {
+    case MeterType::SHELLY_GEN1:
+      filter["total_power"] = true;
+      filter["emeters"][0]["power"] = true;
+      filter["meters"][0]["power"] = true;
+      break;
+    case MeterType::SHELLY_GEN2:
+      for (const char *key : {"total_act_power", "a_act_power", "b_act_power", "c_act_power", "act_power", "apower"})
+        filter["*"][key] = true;
+      break;
+    case MeterType::HOMEWIZARD:
+      for (const char *key : {"active_power_w", "active_power_l1_w", "active_power_l2_w", "active_power_l3_w"})
+        filter[key] = true;
+      break;
+    default:
+      break;
+  }
+}
+
 bool PowerMeterClient::parse_power(MeterType type, uint8_t channel, const char *body, size_t len, float &power) {
-  JsonDocument doc = json::parse_json(reinterpret_cast<const uint8_t *>(body), len);
+  JsonDocument filter;
+  build_filter(type, filter);
+  JsonDocument doc;
+  if (deserializeJson(doc, body, len, DeserializationOption::Filter(filter)) != DeserializationError::Ok)
+    return false;
   JsonObjectConst root = doc.as<JsonObjectConst>();
   if (root.isNull())
     return false;

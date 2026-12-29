@@ -139,3 +139,32 @@ def test_external_power_from_home_assistant(clean_system):
     openamber.advance_time(seconds=12, step_s=1)
     assert openamber.get_entity("power_usage") == pytest.approx(1500, abs=1)
     assert openamber.get_widget("set_power_source_dd")["text"] == "Extern"
+
+
+def test_channel_on_options_page_only_with_meter(meter_page):
+    openamber = meter_page
+    openamber.step(ms=1100)
+    assert openamber.get_widget("power_meter_channel_row")["hidden"] is True
+    _search_and_pair(openamber, FOUND_SHELLY_GEN2)
+    # Algemeen -> Opties
+    openamber.click("nav_home")
+    openamber.step(ms=100)
+    openamber.click("nav_settings")
+    openamber.step(ms=100)
+    openamber.click("stab_general")
+    openamber.step(ms=100)
+    openamber.click("general_stab_hardware")
+    openamber.step(ms=1100)
+    assert openamber.get_widget("power_meter_channel_row")["hidden"] is False
+    assert openamber.set_dropdown("power_meter_channel_dd", 1)
+    openamber.advance_time(seconds=12, step_s=1)
+    assert openamber.get_entity("power_meter_channel_select") == "L1 / kanaal 1"
+    assert openamber.get_entity("power_meter_power") == pytest.approx(500, abs=1)
+
+
+def test_search_keeps_found_list_on_one_screen(meter_page):
+    """The page does not scroll: at most three found meters, all visible."""
+    openamber = meter_page
+    _open_meter_page(openamber)
+    openamber.advance_time(seconds=11, step_s=1)
+    assert "3 " in openamber.get_label("power_meter_discovery_status_label")

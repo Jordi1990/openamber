@@ -5,6 +5,8 @@ title: "${t_opties}"
 styles: setting_page_style
 widgets:
   - obj:
+      # Packages add rows here (the power meter package: the channel of the meter).
+      id: set_general_hardware_rows
       width: 100%
       height: SIZE_CONTENT
       bg_opa: 0%

@@ -148,7 +148,6 @@ static void power_meter_update_page()
     // Paired meter: green check with a current reading, warning otherwise.
     bool paired = power_meter_paired();
     power_meter_set_hidden(&id(power_meter_paired_row), !paired);
-    power_meter_set_hidden(&id(power_meter_channel_row), !paired);
     if (paired)
     {
         char details[96];
@@ -186,18 +185,14 @@ static void power_meter_update_page()
         power_meter_set_label(&id(power_meter_paired_icon), icon);
         lv_obj_set_style_text_color(&id(power_meter_paired_icon), lv_color_hex(color), LV_PART_MAIN);
 
-        unsigned channel = id(power_meter_channel_select).active_index().value_or(0);
-        if (lv_dropdown_get_selected(id(power_meter_channel_dd).obj) != channel)
-            lv_dropdown_set_selected(id(power_meter_channel_dd).obj, channel);
     }
     power_meter_set_label(&id(power_meter_paired_title), paired ? oa_tr("Gekoppelde meter") : oa_tr("Nog geen meter gekoppeld"));
 
     // Found meters that are not the paired one.
-    lv_obj_t *rows[] = {&id(power_meter_found_row_0), &id(power_meter_found_row_1), &id(power_meter_found_row_2),
-                        &id(power_meter_found_row_3), &id(power_meter_found_row_4), &id(power_meter_found_row_5)};
+    lv_obj_t *rows[] = {&id(power_meter_found_row_0), &id(power_meter_found_row_1), &id(power_meter_found_row_2)};
     lv_obj_t *labels[] = {&id(power_meter_found_label_0), &id(power_meter_found_label_1),
-                          &id(power_meter_found_label_2), &id(power_meter_found_label_3),
-                          &id(power_meter_found_label_4), &id(power_meter_found_label_5)};
+                          &id(power_meter_found_label_2)};
+    static_assert(sizeof(rows) / sizeof(rows[0]) == esphome::power_meter::DISCOVERY_LIMIT, "one row per found meter");
     unsigned count = 0;
     for (size_t i = 0; i < esphome::power_meter::DISCOVERY_LIMIT; i++)
     {
@@ -222,10 +217,21 @@ static void power_meter_update_page()
     power_meter_set_label(&id(power_meter_discovery_status_label), text);
 }
 
+// Channel row on Algemeen -> Opties: only with a paired meter.
+static void power_meter_update_channel_row()
+{
+    bool paired = power_meter_paired();
+    power_meter_set_hidden(&id(power_meter_channel_row), !paired);
+    unsigned channel = id(power_meter_channel_select).active_index().value_or(0);
+    if (paired && lv_dropdown_get_selected(id(power_meter_channel_dd).obj) != channel)
+        lv_dropdown_set_selected(id(power_meter_channel_dd).obj, channel);
+}
+
 static void power_meter_update_ui()
 {
     if (!power_meter_boot_ready)
         return;
+    power_meter_update_channel_row();
     // The paired meter may have changed: rename it in the Vermogensbron dropdown.
     sensor_source_update_ui();
     if (power_meter_page_visible())
