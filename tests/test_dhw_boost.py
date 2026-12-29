@@ -3,7 +3,8 @@
 Covers:
 1. Boost starts DHW although Tw is above the restart threshold, and outside the DHW schedule.
 2. The DHW setpoint rises by dhw_boost_temperature_number while the boost is on.
-3. The compressor runs at dhw_boost_compressor_mode, never below the normal (or winter) DHW power.
+3. The compressor runs at dhw_boost_compressor_mode, never below the normal (or winter) DHW power, and silent mode
+   does not limit it.
 4. The boost ends by itself once Tw reaches the boost setpoint, when DHW is switched off, or after the maximum time.
 5. dhw_boost_backup_heater_switch switches the backup heater on as soon as the DHW pump has settled.
 """
@@ -112,6 +113,35 @@ def test_dhw_boost_compressor_power(clean_system, normal_mode, boost_mode, expec
     )
 
     openamber.set_switch("dhw_boost_switch", False)
+    openamber.set_sensor("dhw_temperature_tw_sensor", 55.0)
+    openamber.advance_time(seconds=640, step_s=20)
+
+
+def test_dhw_boost_is_not_limited_by_silent_mode(clean_system):
+    openamber = clean_system
+    _prepare(openamber, tw=40.0)
+    openamber.set_select("dhw_compressor_mode", "Verhoogd")  # mode 8
+    openamber.set_select("dhw_boost_compressor_mode", "Hoog")  # mode 9
+    openamber.set_time("silent_mode_start_time", 0, 0, 0)
+    openamber.set_time("silent_mode_end_time", 23, 59, 0)
+    openamber.set_select("silent_mode_compressor_mode", "Laag")  # mode 3
+    openamber.set_switch("silent_mode_enabled_switch", True)
+    openamber.step(ms=50)
+    assert openamber.get_entity("silent_mode_active_sensor") is True
+
+    _start_boost(openamber)
+    assert int(openamber.get_entity("compressor_control_select") or 0) == 9, "Boost power ignores silent mode"
+
+    # Boost off during the run: silent mode limits the rest of the run again.
+    # (after the DHW pump settle time, one step down per update)
+    openamber.set_switch("dhw_boost_switch", False)
+    openamber.advance_time(seconds=240, step_s=5)
+    assert int(openamber.get_entity("compressor_control_select") or 0) == 3
+
+    openamber.set_select("silent_mode_compressor_mode", "Gemiddeld")
+    openamber.set_switch("silent_mode_enabled_switch", False)
+    openamber.set_time("silent_mode_start_time", 23, 0, 0)
+    openamber.set_time("silent_mode_end_time", 7, 0, 0)
     openamber.set_sensor("dhw_temperature_tw_sensor", 55.0)
     openamber.advance_time(seconds=640, step_s=20)
 

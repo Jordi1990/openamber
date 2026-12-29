@@ -147,10 +147,11 @@ private:
     auto &dhw_mode_select = temperature_ta <= ta_threshold ? id(dhw_compressor_mode_max) : id(dhw_compressor_mode);
     int selected_dhw_compressor_mode = CompressorController::MapPowerSelectToMode(dhw_mode_select, CompressorController::PowerScale::HIGH);
     // DHW boost: its own power, never below the power DHW would run at without the boost (e.g. the winter power).
+    // A boost is an explicit request for hot water now, so silent mode does not limit it.
     if (id(dhw_boost_switch).state)
     {
       const int boost_mode = CompressorController::MapPowerSelectToMode(id(dhw_boost_compressor_mode), CompressorController::PowerScale::HIGH);
-      selected_dhw_compressor_mode = std::max(selected_dhw_compressor_mode, boost_mode);
+      return std::max(selected_dhw_compressor_mode, boost_mode);
     }
     return CompressorController::ApplySilentModeLimit(selected_dhw_compressor_mode);
   }
