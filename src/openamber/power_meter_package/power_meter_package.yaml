@@ -1,0 +1,3 @@
+# External energy meter for the devices (Shelly, HomeWizard over WiFi/Ethernet); see power_meter_common.yaml.
+packages:
+  common: !include power_meter_common.yaml

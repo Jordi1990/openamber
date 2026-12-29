@@ -330,6 +330,12 @@
       - lambda: sensor_source_update_ui();
       - script.execute: update_custom_defrost_humidity_ui
 
+# ── Settings: Vermogensbron dropdown (filled by sensor_source_ui.h) ──
+- id: !extend power_source_select
+  on_value:
+    then:
+      - lambda: sensor_source_update_ui();
+
 # ── Settings: Debietbron dropdown ──
 - id: !extend flow_source_select
   on_value:

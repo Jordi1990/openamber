@@ -1,0 +1,142 @@
+# Energiemeter page under Settings -> Connectiviteit: the paired meter with its reading and channel, and a
+# search for meters on the network (power_meter_ui.h fills it). The Vermogensbron dropdown that chooses
+# the meter is under Algemeen -> Opties (ui/sensor_source_ui.h).
+lvgl:
+  widgets:
+    - obj:
+        id: !extend page_settings
+        widgets:
+          - menu:
+              id: !extend settings_menu
+              pages:
+                - id: !extend panel_wifi
+                  widgets:
+                    - obj:
+                        id: !extend connectivity_cards
+                        widgets:
+                          - obj:
+                              id: conn_stab_power_meter
+                              styles: menu_tile_style
+                              scrollable: false
+                              pressed:
+                                styles: menu_tile_pressed_style
+                              disabled:
+                                styles: menu_tile_disabled_style
+                              on_click:
+                                - lvgl.menu.set_page:
+                                    id: settings_menu
+                                    page: panel_wifi_page_power_meter
+                                - lambda: power_meter_page_opened();
+                              widgets:
+                                - label: { text: "\U000F140B", styles: menu_tile_icon_style }
+                                - label: { id: conn_stab_power_meter_lbl, text: "${t_energiemeter}", long_mode: WRAP, styles: menu_tile_label_style }
+
+                - id: panel_wifi_page_power_meter
+                  title: "${t_energiemeter}"
+                  widgets:
+                    - label:
+                        width: 100%
+                        text: "${t_meet_het_stroomverbruik_met_een_shelly_of_homewizard}"
+                        text_font: font_text_20
+                        text_color: 0x6B7280
+                        long_mode: WRAP
+                        pad_left: 6
+                    - obj:
+                        width: 100%
+                        height: SIZE_CONTENT
+                        bg_opa: 0%
+                        border_opa: 0%
+                        pad_all: 0
+                        scrollable: false
+                        layout: { type: FLEX, flex_flow: COLUMN, pad_row: 8 }
+                        widgets:
+                          - label: { id: power_meter_paired_title, text: "${t_nog_geen_meter_gekoppeld}", text_font: font_text_20, text_color: 0x4B5563, pad_left: 6 }
+                          - obj:
+                              id: power_meter_paired_row
+                              width: 100%
+                              height: 76
+                              hidden: true
+                              bg_color: 0xFFFFFF
+                              bg_opa: 100%
+                              radius: 8
+                              border_color: 0xCBD5E1
+                              border_width: 1
+                              pad_all: 10
+                              scrollable: false
+                              widgets:
+                                - label:
+                                    id: power_meter_paired_icon
+                                    text: "\U000F05E0"
+                                    text_font: font_mdi_24
+                                    text_color: 0x16A34A
+                                    align: LEFT_MID
+                                - label:
+                                    id: power_meter_paired_label
+                                    text: ""
+                                    x: 40
+                                    width: 72%
+                                    text_font: font_text_20
+                                    text_color: 0x1F2933
+                                    align: LEFT_MID
+                                - button:
+                                    id: power_meter_unpair_button
+                                    width: 170
+                                    height: 42
+                                    align: RIGHT_MID
+                                    bg_color: 0xB91C1C
+                                    on_click:
+                                      - lambda: power_meter_unpair();
+                                    widgets:
+                                      - label: { text: "${t_ontkoppelen}", text_font: font_text_20, text_color: 0xFFFFFF, align: CENTER }
+                          # Channel of the paired meter (power_meter_channel_select).
+                          - obj:
+                              id: power_meter_channel_row
+                              styles: setting_row_style
+                              hidden: true
+                              scrollable: false
+                              widgets:
+                                - label: { text: "${t_kanaal}", text_font: font_text_24, text_color: 0x1F2933, align: TOP_LEFT }
+                                - label: { text: "${t_totaal_of_de_fase_waarop_de_warmtepomp_zit}", text_font: font_text_20, text_color: 0x6B7280, align: TOP_LEFT, y: 32 }
+                                - dropdown:
+                                    id: power_meter_channel_dd
+                                    width: 240
+                                    height: 40
+                                    align: TOP_RIGHT
+                                    y: -4
+                                    symbol: "\U000F0140"
+                                    options:
+                                      - "${t_totaal}"
+                                      - "${t_l1_kanaal_1}"
+                                      - "${t_l2_kanaal_2}"
+                                      - "${t_l3_kanaal_3}"
+                                    text_font: font_text_20
+                                    dropdown_list: { text_font: font_text_20 }
+                                    on_change:
+                                      - lambda: |-
+                                          auto index = lv_dropdown_get_selected(id(power_meter_channel_dd)->obj);
+                                          if (id(power_meter_channel_select).active_index().value_or(0) != index)
+                                            id(power_meter_channel_select).make_call().set_index(index).perform();
+                          - obj:
+                              width: 100%
+                              height: 52
+                              bg_opa: 0%
+                              border_opa: 0%
+                              pad_all: 6
+                              scrollable: false
+                              widgets:
+                                - label: { id: power_meter_discovery_status_label, text: "${t_gevonden_meters}", text_font: font_text_20, text_color: 0x4B5563, align: LEFT_MID }
+                                - button:
+                                    width: 160
+                                    height: 40
+                                    align: RIGHT_MID
+                                    bg_color: 0x1F3B68
+                                    on_click:
+                                      - button.press: power_meter_discovery_button
+                                    widgets:
+                                      - label: { text: "${t_zoeken}", text_font: font_text_20, text_color: 0xFFFFFF, align: CENTER }
+                          - !include { file: found_row.yaml, vars: { index: 0 } }
+                          - !include { file: found_row.yaml, vars: { index: 1 } }
+                          - !include { file: found_row.yaml, vars: { index: 2 } }
+                          - !include { file: found_row.yaml, vars: { index: 3 } }
+                          - !include { file: found_row.yaml, vars: { index: 4 } }
+                          - !include { file: found_row.yaml, vars: { index: 5 } }

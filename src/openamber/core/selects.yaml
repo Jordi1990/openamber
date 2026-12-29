@@ -3,6 +3,8 @@
 # only its own options.
 substitutions:
   sensor_source_package_options: []
+  # The same for power_source_select (the power meter package: "Energiemeter").
+  power_source_package_options: []
 
 select:
 - platform: template
@@ -272,6 +274,24 @@ select:
   on_value:
     then:
       - script.execute: update_outdoor_humidity_source
+
+# Source of power_usage ("Stroomverbruik", used for COP and energy): Geschat is the estimate
+# (estimated_power_usage), Extern the number external_power_usage (filled from Home Assistant). The
+# options of packages (power_source_package_options) come in between; Extern stays last.
+- platform: template
+  id: power_source_select
+  name: "Vermogensbron"
+  optimistic: true
+  options: ${ ["Geschat"] + power_source_package_options + ["Extern"] }
+  initial_option: Geschat
+  restore_value: true
+  icon: "mdi:meter-electric"
+  entity_category: config
+  web_server:
+    sorting_group_id: general_settings
+  on_value:
+    then:
+      - component.update: power_usage
 
 # Source of the water flow used for thermal power and COP. Replaces the "Flow sensor aanwezig" switch.
 - platform: template

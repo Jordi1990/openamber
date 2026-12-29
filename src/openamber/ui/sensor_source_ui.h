@@ -1,16 +1,18 @@
 #pragma once
 
-// Source dropdowns of the room temperature (Thermostaat -> Algemeen) and of the outdoor humidity of the custom
-// defrost (Defrost -> Algemeen). They show the options of room_temperature_source_select and
-// outdoor_humidity_source_select (core/selects.yaml): the first option, the options of other packages and
-// Extern last. Other packages name their own options with sensor_source_label_hook (the BLE package: its
-// paired sensors) and leave out the ones that cannot be chosen now.
+// Source dropdowns of the room temperature (Thermostaat -> Algemeen), of the outdoor humidity of the custom
+// defrost (Defrost -> Algemeen) and of the power use (Algemeen -> Opties). They show the options of
+// room_temperature_source_select, outdoor_humidity_source_select and power_source_select (core/selects.yaml):
+// the first option, the options of other packages and Extern last. Other packages name their own options with
+// sensor_source_label_hook (the BLE package: its paired sensors) or power_source_label_hook (the power meter
+// package: its paired meter) and leave out the ones that cannot be chosen now.
 
 static const char *oa_tr(const char *text);
 
 // Writes the dropdown text of `option` into `label`; false leaves the option out.
 using SensorSourceLabelHook = bool (*)(const char *option, char *label, size_t size);
 static SensorSourceLabelHook sensor_source_label_hook = nullptr;
+static SensorSourceLabelHook power_source_label_hook = nullptr;
 
 static const size_t SENSOR_SOURCE_MAX_OPTIONS = 8;
 
@@ -21,9 +23,11 @@ struct SensorSourceDropdown
 };
 static SensorSourceDropdown sensor_source_room_dropdown;
 static SensorSourceDropdown sensor_source_humidity_dropdown;
+static SensorSourceDropdown sensor_source_power_dropdown;
 
 static void sensor_source_fill_dropdown(esphome::select::Select &select, lv_obj_t *dd, const char *first,
-                                        SensorSourceDropdown &dropdown)
+                                        SensorSourceDropdown &dropdown,
+                                        SensorSourceLabelHook hook = sensor_source_label_hook)
 {
     if (dd == nullptr)
         return;
@@ -51,7 +55,7 @@ static void sensor_source_fill_dropdown(esphome::select::Select &select, lv_obj_
             continue;
         }
         char label[64];
-        if (sensor_source_label_hook != nullptr && sensor_source_label_hook(option, label, sizeof(label)))
+        if (hook != nullptr && hook(option, label, sizeof(label)))
             add(i, label);
     }
     if (external.has_value())
@@ -77,6 +81,8 @@ static void sensor_source_update_ui()
                                 oa_tr("Tr (Bedraad)"), sensor_source_room_dropdown);
     sensor_source_fill_dropdown(id(outdoor_humidity_source_select), id(set_custom_defrost_humidity_source_dd).obj,
                                 oa_tr("Geen"), sensor_source_humidity_dropdown);
+    sensor_source_fill_dropdown(id(power_source_select), id(set_power_source_dd).obj, oa_tr("Geschat"),
+                                sensor_source_power_dropdown, power_source_label_hook);
 }
 
 static void sensor_source_room_dropdown_changed()
@@ -89,4 +95,9 @@ static void sensor_source_humidity_dropdown_changed()
 {
     sensor_source_dropdown_changed(id(outdoor_humidity_source_select), id(set_custom_defrost_humidity_source_dd).obj,
                                    sensor_source_humidity_dropdown);
+}
+
+static void sensor_source_power_dropdown_changed()
+{
+    sensor_source_dropdown_changed(id(power_source_select), id(set_power_source_dd).obj, sensor_source_power_dropdown);
 }

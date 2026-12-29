@@ -8,6 +8,7 @@ packages:
  - !include openamber/ui/ui_package.yaml
  # Bluetooth runs on the ESP32-C6 co-processor (esp32_hosted).
  - !include openamber/ble/ble_package.yaml
+ - !include openamber/power_meter_package/power_meter_package.yaml
  
 network:
   priority:

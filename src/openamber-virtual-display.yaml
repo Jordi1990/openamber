@@ -88,6 +88,7 @@ packages:
   - !include openamber/ui/bindings/ui_bindings_package.yaml
   - !include openamber/ui/ui_package.yaml
   - !include openamber/mock/ble_mock.yaml
+  - !include openamber/mock/power_meter_mock.yaml
 
 test_bridge:
   port: 8888
