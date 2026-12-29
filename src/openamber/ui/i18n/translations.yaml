@@ -1346,14 +1346,6 @@
   nl: "Bij uit wordt elke koudevraag genegeerd"
   de: "Wenn aus, wird jede Kälteanforderung ignoriert"
   en: "When off, every cool demand is ignored"
-- key: t_koelen_vermogen
-  nl: "Koelen vermogen"
-  de: "Kühlleistung"
-  en: "Cooling power"
-- key: t_max_compressorvermogen_bij_koelen
-  nl: "Max compressorvermogen bij koelen"
-  de: "Max. Kompressorleistung beim Kühlen"
-  en: "Max compressor power when cooling"
 - key: t_beperkt
   nl: "Beperkt"
   de: "Begrenzt"
@@ -1446,14 +1438,6 @@
   nl: "Temperatuurdaling waarna verwarming herstart"
   de: "Temperaturabfall, nach dem die Bereitung neu startet"
   en: "Temperature drop after which heating restarts"
-- key: t_basisvermogen
-  nl: "Basisvermogen"
-  de: "Grundleistung"
-  en: "Base power"
-- key: t_compressorvermogen_in_normale_modus
-  nl: "Compressorvermogen in normale modus"
-  de: "Kompressorleistung im Normalbetrieb"
-  en: "Compressor power in normal mode"
 - key: t_tapwaterpomp_startmodus
   nl: "Tapwaterpomp startmodus"
   de: "Startmodus Warmwasserpumpe"
@@ -1514,22 +1498,6 @@
   nl: "Eindtijd"
   de: "Endzeit"
   en: "End time"
-- key: t_wintervermogen
-  nl: "Wintervermogen"
-  de: "Winterleistung"
-  en: "Winter power"
-- key: t_max_compressorvermogen_in_wintermodus
-  nl: "Max compressorvermogen in wintermodus"
-  de: "Max. Kompressorleistung im Wintermodus"
-  en: "Max compressor power in winter mode"
-- key: t_wintertemperatuurdrempel
-  nl: "Wintertemperatuurdrempel"
-  de: "Winter-Temperaturschwelle"
-  en: "Winter temperature threshold"
-- key: t_buitentemperatuur_waaronder_wintermodus
-  nl: "Buitentemperatuur waaronder wintermodus actief"
-  de: "Außentemperatur, unter der der Wintermodus aktiv ist"
-  en: "Outside temperature below which winter mode is active"
 - key: t_eebus_inschakelen
   nl: "EEBUS inschakelen"
   de: "EEBUS einschalten"
@@ -1794,14 +1762,6 @@
   nl: "Cv-aanvoertemperatuur bij extern setpoint"
   de: "Vorlauftemperatur bei externem Sollwert"
   en: "Supply temperature with external setpoint"
-- key: t_verwarmen_vermogen
-  nl: "Verwarmen vermogen"
-  de: "Heizleistung"
-  en: "Heating power"
-- key: t_max_compressorvermogen_bij_verwarmen
-  nl: "Max compressorvermogen bij verwarmen"
-  de: "Max. Kompressorleistung beim Heizen"
-  en: "Max compressor power when heating"
 - key: t_schakel_de_compressor_uit_en_laat_alleen
   nl: "Schakel de compressor uit en laat alleen het backup-element werken"
   de: "Kompressor ausschalten und nur den Heizstab arbeiten lassen"
@@ -2742,3 +2702,29 @@
 - nl: "Nog geen flowkalibratie: start die via Service > Onderhoud"
   de: "Noch keine Durchflusskalibrierung: über Service > Wartung starten"
   en: "No flow calibration yet: start it via Service > Maintenance"
+- key: t_vermogenscurve
+  nl: "Vermogenscurve"
+  de: "Leistungskurve"
+  en: "Power curve"
+- key: t_curvepunt
+  nl: "Curvepunt"
+  de: "Kurvenpunkt"
+  en: "Curve point"
+- key: t_max_frequentie
+  nl: "Max frequentie"
+  de: "Max. Frequenz"
+  en: "Max frequency"
+- key: t_buitentemperatuur_van_dit_punt
+  nl: "Buitentemperatuur van dit punt"
+  de: "Außentemperatur dieses Punkts"
+  en: "Outdoor temperature of this point"
+- key: t_hoogste_compressorfrequentie_bij_deze_bu
+  nl: "Hoogste compressorfrequentie bij deze buitentemperatuur"
+  de: "Höchste Kompressorfrequenz bei dieser Außentemperatur"
+  en: "Highest compressor frequency at this outdoor temperature"
+- nl: "Nu"
+  de: "Jetzt"
+  en: "Now"
+- nl: "Buitentemperatuur onbekend"
+  de: "Außentemperatur unbekannt"
+  en: "Outdoor temperature unknown"

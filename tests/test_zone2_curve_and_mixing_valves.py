@@ -11,7 +11,7 @@ Covers settings:
 
 import pytest
 
-from helpers import set_outside_temperature
+from helpers import set_outside_temperature, set_power_option
 
 
 def test_zone2_heating_curve_anchors_and_interpolation(clean_system):
@@ -149,7 +149,7 @@ def _start_heating_and_reach_compressor_running(openamber, demand_z1=True, deman
     openamber.set_select("thermostat_mode_select", "Extern")
     if heat_mode:
         openamber.set_select("heat_mode_select", heat_mode)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_number("compressor_start_delta_heating", 2.0)
     openamber.set_number("backup_heater_degmin_threshold", 9999.0)
 
@@ -577,7 +577,7 @@ def test_mixing_valves_open_to_max_in_cooling_mode(clean_system):
     openamber.set_climate("pid_cool_temperature_control", target_temperature=18.0)
     openamber.set_number("compressor_start_delta_cooling", 1.0)
     openamber.set_number("compressor_stop_delta_cooling", 2.0)
-    openamber.set_select("cool_compressor_mode", "Maximaal")
+    set_power_option(openamber, "cool", "Maximaal")
 
     # Initial warm water (23°C) to start cooling easily
     openamber.set_sensor("current_water_temperature_tc_sensor", 23.0)

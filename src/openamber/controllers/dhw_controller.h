@@ -139,12 +139,8 @@ private:
 
   int DetermineCompressorMode()
   {
-    float temperature_ta = id(temperature_outside_ta).state;
-    float ta_threshold = id(dhw_temperature_threshold_max_compressor_mode).state;
-    
-    auto &dhw_mode_select = temperature_ta <= ta_threshold ? id(dhw_compressor_mode_max) : id(dhw_compressor_mode);
-    int selected_dhw_compressor_mode = CompressorController::MapPowerSelectToMode(dhw_mode_select, CompressorController::PowerScale::HIGH);
-    return CompressorController::ApplySilentModeLimit(selected_dhw_compressor_mode);
+    int max_level = CompressorController::GetPowerCurveMaxLevel(CompressorController::PowerCurve::DHW);
+    return CompressorController::ApplySilentModeLimit(max_level);
   }
 
   void StopDhwPump()

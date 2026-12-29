@@ -169,9 +169,9 @@ script:
           root["h4"] = id(heat_curve_0).state;
           root["h5"] = id(heat_curve_m10).state;
 
+
           root["dt"] = id(dhw_setpoint_temperature).state;
           root["dr"] = id(dhw_restart_dhw_delta).state;
-          root["dm"] = id(dhw_temperature_threshold_max_compressor_mode).state;
 
           root["qa"] = id(pid_heat_kp).state;
           root["qb"] = id(pid_heat_ki).state;
@@ -316,6 +316,45 @@ script:
           root["om"] = id(max_supply_temperature_zone1).state;
           root["on"] = id(max_supply_temperature_zone2).state;
 
+- id: send_config_7
+  then:
+    - tiny_mqtt.publish_json:
+        topic: !lambda 'return id(analytics_topic);'
+        retain: true
+        payload: |-
+          root["ts"] = id(analytics_batch_timestamp);
+          // Power curves, point 1..5: heating Ta j / Hz k, cooling Ta l / Hz m, DHW Ta n / Hz o.
+          root["j1"] = id(power_curve_heat_ta_1).state;
+          root["j2"] = id(power_curve_heat_ta_2).state;
+          root["j3"] = id(power_curve_heat_ta_3).state;
+          root["j4"] = id(power_curve_heat_ta_4).state;
+          root["j5"] = id(power_curve_heat_ta_5).state;
+          root["k1"] = id(power_curve_heat_hz_1).state;
+          root["k2"] = id(power_curve_heat_hz_2).state;
+          root["k3"] = id(power_curve_heat_hz_3).state;
+          root["k4"] = id(power_curve_heat_hz_4).state;
+          root["k5"] = id(power_curve_heat_hz_5).state;
+          root["l1"] = id(power_curve_cool_ta_1).state;
+          root["l2"] = id(power_curve_cool_ta_2).state;
+          root["l3"] = id(power_curve_cool_ta_3).state;
+          root["l4"] = id(power_curve_cool_ta_4).state;
+          root["l5"] = id(power_curve_cool_ta_5).state;
+          root["m1"] = id(power_curve_cool_hz_1).state;
+          root["m2"] = id(power_curve_cool_hz_2).state;
+          root["m3"] = id(power_curve_cool_hz_3).state;
+          root["m4"] = id(power_curve_cool_hz_4).state;
+          root["m5"] = id(power_curve_cool_hz_5).state;
+          root["n1"] = id(power_curve_dhw_ta_1).state;
+          root["n2"] = id(power_curve_dhw_ta_2).state;
+          root["n3"] = id(power_curve_dhw_ta_3).state;
+          root["n4"] = id(power_curve_dhw_ta_4).state;
+          root["n5"] = id(power_curve_dhw_ta_5).state;
+          root["o1"] = id(power_curve_dhw_hz_1).state;
+          root["o2"] = id(power_curve_dhw_hz_2).state;
+          root["o3"] = id(power_curve_dhw_hz_3).state;
+          root["o4"] = id(power_curve_dhw_hz_4).state;
+          root["o5"] = id(power_curve_dhw_hz_5).state;
+
 - id: send_modes
   then:
     - tiny_mqtt.publish_json:
@@ -323,22 +362,6 @@ script:
         retain: true
         payload: |-
           root["ts"] = id(analytics_batch_timestamp);
-          {
-            auto idx = id(heat_compressor_mode).active_index();
-            root["mh"] = idx.has_value() ? idx.value() : -1;
-          }
-          {
-            auto idx = id(cool_compressor_mode).active_index();
-            root["mc"] = idx.has_value() ? idx.value() : -1;
-          }
-          {
-            auto idx = id(dhw_compressor_mode).active_index();
-            root["md"] = idx.has_value() ? idx.value() : -1;
-          }
-          {
-            auto idx = id(dhw_compressor_mode_max).active_index();
-            root["mx"] = idx.has_value() ? idx.value() : -1;
-          }
           {
             auto idx = id(silent_mode_compressor_mode).active_index();
             root["mm"] = idx.has_value() ? idx.value() : -1;
@@ -656,6 +679,8 @@ script:
     - script.execute: send_config_5
     - delay: 150ms
     - script.execute: send_config_6
+    - delay: 150ms
+    - script.execute: send_config_7
     - delay: 150ms
     - script.execute: send_modes
     - delay: 150ms

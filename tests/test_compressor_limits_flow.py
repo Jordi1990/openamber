@@ -1,14 +1,16 @@
-"""Automated tests for compressor mode limiting settings across DHW, DHW Winter, Heating, and Cooling.
-Covers:
-1. DHW base compressor modes (Beperkt..Maximaal -> modes 4..10)
-2. DHW winter compressor modes (Gemiddeld..Maximaal -> modes 7..10 when Ta <= threshold)
-3. DHW winter temperature threshold crossing and threshold adjustment
-4. Space Heating compressor mode limits & soft-start capping
-5. Space Cooling compressor mode limits (Beperkt..Maximaal -> modes 1..7)
-6. Dynamic mode limit adjustments during active operation
+"""Automated tests for compressor level limits from the power curves (max frequency per outdoor temperature)
+across DHW, Heating, and Cooling. The curves are set to the frequencies of the former power options
+("Beperkt".."Maximaal"), so each test checks the same level as before:
+1. DHW flat curve (Beperkt..Maximaal -> levels 4..10)
+2. DHW curve with a higher frequency below 5 °C (former winter power, levels 7..10 when Ta <= 5 °C)
+3. Ta crossing the step in the DHW curve, and moving the step
+4. Space Heating level limits & soft-start capping
+5. Space Cooling level limits (Beperkt..Maximaal -> levels 1..7)
 """
 
 import pytest
+from helpers import set_dhw_winter_curve
+from helpers import set_power_option
 
 
 @pytest.mark.parametrize("mode_name,expected_mode_index", [
@@ -26,8 +28,7 @@ def test_dhw_base_compressor_modes(clean_system, mode_name, expected_mode_index)
     """
     openamber = clean_system
 
-    openamber.set_select("dhw_compressor_mode", mode_name)
-    openamber.set_number("dhw_temperature_threshold_max_compressor_mode", 5.0)
+    set_power_option(openamber, "dhw", mode_name)
     openamber.set_sensor("temperature_outside_ta", 10.0)  # Ta > threshold -> base mode active
     openamber.set_sensor("dhw_temperature_tw_sensor", 38.0)
     openamber.step(ms=50)
@@ -58,9 +59,7 @@ def test_dhw_winter_compressor_modes(clean_system, winter_mode_name, expected_mo
     """
     openamber = clean_system
 
-    openamber.set_number("dhw_temperature_threshold_max_compressor_mode", 5.0)
-    openamber.set_select("dhw_compressor_mode", "Beperkt")  # Base mode would be 4
-    openamber.set_select("dhw_compressor_mode_max", winter_mode_name)
+    set_dhw_winter_curve(openamber, "Beperkt", winter_mode_name, 5.0)  # Above 5 °C the curve gives 4
     openamber.set_sensor("temperature_outside_ta", 2.0)  # Ta (2.0°C) <= threshold (5.0°C) -> winter mode active
     openamber.set_sensor("dhw_temperature_tw_sensor", 38.0)
     openamber.step(ms=50)
@@ -90,9 +89,7 @@ def test_dhw_winter_temperature_threshold_crossing_and_adjustment(clean_system):
     """
     openamber = clean_system
 
-    openamber.set_number("dhw_temperature_threshold_max_compressor_mode", 5.0)
-    openamber.set_select("dhw_compressor_mode", "Beperkt")  # mode 4
-    openamber.set_select("dhw_compressor_mode_max", "Maximaal")  # mode 10
+    set_dhw_winter_curve(openamber, "Beperkt", "Maximaal", 5.0)  # mode 10 up to 5 °C, mode 4 above it
     openamber.set_sensor("temperature_outside_ta", 10.0)  # Base mode initially
     openamber.set_sensor("dhw_temperature_tw_sensor", 38.0)
     openamber.step(ms=50)
@@ -121,15 +118,13 @@ def test_dhw_winter_temperature_threshold_crossing_and_adjustment(clean_system):
     # Reverted to base mode 4
     assert int(openamber.get_entity("compressor_control_select") or 0) == 4
 
-    # 4. User changes winter threshold to 12.0°C
-    openamber.set_number("dhw_temperature_threshold_max_compressor_mode", 12.0)
+    # 4. The step in the curve moves to 12.0°C
+    set_dhw_winter_curve(openamber, "Beperkt", "Maximaal", 12.0)
     # Now 8.0°C <= 12.0°C -> Ramps back up to mode 10 (6 * 300s)
     openamber.advance_time(seconds=1850, step_s=30)
     openamber.step(ms=50)
 
     assert int(openamber.get_entity("compressor_control_select") or 0) == 10
-    openamber.set_number("dhw_temperature_threshold_max_compressor_mode", 5.0)
-    openamber.step(ms=50)
 
 
 def test_heating_compressor_softstart_capping(clean_system):
@@ -144,7 +139,7 @@ def test_heating_compressor_softstart_capping(clean_system):
     openamber.set_select("heat_mode_select", "Extern setpoint")
     openamber.set_number("manual_setpoint", 35.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
-    openamber.set_select("heat_compressor_mode", "Beperkt")  # Max mode = 4
+    set_power_option(openamber, "heat", "Beperkt")  # Max mode = 4
     openamber.set_switch("heat_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 20.0)  # delta = 15°C (> 10°C -> wants mode 5)
     openamber.set_sensor("heat_cool_temperature_tc", 20.0)
@@ -181,7 +176,7 @@ def test_heating_compressor_mode_limits(clean_system, limit_setting, max_expecte
     openamber.set_number("manual_setpoint", 40.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=40.0)
     openamber.set_number("backup_heater_degmin_threshold", 999.0)
-    openamber.set_select("heat_compressor_mode", limit_setting)
+    set_power_option(openamber, "heat", limit_setting)
     openamber.set_switch("heat_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 25.0)  # High demand
     openamber.set_sensor("heat_cool_temperature_tc", 25.0)
@@ -228,7 +223,7 @@ def test_cooling_compressor_mode_limits(clean_system, limit_setting, max_expecte
     openamber.set_select("cool_mode_select", "Intern setpoint")
     openamber.set_number("cooling_setpoint_number", 18.0)
     openamber.set_climate("pid_cool_temperature_control", target_temperature=18.0)
-    openamber.set_select("cool_compressor_mode", limit_setting)
+    set_power_option(openamber, "cool", limit_setting)
     openamber.set_switch("cool_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 28.0)  # 28°C > 18°C -> cooling demand
     openamber.set_sensor("heat_cool_temperature_tc", 28.0)
@@ -260,15 +255,13 @@ def test_cooling_compressor_mode_limits(clean_system, limit_setting, max_expecte
 def test_dhw_winter_temperature_threshold_exact_boundary(clean_system):
     """
     Boundary Condition Test:
-    Verify that when Ta equals exactly dhw_temperature_threshold_max_compressor_mode (<= condition),
-    winter mode (dhw_compressor_mode_max) is active.
+    Verify that when Ta equals exactly the Ta of the curve point with the winter frequency, that frequency
+    (level 10) applies.
     """
     openamber = clean_system
 
     threshold = 5.0
-    assert openamber.set_number("dhw_temperature_threshold_max_compressor_mode", threshold)
-    assert openamber.set_select("dhw_compressor_mode", "Beperkt")  # mode 4
-    assert openamber.set_select("dhw_compressor_mode_max", "Maximaal")  # mode 10
+    assert set_dhw_winter_curve(openamber, "Beperkt", "Maximaal", threshold)  # mode 10 up to the threshold, 4 above
     # Set Ta EXACTLY at threshold
     assert openamber.set_sensor("temperature_outside_ta", threshold)
     assert openamber.set_sensor("dhw_temperature_tw_sensor", 38.0)

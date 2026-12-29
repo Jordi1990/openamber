@@ -1,4 +1,13 @@
 globals:
+  # Power curve shown on the shared Vermogenscurve page (0 heating, 1 cooling, 2 DHW) and the point being edited.
+  - id: power_curve_ui_curve
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: power_curve_ui_point
+    type: int
+    restore_value: no
+    initial_value: '0'
   - id: is_idled
     type: bool
   # Screen-off timeout in ms, driven by display_screen_timeout_select.

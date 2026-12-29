@@ -69,8 +69,8 @@ eebus:
 
   read_power_estimate: |-
     int model_id = id(model_identification_1).has_state() ? (int)id(model_identification_1).state : 150;
-    // Compressor mode 4..10 from the heating power select; defaults to the highest mode (10) without a state.
-    int compressor_mode = CompressorController::MapPowerSelectToMode(*id(heat_compressor_mode), CompressorController::PowerScale::HIGH);
+    // Highest compressor level the heating power curve allows at the current outdoor temperature.
+    int compressor_mode = CompressorController::GetPowerCurveMaxLevel(CompressorController::PowerCurve::HEATING);
     if (compressor_mode < 0) compressor_mode = 0;
     if (compressor_mode > 10) compressor_mode = 10;
 

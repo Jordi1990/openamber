@@ -1,0 +1,506 @@
+# Power curves: maximum compressor frequency per outdoor temperature for heating, cooling and DHW
+# (CompressorController::GetPowerCurveMaxLevel). Each curve has 5 points of buitentemperatuur (Ta) and maximum
+# frequency (Hz). The points may be entered in any order; between points the frequency is interpolated linearly,
+# outside the first and last point it stays flat. The frequency becomes the highest compressor level whose
+# frequency in the outdoor unit's table stays within it. The outdoor unit's own limit per Ta band and silent
+# mode still apply on top of the curve.
+#
+# They replace the power selects (Verwarmen/Koelen vermogen, Tapwater basis-/wintervermogen): the first boot
+# with the curves fills them from those selects once (power_curve_migrated).
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            if (!id(power_curve_migrated)) {
+              CompressorController::MigratePowerSelectsToCurves();
+              id(power_curve_migrated) = true;
+            }
+
+globals:
+  - id: power_curve_migrated
+    type: bool
+    restore_value: yes
+    initial_value: 'false'
+
+number:
+- platform: template
+  id: power_curve_heat_ta_1
+  name: "Vermogenscurve verwarmen punt 1 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: -10
+  entity_category: config
+  web_server:
+    sorting_group_id: heating_settings
+
+- platform: template
+  id: power_curve_heat_hz_1
+  name: "Vermogenscurve verwarmen punt 1 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 90
+  step: 1
+  mode: box
+  initial_value: 90
+  entity_category: config
+  web_server:
+    sorting_group_id: heating_settings
+
+- platform: template
+  id: power_curve_heat_ta_2
+  name: "Vermogenscurve verwarmen punt 2 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 0
+  entity_category: config
+  web_server:
+    sorting_group_id: heating_settings
+
+- platform: template
+  id: power_curve_heat_hz_2
+  name: "Vermogenscurve verwarmen punt 2 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 90
+  step: 1
+  mode: box
+  initial_value: 90
+  entity_category: config
+  web_server:
+    sorting_group_id: heating_settings
+
+- platform: template
+  id: power_curve_heat_ta_3
+  name: "Vermogenscurve verwarmen punt 3 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 7
+  entity_category: config
+  web_server:
+    sorting_group_id: heating_settings
+
+- platform: template
+  id: power_curve_heat_hz_3
+  name: "Vermogenscurve verwarmen punt 3 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 90
+  step: 1
+  mode: box
+  initial_value: 90
+  entity_category: config
+  web_server:
+    sorting_group_id: heating_settings
+
+- platform: template
+  id: power_curve_heat_ta_4
+  name: "Vermogenscurve verwarmen punt 4 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 12
+  entity_category: config
+  web_server:
+    sorting_group_id: heating_settings
+
+- platform: template
+  id: power_curve_heat_hz_4
+  name: "Vermogenscurve verwarmen punt 4 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 90
+  step: 1
+  mode: box
+  initial_value: 90
+  entity_category: config
+  web_server:
+    sorting_group_id: heating_settings
+
+- platform: template
+  id: power_curve_heat_ta_5
+  name: "Vermogenscurve verwarmen punt 5 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 18
+  entity_category: config
+  web_server:
+    sorting_group_id: heating_settings
+
+- platform: template
+  id: power_curve_heat_hz_5
+  name: "Vermogenscurve verwarmen punt 5 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 90
+  step: 1
+  mode: box
+  initial_value: 90
+  entity_category: config
+  web_server:
+    sorting_group_id: heating_settings
+
+- platform: template
+  id: power_curve_cool_ta_1
+  name: "Vermogenscurve koelen punt 1 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 20
+  entity_category: config
+  web_server:
+    sorting_group_id: cooling_settings
+
+- platform: template
+  id: power_curve_cool_hz_1
+  name: "Vermogenscurve koelen punt 1 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 82
+  step: 1
+  mode: box
+  initial_value: 55
+  entity_category: config
+  web_server:
+    sorting_group_id: cooling_settings
+
+- platform: template
+  id: power_curve_cool_ta_2
+  name: "Vermogenscurve koelen punt 2 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 25
+  entity_category: config
+  web_server:
+    sorting_group_id: cooling_settings
+
+- platform: template
+  id: power_curve_cool_hz_2
+  name: "Vermogenscurve koelen punt 2 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 82
+  step: 1
+  mode: box
+  initial_value: 55
+  entity_category: config
+  web_server:
+    sorting_group_id: cooling_settings
+
+- platform: template
+  id: power_curve_cool_ta_3
+  name: "Vermogenscurve koelen punt 3 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 30
+  entity_category: config
+  web_server:
+    sorting_group_id: cooling_settings
+
+- platform: template
+  id: power_curve_cool_hz_3
+  name: "Vermogenscurve koelen punt 3 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 82
+  step: 1
+  mode: box
+  initial_value: 55
+  entity_category: config
+  web_server:
+    sorting_group_id: cooling_settings
+
+- platform: template
+  id: power_curve_cool_ta_4
+  name: "Vermogenscurve koelen punt 4 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 35
+  entity_category: config
+  web_server:
+    sorting_group_id: cooling_settings
+
+- platform: template
+  id: power_curve_cool_hz_4
+  name: "Vermogenscurve koelen punt 4 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 82
+  step: 1
+  mode: box
+  initial_value: 55
+  entity_category: config
+  web_server:
+    sorting_group_id: cooling_settings
+
+- platform: template
+  id: power_curve_cool_ta_5
+  name: "Vermogenscurve koelen punt 5 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 40
+  entity_category: config
+  web_server:
+    sorting_group_id: cooling_settings
+
+- platform: template
+  id: power_curve_cool_hz_5
+  name: "Vermogenscurve koelen punt 5 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 82
+  step: 1
+  mode: box
+  initial_value: 55
+  entity_category: config
+  web_server:
+    sorting_group_id: cooling_settings
+
+- platform: template
+  id: power_curve_dhw_ta_1
+  name: "Vermogenscurve tapwater punt 1 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: -10
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: power_curve_dhw_hz_1
+  name: "Vermogenscurve tapwater punt 1 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 90
+  step: 1
+  mode: box
+  initial_value: 72
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: power_curve_dhw_ta_2
+  name: "Vermogenscurve tapwater punt 2 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 0
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: power_curve_dhw_hz_2
+  name: "Vermogenscurve tapwater punt 2 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 90
+  step: 1
+  mode: box
+  initial_value: 72
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: power_curve_dhw_ta_3
+  name: "Vermogenscurve tapwater punt 3 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 5
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: power_curve_dhw_hz_3
+  name: "Vermogenscurve tapwater punt 3 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 90
+  step: 1
+  mode: box
+  initial_value: 72
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: power_curve_dhw_ta_4
+  name: "Vermogenscurve tapwater punt 4 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 6
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: power_curve_dhw_hz_4
+  name: "Vermogenscurve tapwater punt 4 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 90
+  step: 1
+  mode: box
+  initial_value: 43
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: power_curve_dhw_ta_5
+  name: "Vermogenscurve tapwater punt 5 buitentemperatuur"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -25
+  max_value: 50
+  step: 1
+  mode: box
+  initial_value: 15
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: power_curve_dhw_hz_5
+  name: "Vermogenscurve tapwater punt 5 max frequentie"
+  optimistic: True
+  restore_value: True
+  unit_of_measurement: "Hz"
+  device_class: "frequency"
+  min_value: 20
+  max_value: 90
+  step: 1
+  mode: box
+  initial_value: 43
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings

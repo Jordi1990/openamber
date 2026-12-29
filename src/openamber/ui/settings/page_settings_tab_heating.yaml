@@ -71,6 +71,24 @@ widgets:
               - label: { id: heating_stab_stooklijn_z2_lbl, text: "${t_stooklijn_zone_2}", long_mode: WRAP, styles: menu_tile_label_style }
 
         - obj:
+            id: heating_stab_power_curve
+            styles: menu_tile_style
+            scrollable: false
+            pressed:
+              styles: menu_tile_pressed_style
+            disabled:
+              styles: menu_tile_disabled_style
+            on_click:
+              - lambda: 'id(power_curve_ui_curve) = 0;'
+              - lvgl.menu.set_page:
+                  id: settings_menu
+                  page: panel_power_curve
+              - script.execute: update_power_curve_ui
+            widgets:
+              - label: { text: "\U000F04C5", styles: menu_tile_icon_style }
+              - label: { id: heating_stab_power_curve_lbl, text: "${t_vermogenscurve}", long_mode: WRAP, styles: menu_tile_label_style }
+
+        - obj:
             id: heating_stab_start_stop
             styles: menu_tile_style
             scrollable: false

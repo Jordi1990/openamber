@@ -10,6 +10,7 @@ Covers:
 """
 
 import pytest
+from helpers import set_power_option
 
 
 def test_error_active_safety_check_stops_compressor(clean_system):
@@ -26,7 +27,7 @@ def test_error_active_safety_check_stops_compressor(clean_system):
     openamber.set_select("heat_mode_select", "Extern setpoint")
     openamber.set_number("manual_setpoint", 35.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_switch("heat_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 28.0)
     openamber.set_sensor("heat_cool_temperature_tc", 28.0)
@@ -71,7 +72,7 @@ def test_hydraulic_excessive_delta_t_safety_check_stops_compressor(clean_system)
     openamber.set_select("heat_mode_select", "Extern setpoint")
     openamber.set_number("manual_setpoint", 35.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_switch("heat_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 28.0)
     openamber.set_sensor("heat_cool_temperature_tc", 28.0)
@@ -124,7 +125,7 @@ def _start_heating_with_compressor(openamber):
     openamber.set_select("heat_mode_select", "Extern setpoint")
     openamber.set_number("manual_setpoint", 35.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_switch("heat_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 28.0)
     openamber.set_sensor("heat_cool_temperature_tc", 28.0)
@@ -234,7 +235,7 @@ def test_flow_switch_missing_pump_safety_delay_stops_compressor(clean_system):
     openamber.set_select("heat_mode_select", "Extern setpoint")
     openamber.set_number("manual_setpoint", 35.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_switch("heat_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 28.0)
     openamber.set_sensor("heat_cool_temperature_tc", 28.0)

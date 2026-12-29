@@ -14,6 +14,7 @@ Covers settings:
 """
 
 import pytest
+from helpers import set_power_option
 
 
 def test_sg_ready_heating_and_dhw_boost(clean_system):
@@ -172,7 +173,7 @@ def test_sg_ready_max_boost_triggers_backup_heater_during_heating(clean_system):
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
     openamber.set_number("compressor_start_delta_heating", 2.0)
     openamber.set_number("compressor_stop_delta_heating", 2.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_select("backup_heating_mode", "Intern verwarmingselement")
     openamber.set_select("sg_ready_mode_select", "Normaal")
     openamber.set_sensor("current_water_temperature_tc_sensor", 28.0)

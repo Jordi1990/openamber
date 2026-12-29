@@ -1,0 +1,85 @@
+- label: { id: power_curve_point_title, text: "--", text_color: 0x1F2933, text_font: font_text_24, x: 6 }
+
+- obj:
+    styles: setting_row_style
+    widgets:
+      - label: { text: "${t_buitentemperatuur}", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
+      - label: { text: "${t_buitentemperatuur_van_dit_punt}", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
+      - obj:
+          width: SIZE_CONTENT
+          height: SIZE_CONTENT
+          align: TOP_RIGHT
+          bg_opa: 0%
+          border_opa: 0%
+          pad_all: 0
+          layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, pad_column: 8 }
+          widgets:
+            - obj:
+                id: power_curve_point_ta_dec
+                styles: setting_step_btn_style
+                pressed:
+                  styles: setting_step_btn_pressed_style
+                scrollable: false
+                on_click:
+                  - script.execute:
+                      id: power_curve_ui_step
+                      ta: true
+                      up: false
+                widgets:
+                  - label: { text: "\U000F0374", styles: setting_step_icon_style }
+            - label: { id: power_curve_point_ta_val, text: "--°C", text_color: 0x1F2933, text_font: font_text_24 }
+            - obj:
+                id: power_curve_point_ta_inc
+                styles: setting_step_btn_style
+                pressed:
+                  styles: setting_step_btn_pressed_style
+                scrollable: false
+                on_click:
+                  - script.execute:
+                      id: power_curve_ui_step
+                      ta: true
+                      up: true
+                widgets:
+                  - label: { text: "\U000F0415", styles: setting_step_icon_style }
+
+- obj:
+    styles: setting_row_style
+    widgets:
+      - label: { text: "${t_max_frequentie}", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
+      - label: { text: "${t_hoogste_compressorfrequentie_bij_deze_bu}", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
+      - obj:
+          width: SIZE_CONTENT
+          height: SIZE_CONTENT
+          align: TOP_RIGHT
+          bg_opa: 0%
+          border_opa: 0%
+          pad_all: 0
+          layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, pad_column: 8 }
+          widgets:
+            - obj:
+                id: power_curve_point_hz_dec
+                styles: setting_step_btn_style
+                pressed:
+                  styles: setting_step_btn_pressed_style
+                scrollable: false
+                on_click:
+                  - script.execute:
+                      id: power_curve_ui_step
+                      ta: false
+                      up: false
+                widgets:
+                  - label: { text: "\U000F0374", styles: setting_step_icon_style }
+            - label: { id: power_curve_point_hz_val, text: "-- Hz", text_color: 0x1F2933, text_font: font_text_24 }
+            - obj:
+                id: power_curve_point_hz_inc
+                styles: setting_step_btn_style
+                pressed:
+                  styles: setting_step_btn_pressed_style
+                scrollable: false
+                on_click:
+                  - script.execute:
+                      id: power_curve_ui_step
+                      ta: false
+                      up: true
+                widgets:
+                  - label: { text: "\U000F0415", styles: setting_step_icon_style }

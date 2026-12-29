@@ -108,7 +108,7 @@ def start_space_heating(openamber, tc=28.0, target=35.0, use_curve=False):
         openamber.set_select("heat_mode_select", "Extern setpoint")
         openamber.set_number("manual_setpoint", target)
         openamber.set_climate("pid_heat_temperature_control", target_temperature=target)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_number("compressor_start_delta_heating", 2.0)
     openamber.set_number("backup_heater_degmin_threshold", 9999.0)
     openamber.set_sensor("heat_cool_temperature_tc", tc)
@@ -243,3 +243,55 @@ class FlowMonitor:
                 return False
             self.advance(step, step=step)
             waited += step
+
+
+# Power curves (maximum compressor frequency per outdoor temperature) and the frequency tables OpenAmber writes.
+HEATING_TABLE_HZ = [20, 28, 36, 43, 55, 63, 72, 79, 85, 90]
+COOLING_TABLE_HZ = [20, 26, 30, 36, 43, 48, 55, 69, 74, 82]
+POWER_CURVE_DEFAULT_TA = {
+    "heat": [-10, 0, 7, 12, 18],
+    "cool": [20, 25, 30, 35, 40],
+    "dhw": [-10, 0, 5, 6, 15],
+}
+# The options of the former power selects ("Beperkt" .. "Maximaal"): heating and DHW levels 4..10, cooling 1..7.
+POWER_OPTIONS = ["Beperkt", "Zeer laag", "Laag", "Gemiddeld", "Verhoogd", "Hoog", "Maximaal"]
+# The former DHW winter power select: levels 7..10.
+DHW_WINTER_OPTIONS = ["Gemiddeld", "Verhoogd", "Hoog", "Maximaal"]
+
+
+def level_hz(curve, level):
+    """Frequency of a compressor level in the table the curve uses (cooling table for cooling)."""
+    table = COOLING_TABLE_HZ if curve == "cool" else HEATING_TABLE_HZ
+    return table[level - 1]
+
+
+def power_option_hz(curve, option):
+    """Frequency that gives the same maximum level as an option of the former power selects."""
+    index = POWER_OPTIONS.index(option)
+    return level_hz(curve, index + 1 if curve == "cool" else index + 4)
+
+
+def set_power_curve(openamber, curve, hz, ta=None):
+    """Set the 5 points of a power curve ("heat", "cool" or "dhw"). hz is one value (flat curve) or 5 values;
+    ta defaults to the default Ta points of the curve."""
+    hz_values = hz if isinstance(hz, (list, tuple)) else [hz] * 5
+    ta_values = ta if ta is not None else POWER_CURVE_DEFAULT_TA[curve]
+    ok = True
+    for i in range(5):
+        ok &= openamber.set_number(f"power_curve_{curve}_ta_{i + 1}", float(ta_values[i]))
+        ok &= openamber.set_number(f"power_curve_{curve}_hz_{i + 1}", float(hz_values[i]))
+    return ok
+
+
+def set_power_option(openamber, curve, option):
+    """Flat power curve at the level a former power select option ("Beperkt" .. "Maximaal") gave."""
+    return set_power_curve(openamber, curve, power_option_hz(curve, option))
+
+
+def set_dhw_winter_curve(openamber, base_option, winter_option, threshold=5.0):
+    """DHW curve as the boot migration makes it from the former base/winter power and winter threshold:
+    winter power up to the threshold, base power from 1 °C above it."""
+    base_hz = power_option_hz("dhw", base_option)
+    winter_hz = level_hz("dhw", DHW_WINTER_OPTIONS.index(winter_option) + 7)
+    ta = [max(threshold - 15, -25), threshold - 5, threshold, threshold + 1, threshold + 10]
+    return set_power_curve(openamber, "dhw", [winter_hz, winter_hz, winter_hz, base_hz, base_hz], ta)

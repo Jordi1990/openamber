@@ -69,7 +69,7 @@ widgets:
               - label: { id: dhw_stab_legionella_lbl, text: "${t_legionella}", long_mode: WRAP, styles: menu_tile_label_style }
 
         - obj:
-            id: dhw_stab_winter
+            id: dhw_stab_power_curve
             styles: menu_tile_style
             scrollable: false
             pressed:
@@ -77,12 +77,14 @@ widgets:
             disabled:
               styles: menu_tile_disabled_style
             on_click:
+              - lambda: 'id(power_curve_ui_curve) = 2;'
               - lvgl.menu.set_page:
                   id: settings_menu
-                  page: panel_dhw_page_winter
+                  page: panel_power_curve
+              - script.execute: update_power_curve_ui
             widgets:
-              - label: { text: "\U000F1A71", styles: menu_tile_icon_style }
-              - label: { id: dhw_stab_winter_lbl, text: "Winter", long_mode: WRAP, styles: menu_tile_label_style }
+              - label: { text: "\U000F04C5", styles: menu_tile_icon_style }
+              - label: { id: dhw_stab_power_curve_lbl, text: "${t_vermogenscurve}", long_mode: WRAP, styles: menu_tile_label_style }
 
         - obj:
             id: dhw_stab_ontdooien

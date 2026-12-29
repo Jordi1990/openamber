@@ -6,7 +6,7 @@ import tempfile
 import time
 import pytest
 from openamber_client import OpenAmberClient
-from helpers import advance_until_state, set_outside_temperature
+from helpers import advance_until_state, set_dhw_winter_curve, set_outside_temperature, set_power_option
 
 # The simulator's test bridge port. Set OPENAMBER_TEST_PORT to run the suites of several checkouts at
 # the same time: with the same port they would all talk to whichever simulator got the port first.
@@ -197,12 +197,12 @@ def clean_system(openamber):
     openamber.set_number("max_supply_temperature_zone2", 50.0)
     openamber.set_number("cooling_setpoint_number", 18.0)
     openamber.set_select("sg_ready_mode_select", "Normaal")
-    openamber.set_select("dhw_compressor_mode", "Maximaal")
-    openamber.set_select("heat_compressor_mode", "Maximaal")
-    openamber.set_select("cool_compressor_mode", "Maximaal")
+    # DHW as the former defaults: base power Maximaal, winter power Gemiddeld up to 5 °C.
+    set_dhw_winter_curve(openamber, "Maximaal", "Gemiddeld", 5.0)
+    set_power_option(openamber, "heat", "Maximaal")
+    set_power_option(openamber, "cool", "Maximaal")
     openamber.set_select("dhw_pump_start_mode_select", "Samen met compressor")
     openamber.set_switch("pump_p0_pid_enabled", False)
-    openamber.set_number("dhw_temperature_threshold_max_compressor_mode", 5.0)
     openamber.set_number("pump_speed_heating_number", 100.0)
     openamber.set_number("pump_speed_cooling_number", 100.0)
     openamber.set_number("pump_speed_dhw_number", 100.0)

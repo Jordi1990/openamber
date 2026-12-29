@@ -17,6 +17,7 @@ packages:
   - !include climates.yaml
   - !include scripts.yaml
   - !include numbers.yaml
+  - !include power_curve.yaml
   - !include switches.yaml
   - !include selects.yaml
   - !include sensors.yaml

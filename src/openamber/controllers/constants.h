@@ -147,6 +147,18 @@ static const float DISCHARGE_LIMIT_RELEASE_TD_MARGIN_C = 8.0f;
 static const uint32_t DISCHARGE_LIMIT_STEP_DOWN_INTERVAL_S = 60;
 static const int DISCHARGE_LIMIT_MIN_MODE = 1;
 
+// Frequency tables OpenAmber writes to the outdoor unit (levels 1..10, heating 3012-3021, cooling 3001-3010).
+// Also used to turn a power curve frequency into a level while the table has not been read back yet.
+static const float OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[10] = {20.0f, 28.0f, 36.0f, 43.0f, 55.0f, 63.0f, 72.0f, 79.0f, 85.0f, 90.0f};
+static const float OPENAMBER_COOLING_FREQUENCY_TABLE_HZ[10] = {20.0f, 26.0f, 30.0f, 36.0f, 43.0f, 48.0f, 55.0f, 69.0f, 74.0f, 82.0f};
+
+// Power curve: maximum compressor frequency per outdoor temperature, one curve each for heating, cooling and DHW,
+// POWER_CURVE_POINTS points of (Ta, Hz). Between points the frequency is interpolated linearly, outside the first
+// and last point it stays flat. The curve value is recalculated only after Ta moved this far from the Ta it was
+// last calculated for, so the limit does not go up and down with small Ta changes.
+static const int POWER_CURVE_POINTS = 5;
+static const float POWER_CURVE_TA_HYSTERESIS_C = 1.0f;
+
 // Silent mode power option used when the select has no state yet ("Gemiddeld").
 static const int SILENT_MODE_DEFAULT_OPTION_INDEX = 3;
 

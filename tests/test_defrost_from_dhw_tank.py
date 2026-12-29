@@ -13,7 +13,7 @@ import os
 import pytest
 import yaml
 
-from helpers import advance_until_state
+from helpers import advance_until_state, set_power_option
 from test_entity_schema_sync import ESPHomeYamlLoader
 
 CORE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "openamber", "core")
@@ -44,7 +44,7 @@ def _start_heating(openamber, tank_temperature=50.0):
     openamber.set_select("heat_mode_select", "Extern setpoint")
     openamber.set_number("manual_setpoint", 35.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_switch("heat_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 28.0)
     openamber.set_sensor("heat_cool_temperature_tc", 28.0)

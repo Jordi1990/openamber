@@ -5,13 +5,13 @@ controller takes over the running compressor; its minimum on time counts from th
 DHW demand ends with heat demand, heating takes the compressor back the same way.
 """
 
-from helpers import FlowMonitor, advance_until_state, start_space_heating
+from helpers import FlowMonitor, advance_until_state, start_space_heating, set_power_option
 
 
 def test_hot_switch_keeps_compressor_running(clean_system):
     openamber = clean_system
     openamber.set_sensor("dhw_temperature_tw_sensor", 51.0)
-    openamber.set_select("dhw_compressor_mode", "Maximaal")
+    set_power_option(openamber, "dhw", "Maximaal")
     openamber.set_switch("pump_p1_enabled", True)
     start_space_heating(openamber)
     assert openamber.get_entity("pump_p1_relay_switch") is True

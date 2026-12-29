@@ -5,7 +5,7 @@ compressor recovery boost mode (+3 steps), and low ambient backup heater boost.
 
 import pytest
 
-from helpers import set_outside_temperature, start_space_heating
+from helpers import set_outside_temperature, start_space_heating, set_power_option
 
 
 def test_heat_defrost_recovery_boost_and_settle_time(clean_system):
@@ -29,7 +29,7 @@ def test_heat_defrost_recovery_boost_and_settle_time(clean_system):
     openamber.set_select("heat_mode_select", "Extern setpoint")
     openamber.set_number("manual_setpoint", 35.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_switch("heat_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 28.0)
     openamber.set_sensor("heat_cool_temperature_tc", 28.0)
@@ -106,7 +106,7 @@ def test_heat_defrost_no_recovery_boost_when_near_target(clean_system):
     openamber.set_select("heat_mode_select", "Extern setpoint")
     openamber.set_number("manual_setpoint", 35.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_switch("heat_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 30.0)
     openamber.set_sensor("heat_cool_temperature_tc", 30.0)
@@ -218,7 +218,7 @@ def test_heat_defrost_pump_p1_interruption_and_restart(clean_system):
     openamber.set_select("heat_mode_select", "Extern setpoint")
     openamber.set_number("manual_setpoint", 35.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_switch("pump_p1_enabled", True)
     openamber.set_switch("heat_demand_switch", True)
     openamber.set_sensor("current_water_temperature_tc_sensor", 28.0)
@@ -265,7 +265,7 @@ def test_defrost_pump_p0_pid_defrost_pwm(clean_system):
     openamber.set_select("heat_mode_select", "Extern setpoint")
     openamber.set_number("manual_setpoint", 35.0)
     openamber.set_climate("pid_heat_temperature_control", target_temperature=35.0)
-    openamber.set_select("heat_compressor_mode", "Maximaal")
+    set_power_option(openamber, "heat", "Maximaal")
     openamber.set_switch("pump_p0_pid_enabled", True)
     openamber.set_number("pump_p0_pid_min_pwm", 40.0)
     openamber.set_number("pump_p0_pid_max_pwm", 80.0)

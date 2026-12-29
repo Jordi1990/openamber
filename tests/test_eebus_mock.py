@@ -1,5 +1,6 @@
 import pytest
 from openamber_client import OpenAmberClient
+from helpers import set_power_option
 
 
 def test_eebus_initial_mock_state(openamber: OpenAmberClient):
@@ -87,7 +88,7 @@ def test_eebus_power_estimate_follows_heating_power(openamber: OpenAmberClient, 
     try:
         openamber.set_sensor("model_identification_1", float(model_id))
         for option, expected_w in zip(options, expected_by_mode):
-            openamber.set_select("heat_compressor_mode", option)
+            set_power_option(openamber, "heat", option)
             openamber.step(ms=50)
             estimate_w = openamber.eebus_power_estimate()
             assert estimate_w == pytest.approx(expected_w), (
@@ -95,4 +96,4 @@ def test_eebus_power_estimate_follows_heating_power(openamber: OpenAmberClient, 
             )
     finally:
         openamber.set_sensor("model_identification_1", 150.0)
-        openamber.set_select("heat_compressor_mode", "Maximaal")
+        set_power_option(openamber, "heat", "Maximaal")

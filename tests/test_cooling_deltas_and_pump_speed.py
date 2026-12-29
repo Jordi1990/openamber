@@ -10,6 +10,7 @@ Covers settings:
 """
 
 import pytest
+from helpers import set_power_option
 
 
 def test_cooling_start_delta_hysteresis(clean_system):
@@ -26,7 +27,7 @@ def test_cooling_start_delta_hysteresis(clean_system):
     openamber.set_number("cooling_setpoint_number", 18.0)
     openamber.set_number("compressor_start_delta_cooling", 2.5)
     openamber.set_number("compressor_stop_delta_cooling", 2.0)
-    openamber.set_select("cool_compressor_mode", "Maximaal")
+    set_power_option(openamber, "cool", "Maximaal")
 
     # Set supply temp Tc to 20.0°C (below 18.0 + 2.5 = 20.5°C)
     openamber.set_sensor("current_water_temperature_tc_sensor", 20.0)
