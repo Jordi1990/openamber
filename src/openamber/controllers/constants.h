@@ -78,6 +78,12 @@ static const uint32_t COMPRESSOR_START_TIMEOUT_S = 2 * 60;
 // which blocks all demand until it is reset, so a single refused start cannot stop heating for a whole night.
 static const uint32_t COMPRESSOR_START_MAX_ATTEMPTS = 3;
 static const uint32_t COMPRESSOR_MIN_TIME_PUMP_ON = 2 * 60;
+
+// Automatic recovery (ErrorRecovery): window in which the attempts per error are counted, and the highest number of
+// attempts per window the user can set. The attempt timestamps of every recoverable error are kept in fixed arrays of
+// this size, so a higher limit costs static RAM.
+static const uint32_t ERROR_RECOVERY_WINDOW_S = 24 * 60 * 60;
+static const uint32_t ERROR_RECOVERY_MAX_ATTEMPTS_LIMIT = 5;
 static const uint32_t COMPRESSOR_SETTLE_TIME_AFTER_DEFROST_S = 5 * 60;
 // A started compressor that reports 0 Hz this long, outside a defrost or oil return cycle, has been stopped by the
 // outdoor unit itself (protection, power or communication loss).

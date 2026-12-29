@@ -43,6 +43,7 @@ OpenAmberComponent::OpenAmberComponent()
     id(mixing_valve_zone2_output),
     id(mixing_valve_zone2_min_position),
     id(mixing_valve_zone2_max_position));
+  error_recovery_ = new ErrorRecovery();
   custom_defrost_controller_ = new CustomDefrostController();
   dhw_controller_ = new DHWController(pump_controller_, compressor_controller_);
   heat_cool_controller_ = new HeatCoolController(pump_controller_, compressor_controller_, mixing_valve_zone1_, mixing_valve_zone2_);
@@ -129,6 +130,9 @@ void OpenAmberComponent::update()
   {
     modbus_disconnected_since_ms_ = 0;
   }
+
+  // Before the OTA hold: an error that blocks the units must not wait for the end of an update.
+  error_recovery_->Update(modbus_connected);
 
   if (ota_in_progress_)
   {

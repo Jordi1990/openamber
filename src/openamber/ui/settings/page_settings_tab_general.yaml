@@ -118,6 +118,22 @@ widgets:
               - label: { id: general_stab_hardware_lbl, text: "${t_opties}", long_mode: WRAP, styles: menu_tile_label_style }
 
         - obj:
+            id: general_stab_herstel
+            styles: menu_tile_style
+            scrollable: false
+            pressed:
+              styles: menu_tile_pressed_style
+            disabled:
+              styles: menu_tile_disabled_style
+            on_click:
+              - lvgl.menu.set_page:
+                  id: settings_menu
+                  page: panel_general_page_herstel
+            widgets:
+              - label: { text: "\U000F0709", styles: menu_tile_icon_style }
+              - label: { id: general_stab_herstel_lbl, text: "${t_automatisch_herstel}", long_mode: WRAP, styles: menu_tile_label_style }
+
+        - obj:
             id: general_stab_analytics
             styles: menu_tile_style
             scrollable: false

@@ -323,6 +323,17 @@ switch:
         id(error_supply_temperature_too_high).publish_state(false);
     - switch.turn_off: reset_start_timeout_errors_switch
 
+# Automatic recovery: OpenAmber's own errors that are safe to retry (all TO codes except TO04 and TO11) are reset
+# after error_recovery_delay, at most error_recovery_max_attempts times per error in 24 h (see ErrorRecovery).
+- platform: template
+  id: error_recovery_enabled
+  name: "Automatisch herstel na fout"
+  optimistic: true
+  restore_mode: RESTORE_DEFAULT_ON
+  entity_category: config
+  web_server:
+    sorting_group_id: error_codes
+
 - platform: template
   optimistic: True
   id: backup_heater_relay

@@ -31,6 +31,7 @@ class DeaerationRoutine;
 class FlowCalibrationRoutine;
 class CustomDefrostController;
 class MixingValveActuator;
+class ErrorRecovery;
 enum ThreeWayValvePosition
 {
   HEATING_COOLING,
@@ -86,6 +87,8 @@ private:
   uint32_t ota_failure_count_ = 0;
   uint32_t resume_check_started_ms_ = 0;
   uint32_t standby_started_ms_ = 0;
+  // Resets safe-to-retry errors (TO codes) automatically, see error_recovery.h.
+  ErrorRecovery *error_recovery_;
   void StopFlowCalibrationForOta();
   // Set when maintenance mode ends: the heat pump re-initializes before it returns to standby.
   bool leaving_maintenance_ = false;

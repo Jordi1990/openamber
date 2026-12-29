@@ -277,3 +277,10 @@
           id: set_outdoor_unit_optimizations_enabled_switch_ui
           state:
             checked: !lambda 'return x;'
+
+# ── Settings page: Automatisch herstel toggle ──
+- id: !extend error_recovery_enabled
+  on_state:
+    then:
+      - lambda: |-
+          lvgl::LvglComponent::lv_obj_set_state_value(id(set_error_recovery_enabled_switch_ui), LV_STATE_CHECKED, x);

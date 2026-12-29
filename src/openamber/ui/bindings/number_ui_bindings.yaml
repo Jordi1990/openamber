@@ -900,3 +900,21 @@
           text:
             format: "%.1f °C"
             args: ['x']
+
+- id: !extend error_recovery_delay
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_error_recovery_delay_val
+          text:
+            format: "%.0f min"
+            args: ['x']
+
+- id: !extend error_recovery_max_attempts
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_error_recovery_max_val
+          text:
+            format: "%.0f"
+            args: ['x']
