@@ -1435,7 +1435,7 @@
           lv_obj_set_style_text_color(id(service_flow_cal_start_btn_lbl), lv_color_hex(0x4B5563), LV_PART_MAIN);
           lv_label_set_text(id(service_flow_cal_start_btn_lbl), str_sprintf(oa_tr("Starten (~%lu min)"), duration_min).c_str());
         }
-        lv_label_set_text(id(service_flow_cal_result_val), FlowCalibrationResultText(oa_tr).c_str());
+        lv_label_set_text(id(service_flow_cal_result_val), FlowCalibrationResultText(oa_tr, false).c_str());
         if (FlowCalibrationAvailable()) {
           lv_obj_remove_flag(id(service_flow_cal_chart_title), LV_OBJ_FLAG_HIDDEN);
           lv_obj_remove_flag(id(service_flow_cal_chart), LV_OBJ_FLAG_HIDDEN);

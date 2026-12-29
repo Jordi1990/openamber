@@ -818,8 +818,9 @@ inline bool FlowCalibrationAvailable()
 
 /// @brief Result of the last flow calibration for the service screen: an error of the last run, and the stored
 /// flow per step and minimum PWM. "-" when there is nothing to show. `tr` translates the error for the display: the
-/// whole text, or else the part before ": " (details such as a temperature stay as they are).
-inline std::string FlowCalibrationResultText(const char *(*tr)(const char *) = nullptr)
+/// whole text, or else the part before ": " (details such as a temperature stay as they are). Without
+/// `include_steps` the flow per step is left out (the service page shows it in the pump curve chart).
+inline std::string FlowCalibrationResultText(const char *(*tr)(const char *) = nullptr, bool include_steps = true)
 {
   std::string text = id(flow_cal_last_error);
   if (tr != nullptr && !text.empty())
@@ -836,7 +837,7 @@ inline std::string FlowCalibrationResultText(const char *(*tr)(const char *) = n
         text = std::string(tr(text.substr(0, colon).c_str())) + text.substr(colon);
     }
   }
-  if (FlowCalibrationAvailable())
+  if (include_steps && FlowCalibrationAvailable())
   {
     if (!text.empty()) text += "\n";
     const auto &flow = id(flow_cal_flow_lpm);

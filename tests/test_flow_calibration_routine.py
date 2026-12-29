@@ -139,12 +139,11 @@ def test_flow_calibration_full_run(clean_system):
 
     # The simulated Tuo - Tui sensor offset cancels out: the pump-only step is subtracted from the element step.
     open_flow_calibration_page(openamber)
+    # The flow per step is shown in the pump curve chart; the result text keeps the minimum PWM (and an error).
     result = openamber.get_label("service_flow_cal_result_val")
-    assert result.startswith("100%: 24.0"), result
-    assert "55%: 10.5 | 40%: - L/min" in result, result
     # The simulated flow switch makes from 47 %: the search (40, 45, 50) finds 50 %, the PID minimum gets +5.
     # The 40 % step is below it and skipped.
-    assert "\nMin. PWM 50% (P0 PID min. 55%)" in result, result
+    assert result == "Min. PWM 50% (P0 PID min. 55%)", result
     # The pump curve chart is shown once a calibration is stored.
     assert openamber.is_visible("service_flow_cal_chart_title")
     assert openamber.is_visible("service_flow_cal_chart")
@@ -162,6 +161,13 @@ def test_flow_calibration_full_run(clean_system):
     openamber.advance_time(seconds=10, step_s=5)
     openamber.step(ms=50)
     assert abs(openamber.get_entity("active_water_flow") - expected) < 0.2
+
+    # The measured steps themselves (100 % and the lowest valid step, 55 %).
+    for pwm, flow in ((100.0, 24.0), (55.0, 10.5)):
+        openamber.set_number("pump_control_pwm_number", 1000 - pwm * 10)
+        openamber.advance_time(seconds=10, step_s=5)
+        openamber.step(ms=50)
+        assert abs(openamber.get_entity("active_water_flow") - flow) < 0.06, pwm
 
     # Between the minimum PWM (50 %) and the lowest measured step (55 %) the pump runs with flow: the flow is
     # extrapolated along the 70 % and 55 % steps instead of unknown.

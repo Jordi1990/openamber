@@ -25,7 +25,7 @@
 #include <cstring>
 
 /// Pump curve chart on the flow calibration service page: flow (L/min) against pump P0 PWM (%).
-/// The measured steps are dots, the curve between them is the interpolation the "Pompcurve" flow source uses, and the
+/// The measured steps are dots with their flow above them, the curve between them is the interpolation the "Pompcurve" flow source uses, and the
 /// part below the lowest measured step (extrapolated, down to the minimum PWM) is drawn lighter. A dashed vertical
 /// line marks the minimum PWM at which the flow switch made.
 namespace openamber_flow_cal_chart {
@@ -35,7 +35,7 @@ static constexpr float X_MAX_PCT = 100.0f;
 static constexpr int X_TICK_PCT = 10;
 static constexpr int PAD_LEFT = 52;    // Room for the Y tick labels
 static constexpr int PAD_RIGHT = 14;
-static constexpr int PAD_TOP = 14;
+static constexpr int PAD_TOP = 30;    // Room for the value of the highest step
 static constexpr int PAD_BOTTOM = 30;  // Room for the X tick labels
 static constexpr int MAX_STEPS = 8;
 static constexpr int MAX_Y_TICKS = 7;
@@ -174,11 +174,21 @@ class Chart {
     for (int i = 0; i < MAX_STEPS; i++) {
       if (i >= count || !(flow[i] > 0.0f)) {
         lv_obj_add_flag(this->dots_[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(this->values_[i], LV_OBJ_FLAG_HIDDEN);
         continue;
       }
       lv_obj_set_pos(this->dots_[i], static_cast<int>(x_of(pwm[i])) - DOT_SIZE / 2,
                      static_cast<int>(y_of(flow[i])) - DOT_SIZE / 2);
       lv_obj_remove_flag(this->dots_[i], LV_OBJ_FLAG_HIDDEN);
+
+      lv_label_set_text_fmt(this->values_[i], "%.1f", static_cast<double>(flow[i]));
+      lv_obj_update_layout(this->values_[i]);
+      const int value_w = lv_obj_get_width(this->values_[i]);
+      int value_x = static_cast<int>(x_of(pwm[i])) - value_w / 2;
+      value_x = std::max(PAD_LEFT + 2, std::min(value_x, width - value_w));
+      lv_obj_set_pos(this->values_[i], value_x,
+                     static_cast<int>(y_of(flow[i])) - DOT_SIZE / 2 - 2 - lv_obj_get_height(this->values_[i]));
+      lv_obj_remove_flag(this->values_[i], LV_OBJ_FLAG_HIDDEN);
     }
 
     // Minimum PWM marker.
@@ -280,6 +290,7 @@ class Chart {
       lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
       lv_obj_remove_flag(dot, LV_OBJ_FLAG_SCROLLABLE);
       this->dots_[i] = dot;
+      this->values_[i] = make_label_(plot, COLOR_CURVE);
     }
     this->created_ = true;
   }
@@ -300,6 +311,7 @@ class Chart {
   lv_obj_t *min_line_ = nullptr;
   lv_obj_t *min_label_ = nullptr;
   lv_obj_t *dots_[MAX_STEPS] = {};
+  lv_obj_t *values_[MAX_STEPS] = {};
 
   lv_point_precise_t grid_pts_[MAX_Y_TICKS][2];
   lv_point_precise_t axis_pts_[2];
