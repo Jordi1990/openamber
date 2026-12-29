@@ -1436,6 +1436,15 @@
           lv_label_set_text(id(service_flow_cal_start_btn_lbl), str_sprintf(oa_tr("Starten (~%lu min)"), duration_min).c_str());
         }
         lv_label_set_text(id(service_flow_cal_result_val), FlowCalibrationResultText(oa_tr).c_str());
+        if (FlowCalibrationAvailable()) {
+          lv_obj_remove_flag(id(service_flow_cal_chart_title), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_remove_flag(id(service_flow_cal_chart), LV_OBJ_FLAG_HIDDEN);
+          openamber_flow_cal_chart::chart().draw(id(service_flow_cal_chart), FLOW_CAL_STEP_PWM, id(flow_cal_flow_lpm).data(),
+                                                 FLOW_CAL_STEP_COUNT, id(flow_cal_min_pwm_pct), FlowCalibrationFlowAtPwm);
+        } else {
+          lv_obj_add_flag(id(service_flow_cal_chart_title), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_add_flag(id(service_flow_cal_chart), LV_OBJ_FLAG_HIDDEN);
+        }
         for (lv_obj_t *lbl : {id(service_flow_cal_status_val), id(service_flow_cal_time_val), id(service_flow_cal_start_btn_lbl),
                               id(service_flow_cal_result_val)}) {
           lv_obj_send_event(lbl, lvgl::lv_update_event, nullptr);

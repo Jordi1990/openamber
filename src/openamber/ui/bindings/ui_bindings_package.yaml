@@ -2,6 +2,7 @@ esphome:
   includes:
     - openamber/ui/lv_color_inline.h
     - openamber/ui/graph_page.h
+    - openamber/ui/flow_calibration_chart.h
     - openamber/ui/sensor_source_ui.h
   on_boot:
     # The source dropdowns, once LVGL is set up (sensor_source_ui.h).

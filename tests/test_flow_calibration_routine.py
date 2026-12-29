@@ -98,6 +98,11 @@ def test_pump_curve_without_calibration_counts_as_no_source(clean_system):
         assert openamber.click("nav_settings")
         openamber.step(ms=100)
         assert openamber.get_label("set_flow_source_desc").startswith("Nog geen flowkalibratie")
+
+        # No pump curve chart without a calibration.
+        open_flow_calibration_page(openamber)
+        assert openamber.is_hidden("service_flow_cal_chart_title")
+        assert openamber.is_hidden("service_flow_cal_chart")
     finally:
         openamber.set_select("flow_source_select", "Geen")
         openamber.step(ms=50)
@@ -140,6 +145,9 @@ def test_flow_calibration_full_run(clean_system):
     # The simulated flow switch makes from 47 %: the search (40, 45, 50) finds 50 %, the PID minimum gets +5.
     # The 40 % step is below it and skipped.
     assert "\nMin. PWM 50% (P0 PID min. 55%)" in result, result
+    # The pump curve chart is shown once a calibration is stored.
+    assert openamber.is_visible("service_flow_cal_chart_title")
+    assert openamber.is_visible("service_flow_cal_chart")
     assert openamber.get_entity("pump_p0_pid_min_pwm") == 55
 
     openamber.advance_time(seconds=65, step_s=5)
