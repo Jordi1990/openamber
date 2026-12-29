@@ -1259,7 +1259,6 @@
           {oa_tr("F10 - Storing ventilatormotor DC"), oa_tr("Storing ventilatormotor DC."), id(error_flag_f10).state},
           {oa_tr("TO01 - Pomp start timeout"), oa_tr("De pomp startte niet binnen de verwachte tijd. Controleer pompaansturing, relais, bedrijfstoestand en de flow (flow switch), omdat deze timeout op flow-detectie wordt bepaald."), id(error_pump_start_timeout).state},
           {oa_tr("TO02 - Compressor start timeout"), oa_tr("De compressor startte niet binnen de verwachte tijd. Controleer permissies, beveiligingen en startcondities."), id(error_compressor_start_timeout).state},
-          {oa_tr("TO03 - Pomp stop timeout"), oa_tr("De pomp stopte niet binnen de verwachte tijd. Controleer relaisstatus, besturingslogica en de flow (flow switch), omdat deze timeout op flow-detectie wordt bepaald."), id(error_pump_stop_timeout).state},
           {oa_tr("TO04 - 3-weg klep status fout"), oa_tr("De 3-weg klep bevindt zich niet in de verwachte stand (relaisterugmelding ontbreekt of temperatuurafwijking overschreden). Controleer klepaansturing, bedrading en klepmotor."), id(error_three_way_valve_state_timeout).state},
           {oa_tr("TO05 - Modbus verbinding timeout"), oa_tr("De Modbus-communicatie met de binnen- of buitenunit kon niet worden hersteld binnen de verwachte tijd. Controleer bekabeling, voeding en Modbus-instellingen."), id(error_modbus_connection_timeout).state},
           {oa_tr("TO06 - Binnenunit failsafe / herstart"), oa_tr("De binnenunit bevindt zich in failsafe of is herstart. Een of meer uitgangsregisters (1099-1113) wijken af van de verwachte status. De regeling is gestopt."), id(error_inside_unit_failsafe).state},
@@ -1283,7 +1282,6 @@
             id(error_pump_start_timeout).state ||
             id(error_compressor_start_timeout).state ||
             id(error_compressor_unexpected_stop).state ||
-            id(error_pump_stop_timeout).state ||
             id(error_modbus_connection_timeout).state ||
             id(error_three_way_valve_state_timeout).state ||
             id(error_inside_unit_failsafe).state ||
@@ -1334,7 +1332,8 @@
           {oa_tr("P13 - Storing compressor - laag drukverschil"), oa_tr("Toerental compressor wordt verlaagd. Als dezelfde storing binnen een bepaalde tijd drie keer optreedt, wordt de warmtepomp geblokkeerd en moet worden herstart."), id(error_flag_p13).state},
           {oa_tr("Communicatie-failsafe binnenunit"), oa_tr("Communicatie-failsafe binnenunit actief."), id(error_flag_inside_comm_failsafe).state},
           {oa_tr("EEPROM-fout binnenunit"), oa_tr("EEPROM- of statusfout binnenunit."), id(error_flag_inside_eeprom).state},
-          {oa_tr("Pompterugmelding P0 alarm"), oa_tr("Alarm pompterugmelding P0."), id(error_flag_pump_p0_alarm).state}
+          {oa_tr("Pompterugmelding P0 alarm"), oa_tr("Alarm pompterugmelding P0."), id(error_flag_pump_p0_alarm).state},
+          {oa_tr("TO03 - Flow switch valt traag af"), oa_tr("De flow switch meldde 2 minuten na het stoppen van de pomp nog flow. De pomp is wel gestopt en de warmtepomp start gewoon weer. De melding verdwijnt vanzelf zodra de flow switch afvalt. Komt dit vaak voor, controleer dan de flow switch op vuil of magnetiet."), id(error_pump_stop_timeout).state}
         };
 
         lv_obj_clean(id(service_warnings_list));

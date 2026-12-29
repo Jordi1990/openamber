@@ -359,7 +359,7 @@
 - id: !extend error_pump_stop_timeout
   on_state:
     then:
-      - script.execute: update_service_errors_ui
+      - script.execute: update_service_warnings_ui
 
 - id: !extend error_modbus_connection_timeout
   on_state:

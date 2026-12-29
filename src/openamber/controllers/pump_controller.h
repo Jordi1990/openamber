@@ -185,6 +185,37 @@ public:
     return stop_wait_started_ms_;
   }
 
+  /// @brief The pump stop wait timed out while the flow switch (1212) still reports flow. The pump is already
+  /// commanded off and the compressor has stopped, so this is a warning (TO03), not an error: the controller
+  /// goes to idle and may start again. The warning clears itself once the flow switch drops out.
+  void RaiseSlowFlowSwitchDropOutWarning(const char *controller)
+  {
+    ESP_LOGW("amber", "%s: flow switch still reports flow %lu s after the pump stop, going idle (TO03 warning).",
+             controller, (unsigned long) PUMP_STOP_TIMEOUT_S);
+    id(error_pump_stop_timeout).publish_state(true);
+  }
+
+  /// @brief Clears the TO03 warning once the flow switch has dropped out. Called every update.
+  void UpdateSlowFlowSwitchDropOutWarning()
+  {
+    if (id(error_pump_stop_timeout).state && id(internal_pump_active).has_state() && !id(internal_pump_active).state)
+    {
+      ESP_LOGI("amber", "Flow switch dropped out, clearing the TO03 warning.");
+      id(error_pump_stop_timeout).publish_state(false);
+    }
+  }
+
+  /// @brief At a pump start the flow switch is the only flow check (pump start, flow missing). When it has not
+  /// dropped out since the last stop (TO03 warning still active), a high reading does not prove flow.
+  void LogIfFlowUnverifiedAtStart(const char *controller)
+  {
+    if (id(error_pump_stop_timeout).state)
+    {
+      ESP_LOGW("amber", "%s: flow switch did not drop out since the last pump stop, flow at this start is not verified.",
+               controller);
+    }
+  }
+
   bool IsIntervalCycleFinished()
   {
     uint32_t duration_ms = (uint32_t)id(pump_duration).state * 60000UL;
