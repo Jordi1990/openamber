@@ -252,6 +252,10 @@ static const uint8_t FLOW_SOURCE_NONE = 0;
 static const uint8_t FLOW_SOURCE_GPIO = 1;           // External pulse flow sensor on GPIO
 static const uint8_t FLOW_SOURCE_PUMP_CURVE = 2;     // Pump curve from the flow calibration
 static const uint8_t FLOW_SOURCE_PUMP_FEEDBACK = 3;  // Pump PWM feedback (1221), medium/low estimate
+static const uint8_t FLOW_SOURCE_EXTERNAL = 4;       // Number external_water_flow, filled from Home Assistant
+// Option indexes of thermal_power_source_select ("Thermisch vermogen bron").
+static const uint8_t THERMAL_POWER_SOURCE_INTERNAL = 0;  // Flow x (Tuo - Tui)
+static const uint8_t THERMAL_POWER_SOURCE_EXTERNAL = 1;  // Number external_thermal_power, filled from Home Assistant
 // Same water constants as the "Thermisch vermogen" sensor: 998 kg/m3 * 4190 J/(kg K) / 60000 -> W per (L/min * K).
 static const float FLOW_CAL_W_PER_LPM_K = 998.0f * 4190.0f / 60000.0f;
 

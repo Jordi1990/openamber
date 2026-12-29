@@ -513,11 +513,15 @@ script:
           root["yc"] = id(system_heap_fragmentation).state;
           root["yd"] = id(system_heap_max_block).state;
           root["ye"] = id(water_flow_rate).state;
-          // Selected flow source ("Debietbron": 0 Geen, 1 external flow sensor (GPIO), 2 pump curve, 3 pump feedback)
+          // Selected flow source ("Debietbron": 0 Geen, 1 external flow sensor (GPIO), 2 pump curve, 3 pump feedback,
+          // 4 Extern from Home Assistant)
           // and its flow, the value thermal power and COP use (null when unknown). Both are read here at the same
           // moment, and the flow is calculated fresh rather than from the 5 s sensor, so they always belong together.
           root["zp"] = int(FlowSourceIndex());
           root["yk"] = ActiveFlowLpm();
+          // Thermal power source actually used: 0 internal (flow x Tuo - Tui), 1 Extern from Home Assistant. Extern
+          // without a value counts as 0, because thermal power then falls back to the internal calculation.
+          root["zr"] = ThermalPowerExternalActive() ? 1 : 0;
           // Experimental diagnostic readings; unavailable values encode as null.
           root["yf"] = id(pump_feedback_1221_raw).state;
           root["yg"] = id(experimental_flow_high).state;

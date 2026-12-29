@@ -421,7 +421,8 @@ void TestBridge::process_line(const std::string &line) {
 
     if (cmd == "set_number") {
       std::string id = root["id"] | "";
-      float val = root["value"] | 0.0f;
+      // A null value publishes NAN (no value, like an "Extern" number before Home Assistant sent one).
+      float val = root["value"].isNull() ? NAN : (root["value"] | 0.0f);
       auto it = this->numbers_.find(id);
       if (it != this->numbers_.end() && it->second != nullptr) {
         it->second->publish_state(val);

@@ -523,3 +523,6 @@ substitutions:
   t_externe_flowsensor_gpio: "External flow sensor (GPIO)"
   t_pompcurve_flowkalibratie: "Pump curve (flow calibration)"
   t_pompfeedback: "Pump feedback"
+  t_bron_thermisch_vermogen: "Thermal power source"
+  t_tui_tuo_met_debiet_of_extern_via_home_as: "Tui-Tuo with flow, or external via Home Assistant"
+  t_intern_tui_tuo: "Internal (Tui-Tuo)"

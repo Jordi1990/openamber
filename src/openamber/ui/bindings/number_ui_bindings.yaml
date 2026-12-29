@@ -900,3 +900,16 @@
           text:
             format: "%.1f °C"
             args: ['x']
+
+# ── Settings: hints of the Debietbron and Thermisch vermogen bron dropdowns (Extern without a value) ──
+- id: !extend external_water_flow
+  on_value:
+    then:
+      - script.execute: update_flow_sensor_calibration_ui
+
+- id: !extend external_thermal_power
+  on_value:
+    then:
+      - lambda: |-
+          id(update_flow_sensor_calibration_ui).execute();
+          id(update_water_mode_efficiency_display).execute();
