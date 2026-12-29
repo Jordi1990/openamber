@@ -5,6 +5,7 @@ Covers:
 2. Reset of timeout errors via reset_start_timeout_errors_switch.
 3. UI navigation to Service -> Storingen (Errors) tab and reset timeout button behavior.
 4. UI navigation to Service -> Waarschuwingen (Warnings) tab.
+5. Bar with the number of alerts, cards that follow the active alerts and the language, and the empty state.
 """
 
 import pytest
@@ -115,3 +116,67 @@ def test_service_warning_ui_navigation(clean_system):
 
     assert openamber.is_visible("service_warnings_panel"), "service_warnings_panel should be visible"
     assert openamber.is_hidden("service_errors_panel"), "service_errors_panel should be hidden"
+
+
+def _height(openamber, widget):
+    w = openamber.get_widget(widget)
+    return w["y2"] - w["y1"] + 1
+
+
+def test_alert_pages_follow_active_alerts(clean_system):
+    """The bar, the cards and the reset button change with the alerts while the page is open."""
+    openamber = clean_system
+    openamber.set_select("display_language_select", "Nederlands")
+    openamber.advance_time(seconds=1)
+    openamber.click("nav_service")
+    openamber.click("service_tab_errors")
+    openamber.advance_time(ms=300)
+    assert openamber.is_visible("service_errors_empty")
+    assert openamber.is_hidden("service_errors_bar")
+
+    try:
+        # An error of the heat pump itself cannot be reset here.
+        openamber.set_sensor("error_register_2121_raw", 1.0)
+        openamber.advance_time(ms=300)
+        assert openamber.is_hidden("service_errors_empty")
+        assert openamber.is_visible("service_errors_bar")
+        assert openamber.get_label("service_errors_count") == "1 actieve foutmelding"
+        assert openamber.is_hidden("service_errors_reset_timeout_btn")
+        one_card = _height(openamber, "service_errors_list")
+
+        openamber.set_binary_sensor("error_water_delta_t_too_high", True)
+        openamber.advance_time(ms=300)
+        assert openamber.get_label("service_errors_count") == "2 actieve foutmeldingen"
+        assert openamber.is_visible("service_errors_reset_timeout_btn")
+        assert _height(openamber, "service_errors_list") > one_card + 50
+
+        openamber.set_select("display_language_select", "Deutsch")
+        openamber.advance_time(seconds=1, step_s=0.5)
+        assert openamber.get_label("service_errors_count") == "2 aktive Störungen"
+
+        # Only the error of OpenAmber itself goes away.
+        openamber.click("service_errors_reset_timeout_btn")
+        openamber.advance_time(ms=300)
+        assert openamber.get_label("service_errors_count") == "1 aktive Störung"
+        assert openamber.is_hidden("service_errors_reset_timeout_btn")
+
+        openamber.set_sensor("error_register_2121_raw", 0.0)
+        openamber.advance_time(ms=300)
+        assert openamber.is_visible("service_errors_empty")
+        assert openamber.is_hidden("service_errors_bar")
+        assert openamber.is_hidden("service_errors_list")
+
+        openamber.set_select("display_language_select", "Nederlands")
+        openamber.advance_time(seconds=1, step_s=0.5)
+        openamber.click("service_tab_warnings")
+        openamber.set_sensor("error_register_2119_raw", 96.0)  # P06 and P07
+        openamber.advance_time(ms=300)
+        assert openamber.get_label("service_warnings_count") == "2 actieve waarschuwingen"
+        assert openamber.is_hidden("service_warnings_empty")
+    finally:
+        openamber.set_sensor("error_register_2119_raw", 0.0)
+        openamber.set_sensor("error_register_2121_raw", 0.0)
+        openamber.set_switch("reset_start_timeout_errors_switch", True)
+        openamber.set_select("display_language_select", "Nederlands")
+        openamber.advance_time(seconds=1, step_s=0.5)
+        openamber.click("nav_home")

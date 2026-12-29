@@ -893,6 +893,7 @@
     - lambda: |-
         openamber_home::header().refresh();
         openamber_home::page().mark_dirty();
+        openamber_alerts::refresh_tiles();
 
 - id: update_service_diag_summary_ui
   mode: restart
@@ -1155,18 +1156,11 @@
   mode: restart
   then:
     - lambda: |-
-        if (id(service_errors_list) == nullptr) {
-          return;
-        }
         if (lv_obj_has_flag(id(page_service), LV_OBJ_FLAG_HIDDEN)) {
           return;
         }
 
-        struct AlertItem {
-          const char *title;
-          const char *explanation;
-          bool active;
-        };
+        using openamber_alerts::AlertItem;
 
         const AlertItem items[] = {
           {oa_tr("P03 - Storing compressorstart"), oa_tr("De warmtepomp is geblokkeerd door een storing in de compressorstart."), id(error_flag_p03).state},
@@ -1226,38 +1220,18 @@
             id(error_defrost_start_timeout).state ||
             id(error_supply_temperature_too_high).state;
 
-        if (id(service_errors_reset_timeout_btn) != nullptr) {
-          if (timeout_error_active) lv_obj_clear_flag(id(service_errors_reset_timeout_btn), LV_OBJ_FLAG_HIDDEN);
-          else lv_obj_add_flag(id(service_errors_reset_timeout_btn), LV_OBJ_FLAG_HIDDEN);
-        }
-
-        if (id(service_errors_list) == nullptr) return;
-        lv_obj_clean(id(service_errors_list));
-        int active_count = 0;
-        const int total = sizeof(items) / sizeof(items[0]);
-        for (int i = 0; i < total; i++) {
-          if (items[i].active) {
-            active_count++;
-            std::string entry = std::string(items[i].title) + "\n" + items[i].explanation;
-            lv_list_add_text(id(service_errors_list), entry.c_str());
-          }
-        }
-        if (active_count == 0) {
-          lv_list_add_text(id(service_errors_list), oa_tr("Geen actieve foutmeldingen"));
-        }
+        openamber_home::set_visible(id(service_errors_reset_timeout_btn), timeout_error_active);
+        openamber_alerts::errors().show(items, sizeof(items) / sizeof(items[0]), oa_tr("%d actieve foutmelding"),
+                                        oa_tr("%d actieve foutmeldingen"), id(service_errors_bar), id(service_errors_count),
+                                        id(service_errors_empty), id(service_errors_list));
 
 - id: update_service_warnings_ui
   mode: restart
   then:
     - lambda: |-
-        if (id(service_warnings_list) == nullptr) return;
         if (lv_obj_has_flag(id(page_service), LV_OBJ_FLAG_HIDDEN)) return;
 
-        struct AlertItem {
-          const char *title;
-          const char *explanation;
-          bool active;
-        };
+        using openamber_alerts::AlertItem;
 
         const AlertItem items[] = {
           {oa_tr("P01 - Bedrijfstroom warmtepomp"), oa_tr("De eerste keer wordt de normale werking van de warmtepomp na 5 minuten automatisch hervat."), id(error_flag_p01).state},
@@ -1271,19 +1245,10 @@
           {oa_tr("Pompterugmelding P0 alarm"), oa_tr("Alarm pompterugmelding P0."), id(error_flag_pump_p0_alarm).state}
         };
 
-        lv_obj_clean(id(service_warnings_list));
-        int active_count = 0;
-        const int total = sizeof(items) / sizeof(items[0]);
-        for (int i = 0; i < total; i++) {
-          if (items[i].active) {
-            active_count++;
-            std::string entry = std::string(items[i].title) + "\n" + items[i].explanation;
-            lv_list_add_text(id(service_warnings_list), entry.c_str());
-          }
-        }
-        if (active_count == 0) {
-          lv_list_add_text(id(service_warnings_list), oa_tr("Geen actieve waarschuwingen"));
-        }
+        openamber_alerts::warnings().show(items, sizeof(items) / sizeof(items[0]), oa_tr("%d actieve waarschuwing"),
+                                          oa_tr("%d actieve waarschuwingen"), id(service_warnings_bar),
+                                          id(service_warnings_count), id(service_warnings_empty),
+                                          id(service_warnings_list));
 
 - id: update_service_deaeration_ui
   mode: restart
