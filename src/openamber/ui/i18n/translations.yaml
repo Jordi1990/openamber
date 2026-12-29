@@ -2728,3 +2728,11 @@
 - nl: "Buitentemperatuur onbekend"
   de: "Außentemperatur unbekannt"
   en: "Outdoor temperature unknown"
+- key: t_curve
+  nl: "Curve"
+  de: "Kurve"
+  en: "Curve"
+- key: t_vaste_grens
+  nl: "Vaste grens"
+  de: "Feste Grenze"
+  en: "Fixed limit"

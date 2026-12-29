@@ -168,3 +168,39 @@ def test_power_curve_pages_show_and_edit_points(clean_system):
     openamber.step(ms=200)
     assert openamber.get_widget("power_curve_title").get("text") == "Koelen"
     assert openamber.get_widget("power_curve_point_1_ta").get("text") == "20°C"
+
+
+@pytest.mark.parametrize("tile,curve,ta,hz,expected", [
+    ("heating", "heat", 16.0, 90, "Nu: 74 Hz (16.0°C) - Vaste grens"),
+    ("heating", "heat", 16.0, 43, "Nu: 43 Hz (16.0°C)"),
+    ("cooling", "cool", 21.0, 82, "Nu: 56 Hz (21.0°C) - Vaste grens"),
+    ("dhw", "dhw", 26.0, 90, "Nu: 43 Hz (26.0°C) - Vaste grens"),
+    ("heating", "heat", 50.0, 90, "Nu: 20 Hz (50.0°C) - Vaste grens"),
+])
+def test_power_curve_page_shows_limit_that_applies(clean_system, tile, curve, ta, hz, expected):
+    """A curve above the fixed limit per outdoor temperature does not raise it: the page shows the lowest."""
+    openamber = clean_system
+    assert set_power_curve(openamber, curve, hz)
+    openamber.set_switch("dhw_enabled_switch", True)
+    openamber.set_sensor("temperature_outside_ta", ta)
+    openamber.step(ms=50)
+    assert openamber.click("nav_settings")
+    openamber.step(ms=100)
+    assert openamber.click(f"stab_{tile}")
+    openamber.step(ms=100)
+    assert openamber.click(f"{tile}_stab_power_curve")
+    openamber.step(ms=200)
+    assert openamber.get_widget("power_curve_now").get("text") == expected
+
+
+def test_curve_above_fixed_limit_does_not_raise_compressor(clean_system):
+    """DHW with a flat 90 Hz curve at Ta 16 °C runs at the fixed limit of 74 Hz: level 7 (72 Hz)."""
+    openamber = clean_system
+    assert set_power_curve(openamber, "dhw", 90)
+    openamber.set_sensor("temperature_outside_ta", 16.0)
+    openamber.set_sensor("dhw_temperature_tw_sensor", 38.0)
+    openamber.step(ms=50)
+    openamber.advance_time(seconds=400, step_s=20)
+    openamber.step(ms=50)
+    assert openamber.get_entity("state_machine_state_dhw") == "Compressor running"
+    assert int(openamber.get_entity("compressor_control_select") or 0) == 7

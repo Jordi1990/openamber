@@ -1706,6 +1706,32 @@
           pts[i].y = (lv_coord_t) y;
         }
         lv_line_set_points(id(power_curve_line)->obj, pts, count);
+
+        // Fixed limit: a step at every band boundary between the lowest and highest Ta of the curve. 0 Hz (outside
+        // the operating range) is drawn at the bottom, as the compressor then runs at its lowest level.
+        const bool cooling = pc == PC::COOLING;
+        const float *bounds = cooling ? OUTDOOR_UNIT_COOLING_BAND_BOUNDS_C : OUTDOOR_UNIT_HEATING_BAND_BOUNDS_C;
+        const float *max_hz = cooling ? OUTDOOR_UNIT_COOLING_BAND_MAX_HZ : OUTDOOR_UNIT_HEATING_BAND_MAX_HZ;
+        constexpr int cooling_bounds = sizeof(OUTDOOR_UNIT_COOLING_BAND_BOUNDS_C) / sizeof(float);
+        constexpr int heating_bounds = sizeof(OUTDOOR_UNIT_HEATING_BAND_BOUNDS_C) / sizeof(float);
+        const int bound_count = cooling ? cooling_bounds : heating_bounds;
+        static lv_point_precise_t fixed_pts[2 * std::max(cooling_bounds, heating_bounds) + 2];
+        int fixed_count = 0;
+        auto add_fixed = [&](float x, float limit_hz) {
+          fixed_pts[fixed_count].x = (lv_coord_t) x;
+          fixed_pts[fixed_count].y = (lv_coord_t) (100.0f - (std::max(limit_hz, 20.0f) - 20.0f) / 70.0f * 94.0f);
+          fixed_count++;
+        };
+        int band = 0;
+        while (band < bound_count && t_min >= bounds[band]) band++;
+        add_fixed(0.0f, max_hz[band]);
+        for (; span >= 1.0f && band < bound_count && bounds[band] < t_max; band++) {
+          const float x = (bounds[band] - t_min) / span * 620.0f;
+          add_fixed(x, max_hz[band]);
+          add_fixed(x, max_hz[band + 1]);
+        }
+        add_fixed(620.0f, max_hz[band]);
+        lv_line_set_points(id(power_curve_fixed_line)->obj, fixed_pts, fixed_count);
         lv_label_set_text_fmt(id(power_curve_x_min), "%.0f°C", (double) t_min);
         lv_label_set_text_fmt(id(power_curve_x_max), "%.0f°C", (double) t_max);
 
@@ -1713,8 +1739,10 @@
         if (std::isnan(outside)) {
           lv_label_set_text(id(power_curve_now), oa_tr("Buitentemperatuur onbekend"));
         } else {
-          const float limit = CompressorController::EvaluatePowerCurve(pc, outside);
-          lv_label_set_text_fmt(id(power_curve_now), "%s: %.0f Hz (%.1f°C)", oa_tr("Nu"), (double) limit, (double) outside);
+          bool fixed_limit = false;
+          const float limit = CompressorController::GetEffectiveMaxFrequency(pc, fixed_limit);
+          lv_label_set_text_fmt(id(power_curve_now), "%s: %.0f Hz (%.1f°C)%s%s", oa_tr("Nu"), (double) limit, (double) outside,
+                                fixed_limit ? " - " : "", fixed_limit ? oa_tr("Vaste grens") : "");
         }
 
 - id: update_power_curve_point_ui

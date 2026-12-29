@@ -42,8 +42,9 @@ private:
   uint32_t start_wait_started_ms_ = 0;
   uint32_t last_discharge_limit_step_ms_ = 0;
   bool discharge_limit_active_ = false;
-  int heating_ambient_band_ = -1;
-  int cooling_ambient_band_ = -1;
+  // Static so the display can read the fixed limit (GetEffectiveMaxFrequency); there is one compressor.
+  static inline int heating_ambient_band_ = -1;
+  static inline int cooling_ambient_band_ = -1;
   int last_logged_ambient_limit_ = -1;
 
   /// @brief Ta offset for a step from one band to another: only a step to a lower, non-zero limit is
@@ -93,7 +94,8 @@ private:
 
   /// @brief Maximum compressor frequency for the current outdoor temperature, with the fixed Ta bands and
   /// limits of the outdoor unit (firmware v1.18). 0 outside the operating range, NaN when Ta is unknown.
-  float GetAmbientMaxFrequency(bool cooling)
+  /// update_band: false only looks at the band Ta gives now, without storing it (display).
+  static float GetAmbientMaxFrequency(bool cooling, bool update_band = true)
   {
     const float ta = id(temperature_outside_ta).state;
     if (std::isnan(ta))
@@ -106,9 +108,13 @@ private:
     const int bound_count = cooling
       ? sizeof(OUTDOOR_UNIT_COOLING_BAND_BOUNDS_C) / sizeof(OUTDOOR_UNIT_COOLING_BAND_BOUNDS_C[0])
       : sizeof(OUTDOOR_UNIT_HEATING_BAND_BOUNDS_C) / sizeof(OUTDOOR_UNIT_HEATING_BAND_BOUNDS_C[0]);
-    int &band = cooling ? cooling_ambient_band_ : heating_ambient_band_;
-    band = UpdateAmbientBand(band, ta, bounds, bound_count, max_hz,
-                             cooling ? 0.0f : OUTDOOR_UNIT_HEATING_LOW_LIMIT_RESTART_C);
+    int &stored_band = cooling ? cooling_ambient_band_ : heating_ambient_band_;
+    const int band = UpdateAmbientBand(stored_band, ta, bounds, bound_count, max_hz,
+                                       cooling ? 0.0f : OUTDOOR_UNIT_HEATING_LOW_LIMIT_RESTART_C);
+    if (update_band)
+    {
+      stored_band = band;
+    }
     return max_hz[band];
   }
 
@@ -423,6 +429,28 @@ public:
   static float GetPowerCurveMaxFrequency(PowerCurve curve)
   {
     return EvaluatePowerCurve(curve, GetPowerCurveTa(curve));
+  }
+
+  /// @brief Frequency limit that really applies now: the lowest of the curve and the fixed limit per outdoor
+  /// temperature. Read-only, for the display. Outside the operating range that is the frequency of level 1.
+  /// NaN when Ta is unknown.
+  /// @param fixed_limit_applies Set to true when the fixed limit is the lowest.
+  static float GetEffectiveMaxFrequency(PowerCurve curve, bool &fixed_limit_applies)
+  {
+    const bool cooling = curve == PowerCurve::COOLING;
+    const float ta = id(temperature_outside_ta).state;
+    fixed_limit_applies = false;
+    if (std::isnan(ta))
+    {
+      return NAN;
+    }
+    // Same hysteresis as GetPowerCurveTa, without moving the anchor.
+    const float anchor = power_curve_anchor_ta_[(int)curve];
+    const bool follow_ta = std::isnan(anchor) || std::fabs(ta - anchor) >= POWER_CURVE_TA_HYSTERESIS_C;
+    const float curve_hz = EvaluatePowerCurve(curve, follow_ta ? ta : anchor);
+    const float fixed_hz = std::max(GetAmbientMaxFrequency(cooling, false), OPENAMBER_HEATING_FREQUENCY_TABLE_HZ[0]);
+    fixed_limit_applies = std::isnan(curve_hz) || fixed_hz < curve_hz;
+    return fixed_limit_applies ? fixed_hz : curve_hz;
   }
 
   /// @brief Highest level (1..10) whose frequency stays within max_hz, from the table the outdoor unit runs

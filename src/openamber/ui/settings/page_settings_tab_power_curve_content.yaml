@@ -27,6 +27,18 @@
           line_color: 0x9CA3AF
       - label: { id: power_curve_x_min, text: "--", x: 38, y: 104, text_color: 0x6B7280, text_font: font_text_20 }
       - label: { id: power_curve_x_max, text: "--", x: 610, y: 104, text_color: 0x6B7280, text_font: font_text_20 }
+      - label: { text: "${t_curve}", x: 690, y: 20, text_color: 0x1F3B68, text_font: font_text_20 }
+      - label: { text: "${t_vaste_grens}", x: 690, y: 52, text_color: 0xD97706, text_font: font_text_20 }
+      # Fixed limit per outdoor temperature, below the curve in the drawing order.
+      - line:
+          id: power_curve_fixed_line
+          x: 38
+          y: 0
+          line_width: 2
+          line_color: 0xD97706
+          points:
+            - 0, 6
+            - 620, 6
       - line:
           id: power_curve_line
           x: 38

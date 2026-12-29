@@ -518,3 +518,5 @@ substitutions:
   t_max_frequentie: "Max frequentie"
   t_buitentemperatuur_van_dit_punt: "Buitentemperatuur van dit punt"
   t_hoogste_compressorfrequentie_bij_deze_bu: "Hoogste compressorfrequentie bij deze buitentemperatuur"
+  t_curve: "Curve"
+  t_vaste_grens: "Vaste grens"
