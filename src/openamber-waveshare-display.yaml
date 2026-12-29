@@ -68,11 +68,6 @@ esphome:
   on_boot:
     - priority: -100
       then:
-        - lvgl.label.update:
-            id: header_title
-            text:
-              format: "OpenAmber %s"
-              args: ['ESPHOME_PROJECT_VERSION']
         - script.execute: update_firmware_ui
 
 # Workaround: native ESP-IDF esphome.build_flags filters out -m... Xtensa compiler options.
@@ -151,18 +146,11 @@ api:
   on_client_connected:
     - lvgl.widget.update:
         id: nav_status_ha_icon
-        text_color: 0x22C55E
+        text_color: 0x8CC8F5
   on_client_disconnected:
     - lvgl.widget.update:
         id: nav_status_ha_icon
         text_color: 0xEF4444
-
-
-interval:
-  - interval: 700ms
-    then:
-      - script.execute: toggle_header_alert_blink
-
 
 
 sensor:

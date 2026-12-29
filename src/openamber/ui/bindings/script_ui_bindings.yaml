@@ -33,10 +33,25 @@
     - lvgl.label.update: { id: set_therm_link_new_btn_lbl, text: "${t_nieuw}" }
     - lvgl.widget.update: { id: set_therm_link_new_btn, bg_color: 0x1F3B68 }
 
+# +/- buttons of the room setpoint, on the thermostat page and on the home page
+- id: thermostat_step_setpoint
+  parameters:
+    delta: float
+  then:
+    - lambda: |-
+        auto call = id(climate_controller).make_call();
+        if (id(climate_controller).mode == climate::CLIMATE_MODE_COOL)
+          call.set_target_temperature_high(id(climate_controller).target_temperature_high + delta);
+        else
+          call.set_target_temperature_low(id(climate_controller).target_temperature_low + delta);
+        call.perform();
+        id(update_thermostat_settings_ui).execute();
+
 - id: update_thermostat_settings_ui
   mode: restart
   then:
     - lambda: |-
+        openamber_home::page().mark_dirty();
         if (!lv_obj_has_flag(id(page_settings), LV_OBJ_FLAG_HIDDEN) || !lv_obj_has_flag(id(page_thermostat), LV_OBJ_FLAG_HIDDEN)) {
           lv_label_set_text(id(set_therm_def_heat_val), str_sprintf("%.1f°C", id(thermostat_default_heat_setpoint).state).c_str());
           lv_obj_send_event(id(set_therm_def_heat_val), lvgl::lv_update_event, nullptr);
@@ -219,9 +234,7 @@
               lv_obj_add_flag(id(page_service), LV_OBJ_FLAG_HIDDEN);
               lv_obj_add_flag(id(page_system), LV_OBJ_FLAG_HIDDEN);
               lv_obj_add_flag(id(page_settings), LV_OBJ_FLAG_HIDDEN);
-              id(update_water_mode_temperature_display).execute();
-              id(update_water_mode_efficiency_display).execute();
-              id(update_home_pump_tile_state).execute();
+              openamber_home::page().refresh();
               id(update_home_thermostat_mode_ui).execute();
               id(update_thermostat_settings_ui).execute();
         else:
@@ -618,68 +631,13 @@
   mode: restart
   then:
     - lambda: |-
-        // The heat pump is out of operation after a controlled stop; maintenance mode only runs on top of it.
-        const char *stopped_text = nullptr;
-        if (id(amber_ctrl).is_leaving_maintenance()) {
-          // After maintenance mode the heat pump re-initializes (3-way valve included) before it is back in standby.
-          stopped_text = oa_tr("Onderhoudsmodus wordt afgesloten...");
-        } else if (id(service_mode_enabled).state || id(amber_ctrl).is_standby()) {
-          stopped_text = oa_tr("Warmtepomp gestopt");
-        } else if (id(controlled_stop_active)) {
-          stopped_text = oa_tr("Warmtepomp wordt gestopt...");
-        }
-        if (stopped_text != nullptr) {
-          if (strcmp(lv_label_get_text(id(header_maintenance_badge_label)), stopped_text) != 0) {
-            lv_label_set_text(id(header_maintenance_badge_label), stopped_text);
-            lv_obj_send_event(id(header_maintenance_badge_label), lvgl::lv_update_event, nullptr);
-          }
-          lv_obj_remove_flag(id(header_maintenance_badge), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(header_emergency_badge), LV_OBJ_FLAG_HIDDEN);
-        } else {
-          if (id(emergency_mode_enabled).state) {
-            lv_obj_add_flag(id(header_maintenance_badge), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_remove_flag(id(header_emergency_badge), LV_OBJ_FLAG_HIDDEN);
-          } else {
-            lv_obj_add_flag(id(header_maintenance_badge), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(header_emergency_badge), LV_OBJ_FLAG_HIDDEN);
-          }
-        }
+        openamber_home::header().refresh();
+        openamber_home::page().mark_dirty();
 
 - id: update_header_model_badge
   mode: restart
   then:
-    - lambda: |-
-        lv_obj_set_style_bg_color(id(header_model_badge), [&]() -> lv_color_t {
-          bool inside_ok = id(modbus_inside_online).state;
-          bool outside_ok = id(modbus_outside_online).state;
-          if (inside_ok && outside_ok) {
-            return lv_color_hex(0x0072CE);
-          }
-          return lv_color_hex(0x475569);
-        }(), LV_PART_MAIN);
-        lv_label_set_text(id(header_model_badge_label), std::string([&]() -> std::string {
-          bool inside_ok = id(modbus_inside_online).state;
-          bool outside_ok = id(modbus_outside_online).state;
-          
-          if (!inside_ok || !outside_ok) {
-            return oa_tr("Verbinden...");
-          }
-          
-          // Both online
-          if (id(model_identification_1).has_state()) {
-            int model = (int)id(model_identification_1).state;
-            switch (model) {
-              case 140: return "Amber 65";
-              case 150: return "Amber 95";
-              case 15:  return "Amber 120";
-              case 145:
-              case 160: return "HP-S 95";
-              default:  return oa_tr("Onbekend model");
-            }
-          }
-          return "Amber";
-        }()).c_str());
-        lv_obj_send_event(id(header_model_badge_label), lvgl::lv_update_event, nullptr);
+    - lambda: 'openamber_home::header().refresh_model();'
 
 - id: update_emergency_mode_ui
   mode: restart
@@ -933,32 +891,8 @@
   mode: restart
   then:
     - lambda: |-
-        if (!id(error_active).state) {
-          lv_obj_add_flag(id(nav_status_error_btn), LV_OBJ_FLAG_HIDDEN);
-        } else {
-          lv_obj_remove_flag(id(nav_status_error_btn), LV_OBJ_FLAG_HIDDEN);
-        }
-        if (!id(warning_active).state) {
-          lv_obj_add_flag(id(nav_status_warning_btn), LV_OBJ_FLAG_HIDDEN);
-        } else {
-          lv_obj_remove_flag(id(nav_status_warning_btn), LV_OBJ_FLAG_HIDDEN);
-        }
-        lv_obj_set_style_bg_color(id(nav_status_error_btn), (id(header_alert_blink_phase) ? lv_color_hex(0xEF4444) : lv_color_hex(0xB91C1C)), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(id(nav_status_warning_btn), (id(header_alert_blink_phase) ? lv_color_hex(0xF59E0B) : lv_color_hex(0xD97706)), LV_PART_MAIN);
-        lv_obj_set_style_text_color(id(nav_status_error_icon), (lv_color_hex(0xFFFFFF)), LV_PART_MAIN);
-        lv_obj_set_style_text_color(id(nav_status_warning_icon), (lv_color_hex(0xFFFFFF)), LV_PART_MAIN);
-
-- id: toggle_header_alert_blink
-  mode: restart
-  then:
-    - if:
-        condition:
-          lambda: 'return id(error_active).state || id(warning_active).state;'
-        then:
-          - globals.set:
-              id: header_alert_blink_phase
-              value: !lambda 'return !id(header_alert_blink_phase);'
-          - script.execute: update_header_alert_icons
+        openamber_home::header().refresh();
+        openamber_home::page().mark_dirty();
 
 - id: update_service_diag_summary_ui
   mode: restart
@@ -1545,88 +1479,6 @@
             lv_obj_add_flag(id(service_maintenance_tools_hint), LV_OBJ_FLAG_HIDDEN);
           } else {
             lv_obj_remove_flag(id(service_maintenance_tools_hint), LV_OBJ_FLAG_HIDDEN);
-          }
-        }
-
-- id: update_home_pump_tile_state
-  mode: restart
-  then:
-    - lambda: |-
-        if (!lv_obj_has_flag(id(page_home), LV_OBJ_FLAG_HIDDEN)) {
-          if (FlowSourceEnabled()) {
-            if (id(pump_p0_current_pwm_sensor).state > 0) {
-              if (isnan(id(active_water_flow).state)) {
-                lv_label_set_text(id(tile_pump_state), str_sprintf("%.0f%%\n- l/u", id(pump_p0_current_pwm_sensor).state).c_str());
-                lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
-              } else {
-                lv_label_set_text(id(tile_pump_state), str_sprintf("%.0f%%\n%.0f l/u", id(pump_p0_current_pwm_sensor).state, id(active_water_flow).state * 60.0f).c_str());
-                lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
-              }
-            } else {
-              if (isnan(id(active_water_flow).state)) {
-                lv_label_set_text(id(tile_pump_state), oa_tr("UIT\n- l/u"));
-                lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
-              } else {
-                lv_label_set_text(id(tile_pump_state), str_sprintf(oa_tr("UIT\n%.0f l/u"), id(active_water_flow).state * 60.0f).c_str());
-                lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
-              }
-            }
-          } else {
-            if (id(pump_p0_current_pwm_sensor).state > 0) {
-              lv_label_set_text(id(tile_pump_state), str_sprintf("%.0f%%", id(pump_p0_current_pwm_sensor).state).c_str());
-              lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
-            } else {
-              lv_label_set_text(id(tile_pump_state), oa_tr("UIT"));
-              lv_obj_send_event(id(tile_pump_state), lvgl::lv_update_event, nullptr);
-            }
-          }
-        }
-
-- id: update_water_mode_efficiency_display
-  mode: restart
-  then:
-    - lambda: |-
-        if (!lv_obj_has_flag(id(page_home), LV_OBJ_FLAG_HIDDEN)) {
-          if (!FlowSourceEnabled()) {
-            lv_obj_add_flag(id(water_mode_efficiency_text), LV_OBJ_FLAG_HIDDEN);
-          } else {
-            if (id(state_machine_state_main).state == "DHW" && !isnan(id(cop_hour_dhw).state)) {
-              lv_label_set_text(id(water_mode_efficiency_text), str_sprintf("COP %.1f", id(cop_hour_dhw).state).c_str());
-              lv_obj_send_event(id(water_mode_efficiency_text), lvgl::lv_update_event, nullptr);
-              lv_obj_remove_flag(id(water_mode_efficiency_text), LV_OBJ_FLAG_HIDDEN);
-            } else {
-              if (id(working_mode_switch).current_option() == "Koelen" && !isnan(id(eer_hour_cooling).state)) {
-                lv_label_set_text(id(water_mode_efficiency_text), str_sprintf("EER %.1f", id(eer_hour_cooling).state).c_str());
-                lv_obj_send_event(id(water_mode_efficiency_text), lvgl::lv_update_event, nullptr);
-                lv_obj_remove_flag(id(water_mode_efficiency_text), LV_OBJ_FLAG_HIDDEN);
-              } else {
-                if (id(working_mode_switch).current_option() == "Verwarmen" && !isnan(id(cop_hour_heating).state)) {
-                  lv_label_set_text(id(water_mode_efficiency_text), str_sprintf("COP %.1f", id(cop_hour_heating).state).c_str());
-                  lv_obj_send_event(id(water_mode_efficiency_text), lvgl::lv_update_event, nullptr);
-                  lv_obj_remove_flag(id(water_mode_efficiency_text), LV_OBJ_FLAG_HIDDEN);
-                } else {
-                  lv_obj_add_flag(id(water_mode_efficiency_text), LV_OBJ_FLAG_HIDDEN);
-                }
-              }
-            }
-          }
-        }
-
-- id: update_water_mode_temperature_display
-  mode: restart
-  then:
-    - lambda: |-
-        if (!lv_obj_has_flag(id(page_home), LV_OBJ_FLAG_HIDDEN)) {
-          if (!isnan(id(current_setpoint).state) && !isnan(id(heat_cool_control_temperature).state)) {
-            lv_label_set_text(id(water_aanvoer_target_value), str_sprintf("%.1f°C", id(current_setpoint).state).c_str());
-            lv_obj_send_event(id(water_aanvoer_target_value), lvgl::lv_update_event, nullptr);
-            lv_label_set_text(id(water_tc_value), str_sprintf("%.1f°C", id(heat_cool_control_temperature).state).c_str());
-            lv_obj_send_event(id(water_tc_value), lvgl::lv_update_event, nullptr);
-          } else {
-            lv_label_set_text(id(water_aanvoer_target_value), "-°C");
-            lv_obj_send_event(id(water_aanvoer_target_value), lvgl::lv_update_event, nullptr);
-            lv_label_set_text(id(water_tc_value), "-°C");
-            lv_obj_send_event(id(water_tc_value), lvgl::lv_update_event, nullptr);
           }
         }
 

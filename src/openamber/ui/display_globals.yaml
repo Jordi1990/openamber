@@ -49,10 +49,6 @@ globals:
     type: int
     restore_value: no
     initial_value: '0'
-  - id: header_alert_blink_phase
-    type: bool
-    restore_value: no
-    initial_value: 'false'
 
 # Fixed timeout after which the display returns to the home screen.
 # Deliberately longer than the longest selectable screen-off timeout.

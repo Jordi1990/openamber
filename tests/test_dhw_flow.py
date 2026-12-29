@@ -1,16 +1,15 @@
-"""Tests for Domestic Hot Water (DHW) demand and pump animation flows."""
+"""Tests for Domestic Hot Water (DHW) demand and pump flows."""
 
 import pytest
 
 
-def test_dhw_demand_and_circulation_animation(clean_system):
+def test_dhw_demand_and_circulation_pump(clean_system):
     """
     Workflow Test:
     1. DHW tank calls for reheating (dhw_demand_active_sensor = True).
     2. Navbar shows tapwater icon (nav_status_dhw_icon).
     3. DHW circulation pump activates (dhw_pump_active_sensor = True).
-    4. Home page shows circulation spinner (dhw_circulation_spinner) and pump badge 'AAN'.
-    5. DHW reheating finishes, pump stops, animations return to idle.
+    4. DHW reheating finishes, pump stops, the navbar icon hides.
     """
     openamber = clean_system
 
@@ -27,8 +26,7 @@ def test_dhw_demand_and_circulation_animation(clean_system):
     openamber.step(ms=150)
 
     assert openamber.is_hidden("nav_status_dhw_icon"), "DHW nav icon should initially be hidden"
-    assert openamber.is_hidden("dhw_circulation_spinner"), "Circulation spinner should initially be hidden"
-    assert openamber.get_label("dhw_pump_state_label") == "UIT", "Pump state label should initially display 'UIT'"
+    assert openamber.get_entity("dhw_pump_active_sensor") is False, "DHW pump should initially be off"
 
     # Step 1: DHW Demand activates
     assert openamber.set_sensor("dhw_temperature_tw_sensor", 40.0)
@@ -44,24 +42,14 @@ def test_dhw_demand_and_circulation_animation(clean_system):
     assert openamber.set_switch("dhw_pump_relay_switch", True)
     openamber.step(ms=150)
 
-    assert openamber.is_visible("dhw_circulation_spinner"), (
-        "DHW circulation spinner should animate when pump is running"
-    )
-    assert openamber.get_label("dhw_pump_state_label") == "AAN", (
-        "DHW pump status label should display 'AAN'"
-    )
+    assert openamber.get_entity("dhw_pump_active_sensor") is True, "DHW pump should run"
 
     # Step 3: DHW cycle finishes
     assert openamber.set_switch("dhw_pump_relay_switch", False)
     assert openamber.set_sensor("dhw_temperature_tw_sensor", 52.0)
     openamber.step(ms=150)
 
-    assert openamber.is_hidden("dhw_circulation_spinner"), (
-        "DHW circulation spinner should be hidden after pump stops"
-    )
-    assert openamber.get_label("dhw_pump_state_label") == "UIT", (
-        "DHW pump status label should return to 'UIT' after cycle finishes"
-    )
+    assert openamber.get_entity("dhw_pump_active_sensor") is False, "DHW pump should stop"
     assert openamber.is_hidden("nav_status_dhw_icon"), (
         "Navbar tapwater icon should hide once DHW setpoint is reached"
     )

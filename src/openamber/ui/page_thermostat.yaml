@@ -230,21 +230,7 @@ obj:
                                             pressed:
                                               styles: setting_step_btn_pressed_style
                                             on_click:
-                                              - lambda: |-
-                                                  {
-                                                    auto mode = id(climate_controller).mode;
-                                                    auto call = id(climate_controller).make_call();
-                                                    float target = 0.0f;
-                                                    if (mode == climate::CLIMATE_MODE_COOL) {
-                                                      target = id(climate_controller).target_temperature_high - 0.1f;
-                                                      call.set_target_temperature_high(target);
-                                                    } else {
-                                                      target = id(climate_controller).target_temperature_low - 0.1f;
-                                                      call.set_target_temperature_low(target);
-                                                    }
-                                                    call.perform();
-                                                  }
-                                                  id(update_thermostat_settings_ui).execute();
+                                              - script.execute: { id: thermostat_step_setpoint, delta: -0.1 }
                                             widgets:
                                               - label: { id: home_therm_setpoint_dec_lbl, text: "\U000F0374", styles: setting_step_icon_style, text_font: font_mdi_30 }
 
@@ -264,20 +250,6 @@ obj:
                                             pressed:
                                               styles: setting_step_btn_pressed_style
                                             on_click:
-                                              - lambda: |-
-                                                  {
-                                                    auto mode = id(climate_controller).mode;
-                                                    auto call = id(climate_controller).make_call();
-                                                    float target = 0.0f;
-                                                    if (mode == climate::CLIMATE_MODE_COOL) {
-                                                      target = id(climate_controller).target_temperature_high + 0.1f;
-                                                      call.set_target_temperature_high(target);
-                                                    } else {
-                                                      target = id(climate_controller).target_temperature_low + 0.1f;
-                                                      call.set_target_temperature_low(target);
-                                                    }
-                                                    call.perform();
-                                                  }
-                                                  id(update_thermostat_settings_ui).execute();
+                                              - script.execute: { id: thermostat_step_setpoint, delta: 0.1 }
                                             widgets:
                                               - label: { id: home_therm_setpoint_inc_lbl, text: "\U000F0415", styles: setting_step_icon_style, text_font: font_mdi_30 }

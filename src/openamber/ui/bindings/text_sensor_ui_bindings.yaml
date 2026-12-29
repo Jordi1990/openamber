@@ -4,13 +4,12 @@
 # to add on_value callbacks that update LVGL widgets on change.
 # ══════════════════════════════════════════════════════════════
 
-# ── Home page: Mode temperature display depends on state ──
+# ── Home page: active mode ──
 - id: !extend state_machine_state_main
   on_value:
     then:
       - lambda: |-
-          id(update_water_mode_temperature_display).execute();
-          id(update_water_mode_efficiency_display).execute();
+          openamber_home::page().mark_dirty();
           id(update_service_mode_ui).execute();
           id(update_service_diag_summary_ui).execute();
           id(update_system_diagnostics_ui).execute();

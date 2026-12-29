@@ -1081,6 +1081,11 @@ float OpenAmberComponent::get_mixing_valve_zone2_position() const
   return mixing_valve_zone2_ ? mixing_valve_zone2_->GetValvePositionPercent() : 0.0f;
 }
 
+uint32_t OpenAmberComponent::get_dhw_boost_remaining_s() const
+{
+  return dhw_controller_ ? dhw_controller_->GetBoostRemainingSeconds() : 0;
+}
+
 bool OpenAmberComponent::is_leaving_maintenance() const
 {
   return leaving_maintenance_ && id(controlled_stop_active);

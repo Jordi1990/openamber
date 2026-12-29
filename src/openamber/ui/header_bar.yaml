@@ -1,256 +1,81 @@
+# Header, visible on every page. home_page.h (Header) shows and colours the alerts, the icons and the clock.
 obj:
   id: header_bar
   width: 100%
-  height: 12%
+  height: 72
   align: TOP_MID
-  bg_color: 0x15457A
+  bg_color: 0x0A2747
   bg_opa: 100%
   radius: 0
   border_width: 0
-  border_opa: 0%
-  pad_left: 24
-  pad_right: 24
-  pad_top: 1
-  pad_bottom: 17
-  scrollbar_mode: "OFF"
+  pad_left: 28
+  pad_right: 28
+  pad_top: 0
+  pad_bottom: 0
   scrollable: false
-  layout:
-    type: FLEX
-    flex_flow: ROW
-    flex_align_main: SPACE_BETWEEN
-    flex_align_cross: CENTER
-
+  text_font: font_text_20
   widgets:
     - obj:
-        id: header_title_group
-        width: SIZE_CONTENT
-        height: SIZE_CONTENT
-        pad_all: 0
-        bg_opa: 0%
-        border_opa: 0%
-        layout:
-          type: FLEX
-          flex_flow: ROW
-          flex_align_cross: CENTER
-          pad_column: 8
+        styles: home_row_style
+        layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, flex_align_track: CENTER }
+        align: LEFT_MID
+        text_color: 0xFFFFFF
         widgets:
-          - image:
-              id: openamber_icon_img
-              src: openamber_icon
-          - label:
-              id: header_title
-              text: "OpenAmber (0.0.0)"
-              text_color: 0xFFFFFF
-              text_font: font_header_title
+          - image: { id: openamber_icon_img, src: openamber_icon }
+          - label: { id: header_title, text: "OpenAmber", text_font: font_text_24 }
+          - label: { id: header_model_badge_label, text: "${t_verbinden_2}", styles: home_pill_style, bg_color: 0x15395F, bg_opa: 100%, text_color: 0xC9DBEF }
 
     - obj:
-        id: header_status_cluster
-        width: SIZE_CONTENT
-        height: SIZE_CONTENT
-        pad_all: 0
-        bg_opa: 0%
-        border_opa: 0%
-        layout:
-          type: FLEX
-          flex_flow: ROW
-          flex_align_cross: CENTER
-          pad_column: 18
+        styles: home_row_style
+        layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, flex_align_track: CENTER }
+        align: RIGHT_MID
+        text_color: 0xFFFFFF
         widgets:
           - obj:
-              id: nav_status_group
-              width: SIZE_CONTENT
-              height: SIZE_CONTENT
-              pad_all: 0
-              bg_opa: 0%
-              border_opa: 0%
-              layout:
-                type: FLEX
-                flex_flow: ROW
-                flex_align_cross: CENTER
-                pad_column: 6
+              id: header_maintenance_badge
+              styles: [ home_row_style, header_alert_style ]
+              layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, flex_align_track: CENTER }
+              hidden: true
+              bg_color: 0xB91C1C
               widgets:
-                - label:
-                    id: nav_status_heat_icon
-                    hidden: true
-                    text: "\U000F0238"
-                    text_color: 0xF97316
-                    text_font: font_mdi_36
-                - label:
-                    id: nav_status_cool_icon
-                    hidden: true
-                    text: "\U000F0717"
-                    text_color: 0x38BDF8
-                    text_font: font_mdi_36
-                - label:
-                    id: nav_status_dhw_icon
-                    hidden: true
-                    text: "\U000F058F"
-                    text_color: 0x22D3EE
-                    text_font: font_mdi_36
-                - obj:
-                    id: nav_status_warning_btn
-                    hidden: true
-                    width: 34
-                    height: 34
-                    pad_left: 4
-                    pad_right: 4
-                    pad_top: 2
-                    pad_bottom: 2
-                    radius: 8
-                    bg_color: 0xF59E0B
-                    bg_opa: 100%
-                    border_opa: 0%
-                    on_click:
-                      - script.execute: open_service_warnings_tab
-                    widgets:
-                      - label:
-                          id: nav_status_warning_icon
-                          text: "\U000F0026"
-                          text_color: 0xFFFFFF
-                          text_font: font_mdi_24
-                          align: CENTER
-                - obj:
-                    id: nav_status_error_btn
-                    hidden: true
-                    width: 34
-                    height: 34
-                    pad_left: 4
-                    pad_right: 4
-                    pad_top: 2
-                    pad_bottom: 2
-                    radius: 8
-                    bg_color: 0xEF4444
-                    bg_opa: 100%
-                    border_opa: 0%
-                    on_click:
-                      - script.execute: open_service_errors_tab
-                    widgets:
-                      - label:
-                          id: nav_status_error_icon
-                          text: "\U000F0026"
-                          text_color: 0xFFFFFF
-                          text_font: font_mdi_24
-                          align: CENTER
-
+                - label: { text: "\U000F0906", text_font: font_mdi_24 }
+                - label: { id: header_maintenance_badge_label, text: "${t_warmtepomp_gestopt}" }
           - obj:
-              id: header_connectivity_group
-              width: SIZE_CONTENT
-              height: SIZE_CONTENT
-              pad_all: 0
-              bg_opa: 0%
-              border_opa: 0%
-              layout:
-                type: FLEX
-                flex_flow: ROW
-                flex_align_cross: CENTER
-                pad_column: 6
+              id: header_emergency_badge
+              styles: [ home_row_style, header_alert_style ]
+              layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, flex_align_track: CENTER }
+              hidden: true
+              bg_color: 0xEA580C
               widgets:
-                - label:
-                    id: nav_status_ha_icon
-                    text: "\U000F07D0"
-                    text_color: 0xEF4444
-                    text_font: font_mdi_36
-                - label:
-                    id: nav_status_wifi_icon
-                    text: "\U000F092E"
-                    text_color: 0xD1D5DB
-                    text_font: font_mdi_36
-
-    - obj:
-        id: header_maintenance_badge
-        ignore_layout: true
-        hidden: true
-        align: TOP_MID
-        y: 2
-        width: SIZE_CONTENT
-        height: SIZE_CONTENT
-        pad_left: 10
-        pad_right: 10
-        pad_top: 2
-        pad_bottom: 2
-        bg_color: 0xB91C1C
-        bg_opa: 100%
-        radius: 10
-        border_width: 0
-        border_opa: 0%
-        layout:
-          type: FLEX
-          flex_flow: ROW
-          flex_align_cross: CENTER
-          pad_column: 4
-        widgets:
-          - label:
-              text: "\U000F0BE0"
-              text_color: 0xFFFFFF
-              text_font: font_mdi_24
-          - label:
-              id: header_maintenance_badge_label
-              text: "${t_warmtepomp_gestopt}"
-              text_color: 0xFFFFFF
-              text_font: font_text_20
-
-    - obj:
-        id: header_emergency_badge
-        ignore_layout: true
-        hidden: true
-        align: TOP_MID
-        y: 2
-        width: SIZE_CONTENT
-        height: SIZE_CONTENT
-        pad_left: 10
-        pad_right: 10
-        pad_top: 2
-        pad_bottom: 2
-        bg_color: 0xF97316
-        bg_opa: 100%
-        radius: 10
-        border_width: 0
-        border_opa: 0%
-        layout:
-          type: FLEX
-          flex_flow: ROW
-          flex_align_cross: CENTER
-          pad_column: 4
-        widgets:
-          - label:
-              text: "\U000F0026"
-              text_color: 0xFFFFFF
-              text_font: font_mdi_24
-          - label:
-              text: "${t_noodbedrijf_actief}"
-              text_color: 0xFFFFFF
-              text_font: font_text_20
-
-    - obj:
-        id: header_model_badge
-        ignore_layout: true
-        hidden: false
-        align: TOP_MID
-        y: 34
-        width: SIZE_CONTENT
-        height: SIZE_CONTENT
-        pad_left: 10
-        pad_right: 10
-        pad_top: 2
-        pad_bottom: 2
-        bg_color: 0x475569
-        bg_opa: 100%
-        radius: 10
-        border_width: 0
-        border_opa: 0%
-        layout:
-          type: FLEX
-          flex_flow: ROW
-          flex_align_cross: CENTER
-          pad_column: 4
-        widgets:
-          - label:
-              text: "\U000F1A44"
-              text_color: 0xFFFFFF
-              text_font: font_mdi_24
-          - label:
-              id: header_model_badge_label
-              text: "${t_verbinden_2}"
-              text_color: 0xFFFFFF
-              text_font: font_text_20
-
+                - label: { text: "\U000F0026", text_font: font_mdi_24 }
+                - label: { text: "${t_noodbedrijf_actief}" }
+          - obj:
+              id: nav_status_error_btn
+              styles: [ home_row_style, header_alert_style ]
+              layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, flex_align_track: CENTER }
+              hidden: true
+              clickable: true
+              bg_color: 0xDC2626
+              on_click:
+                - script.execute: open_service_errors_tab
+              widgets:
+                - label: { text: "\U000F0026", text_font: font_mdi_24 }
+                - label: { id: nav_status_error_label, text: "" }
+          - obj:
+              id: nav_status_warning_btn
+              styles: [ home_row_style, header_alert_style ]
+              layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, flex_align_track: CENTER }
+              hidden: true
+              clickable: true
+              bg_color: 0xB45309
+              on_click:
+                - script.execute: open_service_warnings_tab
+              widgets:
+                - label: { text: "\U000F0026", text_font: font_mdi_24 }
+                - label: { id: nav_status_warning_label, text: "" }
+          - label: { id: nav_status_heat_icon, hidden: true, text: "\U000F0238", styles: header_circle_style, text_color: 0xFB923C }
+          - label: { id: nav_status_cool_icon, hidden: true, text: "\U000F0717", styles: header_circle_style, text_color: 0x7CC4F5 }
+          - label: { id: nav_status_dhw_icon, hidden: true, text: "\U000F058F", styles: header_circle_style, text_color: 0x5BB4F0 }
+          - label: { id: nav_status_ha_icon, text: "\U000F07D0", styles: header_circle_style, text_color: 0xEF4444 }
+          - label: { id: nav_status_wifi_icon, text: "\U000F092E", styles: header_circle_style, text_color: 0xD1D5DB }
+          - label: { id: header_clock, hidden: true, text: "", text_font: font_text_24 }

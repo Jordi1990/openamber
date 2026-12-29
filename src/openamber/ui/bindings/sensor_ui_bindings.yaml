@@ -9,51 +9,35 @@
   on_value:
     then:
       - lambda: |-
-          lv_label_set_text(id(water_aanvoer_value), str_sprintf("%.1f°C", x).c_str());
-          lv_obj_send_event(id(water_aanvoer_value), lvgl::lv_update_event, nullptr);
-          id(update_water_mode_temperature_display).execute();
+          openamber_home::page().mark_dirty();
           id(update_service_diag_summary_ui).execute();
 
 - id: !extend inlet_temperature_tui
   on_value:
     then:
       - lambda: |-
-          lv_label_set_text(id(water_retour_value), str_sprintf("%.1f°C", x).c_str());
-          lv_obj_send_event(id(water_retour_value), lvgl::lv_update_event, nullptr);
-          id(update_water_mode_temperature_display).execute();
+          openamber_home::page().mark_dirty();
           id(update_service_diag_summary_ui).execute();
 
 - id: !extend heat_exchanger_delta_t
   on_value:
     then:
-      - lvgl.label.update:
-          id: water_delta_value
-          text:
-            format: "%.1f°C"
-            args: ['x']
+      - lambda: |-
+          openamber_home::page().mark_dirty();
 
 # ── Home page: Tiles ──
 - id: !extend fan_rpm_sensor
   on_value:
     then:
       - lambda: |-
-          lv_obj_set_style_bg_color(id(tile_fan), [&]() -> lv_color_t {
-            if (x > 0) return lv_color_hex(0xF5F8FC);
-            return lv_color_hex(0x919191);
-          }(), LV_PART_MAIN);
-          lv_label_set_text(id(tile_fan_value), str_sprintf("%.0f RPM", x).c_str());
-          lv_obj_send_event(id(tile_fan_value), lvgl::lv_update_event, nullptr);
+          openamber_home::page().mark_dirty();
           id(update_service_diag_summary_ui).execute();
 
 - id: !extend pump_p0_current_pwm_sensor
   on_value:
     then:
       - lambda: |-
-          lv_obj_set_style_bg_color(id(tile_pump), [&]() -> lv_color_t {
-            if (x > 0) return lv_color_hex(0xF5F8FC);
-            return lv_color_hex(0x919191);
-          }(), LV_PART_MAIN);
-          id(update_home_pump_tile_state).execute();
+          openamber_home::page().mark_dirty();
           id(update_service_diag_summary_ui).execute();
           lv_label_set_text(id(service_p0_pwm_slider_value), str_sprintf("%.0f %%", x).c_str());
           lv_obj_send_event(id(service_p0_pwm_slider_value), lvgl::lv_update_event, nullptr);
@@ -66,33 +50,32 @@
 - id: !extend active_water_flow
   on_value:
     then:
-      - script.execute: update_home_pump_tile_state
+      - lambda: |-
+          openamber_home::page().mark_dirty();
 
 - id: !extend cop_hour_heating
   on_value:
     then:
-      - script.execute: update_water_mode_efficiency_display
+      - lambda: |-
+          openamber_home::page().mark_dirty();
 
 - id: !extend eer_hour_cooling
   on_value:
     then:
-      - script.execute: update_water_mode_efficiency_display
+      - lambda: |-
+          openamber_home::page().mark_dirty();
 
 - id: !extend cop_hour_dhw
   on_value:
     then:
-      - script.execute: update_water_mode_efficiency_display
+      - lambda: |-
+          openamber_home::page().mark_dirty();
 
 - id: !extend current_compressor_frequency
   on_value:
     then:
       - lambda: |-
-          lv_obj_set_style_bg_color(id(tile_compressor), [&]() -> lv_color_t {
-            if (x > 0) return lv_color_hex(0xF5F8FC);
-            return lv_color_hex(0x919191);
-          }(), LV_PART_MAIN);
-          lv_label_set_text(id(tile_compressor_value), str_sprintf("%.0f Hz", x).c_str());
-          lv_obj_send_event(id(tile_compressor_value), lvgl::lv_update_event, nullptr);
+          openamber_home::page().mark_dirty();
           id(update_service_diag_summary_ui).execute();
           if (x > 0) lv_obj_clear_state(id(set_custom_defrost_force_btn), LV_STATE_DISABLED);
           else lv_obj_add_state(id(set_custom_defrost_force_btn), LV_STATE_DISABLED);
@@ -107,13 +90,7 @@
   on_value:
     then:
       - lambda: |-
-          if (!isnan(x)) {
-            lv_label_set_text(id(header_outdoor), str_sprintf("%.1f°C", x).c_str());
-            lv_obj_send_event(id(header_outdoor), lvgl::lv_update_event, nullptr);
-          } else {
-            lv_label_set_text(id(header_outdoor), "-.-°C");
-            lv_obj_send_event(id(header_outdoor), lvgl::lv_update_event, nullptr);
-          }
+          openamber_home::page().mark_dirty();
           id(update_service_diag_summary_ui).execute();
 
 # ── Home page: Mode temperature values ──
@@ -121,41 +98,28 @@
   on_value:
     then:
       - lambda: |-
-          id(update_water_mode_temperature_display).execute();
+          openamber_home::page().mark_dirty();
           id(update_service_diag_summary_ui).execute();
-          if (isnan(x)) {
-            lv_label_set_text(id(dhw_tank_temp_value), "-°C");
-            lv_obj_send_event(id(dhw_tank_temp_value), lvgl::lv_update_event, nullptr);
-          } else {
-            lv_label_set_text(id(dhw_tank_temp_value), str_sprintf("%.1f°C", x).c_str());
-            lv_obj_send_event(id(dhw_tank_temp_value), lvgl::lv_update_event, nullptr);
-          }
 
 - id: !extend current_dhw_setpoint_sensor
   on_value:
     then:
       - lambda: |-
-          id(update_water_mode_temperature_display).execute();
+          openamber_home::page().mark_dirty();
           id(update_service_diag_summary_ui).execute();
-          if (isnan(x)) {
-            lv_label_set_text(id(dhw_tank_target_value), "-°C");
-            lv_obj_send_event(id(dhw_tank_target_value), lvgl::lv_update_event, nullptr);
-          } else {
-            lv_label_set_text(id(dhw_tank_target_value), str_sprintf("%.1f°C", x).c_str());
-            lv_obj_send_event(id(dhw_tank_target_value), lvgl::lv_update_event, nullptr);
-          }
 
 - id: !extend heat_cool_control_temperature
   on_value:
     then:
       - lambda: |-
-          id(update_water_mode_temperature_display).execute();
+          openamber_home::page().mark_dirty();
           id(update_service_diag_summary_ui).execute();
 
 - id: !extend effective_room_temperature
   on_value:
     then:
       - lambda: |-
+          openamber_home::page().mark_dirty();
           if (isnan(x)) {
             lv_label_set_text(id(home_therm_current_temp_value), "-.-°C");
             lv_obj_send_event(id(home_therm_current_temp_value), lvgl::lv_update_event, nullptr);
@@ -168,7 +132,7 @@
   on_value:
     then:
       - lambda: |-
-          id(update_water_mode_temperature_display).execute();
+          openamber_home::page().mark_dirty();
           id(update_service_diag_summary_ui).execute();
 
 - id: !extend thermal_power
@@ -281,11 +245,4 @@
   on_value:
     then:
       - script.execute: update_custom_defrost_humidity_ui
-      # Home page: humidity below the outdoor temperature, hidden without a value.
-      - lambda: |-
-          if (std::isnan(x)) {
-            lv_obj_add_flag(id(water_tc_outdoor_humidity_row), LV_OBJ_FLAG_HIDDEN);
-            return;
-          }
-          lv_label_set_text(id(header_outdoor_humidity), str_sprintf("%.0f%%", x).c_str());
-          lv_obj_clear_flag(id(water_tc_outdoor_humidity_row), LV_OBJ_FLAG_HIDDEN);
+      - lambda: 'openamber_home::page().mark_dirty();'

@@ -1,3 +1,5 @@
+# Home page. The widgets are placed, sized and coloured by home_page.h: the active function (heating, cooling or hot
+# water) gets the large card, and without an active mode both cards have the same size.
 obj:
   id: page_home
   width: 100%
@@ -6,1009 +8,197 @@ obj:
   y: 70
   bg_opa: 0%
   border_opa: 0%
+  pad_all: 0
   scrollbar_mode: "OFF"
   scrollable: false
-  pad_left: 24
-  pad_right: 24
-  pad_top: 10
-  pad_bottom: 10
-  layout:
-    type: GRID
-    grid_rows: [ FR(1) ]
-    grid_columns: [ FR(13), FR(6) ]
-    pad_column: 16
-
   widgets:
     - obj:
-        id: home_left_wrapper
-        width: 100%
-        height: 100%
-        grid_cell_row_pos: 0
-        grid_cell_column_pos: 0
-        grid_cell_x_align: STRETCH
-        grid_cell_y_align: STRETCH
-        bg_opa: 0%
-        border_opa: 0%
+        id: home_panel
+        x: 26
+        y: 6
+        width: 972
+        height: 444
+        bg_color: 0xF5F8FC
+        bg_opa: 100%
+        radius: 16
+        border_width: 0
         pad_all: 0
-        scrollbar_mode: "OFF"
         scrollable: false
-        layout:
-          type: FLEX
-          flex_flow: ROW
-          pad_column: 16
+        text_font: font_text_20
+        text_color: 0x1F2933
         widgets:
+          # ── Status bar: active mode on the left, outdoor values on the right ──
           - obj:
-              id: water_card
-              flex_grow: 1
-              height: 100%
-              bg_color: 0xF5F8FC
-              bg_opa: 100%
-              radius: 18
-              pad_left: 24
-              pad_right: 24
-              pad_top: 20
-              pad_bottom: 20
-              border_width: 0
-              border_opa: 0%
-              shadow_width: 10
-              shadow_spread: 0
-              shadow_color: 0x000000
-              shadow_opa: 20%
-              scrollbar_mode: "OFF"
-              scrollable: false
+              id: home_bar
+              styles: home_card_style
+              x: 14
+              y: 14
+              width: 944
+              height: 60
+              pad_left: 16
+              pad_right: 16
               widgets:
                 - obj:
-                    id: water_circuit_header_group
-                    align: TOP_LEFT
-                    x: -4
-                    y: 0
-                    width: SIZE_CONTENT
-                    height: SIZE_CONTENT
-                    pad_all: 0
-                    bg_opa: 0%
-                    border_opa: 0%
-                    layout:
-                      type: FLEX
-                      flex_flow: ROW
-                      flex_align_cross: CENTER
-                      pad_column: 8
-                    widgets:
-                      - label:
-                          id: water_circuit_header_icon
-                          text: "\U000F058C"
-                          text_color: 0x0072CE
-                          text_font: font_mdi_30
-                          y: 2
-                      - label:
-                          id: water_circuit_header_text
-                          text: "${t_watercircuit}"
-                          text_color: 0x1F2933
-                          text_font: font_mdi_24
-
-                - obj:
-                    id: water_mode_chip
-                    align: TOP_RIGHT
-                    x: -4
-                    y: 0
-                    width: SIZE_CONTENT
-                    height: SIZE_CONTENT
-                    pad_left: 10
-                    pad_right: 12
-                    pad_top: 4
-                    pad_bottom: 4
-                    bg_color: 0xF97316
-                    bg_opa: 100%
-                    radius: 16
-                    border_width: 0
-                    border_opa: 0%
-
-                    layout:
-                      type: FLEX
-                      flex_flow: ROW
-                      flex_align_cross: CENTER
-                      pad_column: 6
-                    widgets:
-                      - label:
-                          id: water_mode_icon
-                          text: "\U000F0238"
-                          text_color: 0xFFFFFF
-                          text_font: font_mdi_24
-                      - label:
-                          id: water_mode_text
-                          text: "${t_verwarmen}"
-                          text_color: 0xFFFFFF
-                          text_font: font_mdi_24
-                      - label:
-                          id: water_mode_efficiency_text
-                          text: ""
-                          text_color: 0xFFFFFF
-                          text_font: font_text_20
-                          hidden: true
-
-                - image:
-                    id: water_diagram_img
-                    src: img_water_circuit
-                    align: CENTER
-                    y: -48
-
-                - obj:
-                    id: water_aanvoer_group
+                    id: home_mode_group
+                    styles: home_row_style
+                    layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, flex_align_track: CENTER }
                     align: LEFT_MID
-                    x: 8
-                    y: -52
-                    width: SIZE_CONTENT
-                    height: SIZE_CONTENT
-                    bg_color: 0xFFFFFF
-                    bg_opa: 100%
-                    radius: 12
-                    border_width: 1
-                    border_color: 0xD7E0EA
-                    border_opa: 100%
-                    pad_left: 7
-                    pad_right: 7
-                    pad_top: 6
-                    pad_bottom: 6
-                    layout:
-                      type: FLEX
-                      flex_flow: ROW
-                      flex_align_cross: CENTER
-                      pad_column: 8
                     widgets:
-                      - obj:
-                          id: water_aanvoer_icon_ring
-                          width: 40
-                          height: 40
-                          bg_color: 0xFFFFFF
-                          bg_opa: 100%
-                          radius: 20
-                          border_width: 2
-                          border_color: 0xE84A2A
-                          border_opa: 100%
-                          pad_left: 0
-                          pad_right: 0
-                          pad_top: 0
-                          pad_bottom: 0
-                          widgets:
-                            - label:
-                                id: water_aanvoer_icon
-                                text: "\U000F050F"
-                                text_color: 0xE84A2A
-                                text_font: font_mdi_24
-                                align: CENTER
-                      - obj:
-                          id: water_aanvoer_text_col
-                          width: SIZE_CONTENT
-                          height: SIZE_CONTENT
-                          bg_opa: 0%
-                          border_opa: 0%
-                          pad_all: 0
-                          layout:
-                            type: FLEX
-                            flex_flow: COLUMN
-                            flex_align_cross: START
-                            pad_row: 4
-                          widgets:
-                            - label:
-                                id: water_aanvoer_label
-                                text: "${t_aanvoer}"
-                                text_color: 0x1F2933
-                                text_font: font_text_20
-                            - label:
-                                id: water_aanvoer_value
-                                text: "-°C"
-                                text_color: 0xE84A2A
-                                text_font: font_text_24
-
+                      - label: { id: home_mode_icon, text: "\U000F0238", text_font: font_mdi_36 }
+                      - label: { id: home_mode_text, text: "", text_font: font_value_big }
+                      - label: { id: home_efficiency_text, text: "", hidden: true }
+                      - label: { id: home_defrost_pill, text: "", hidden: true, styles: home_pill_style, bg_color: 0xFFFFFF, bg_opa: 22% }
                 - obj:
-                    id: water_retour_group
+                    id: home_outdoor_group
+                    styles: home_row_style
+                    layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, flex_align_track: CENTER }
                     align: RIGHT_MID
-                    x: -8
-                    y: -52
-                    width: SIZE_CONTENT
-                    height: SIZE_CONTENT
-                    bg_color: 0xFFFFFF
-                    bg_opa: 100%
-                    radius: 12
-                    border_width: 1
-                    border_color: 0xD7E0EA
-                    border_opa: 100%
-                    pad_left: 7
-                    pad_right: 7
-                    pad_top: 6
-                    pad_bottom: 6
-                    layout:
-                      type: FLEX
-                      flex_flow: ROW
-                      flex_align_cross: CENTER
-                      flex_align_main: SPACE_BETWEEN
-                      pad_column: 8
                     widgets:
-                      - obj:
-                          id: water_retour_text_col
-                          width: SIZE_CONTENT
-                          height: SIZE_CONTENT
-                          bg_opa: 0%
-                          border_opa: 0%
-                          pad_all: 0
-                          layout:
-                            type: FLEX
-                            flex_flow: COLUMN
-                            flex_align_cross: START
-                            pad_row: 4
-                          widgets:
-                            - label:
-                                id: water_retour_label
-                                text: "${t_retour}"
-                                text_color: 0x1F2933
-                                text_font: font_text_20
-                            - label:
-                                id: water_retour_value
-                                text: "-°C"
-                                text_color: 0x1B61B8
-                                text_font: font_text_24
-                      - obj:
-                          id: water_retour_icon_ring
-                          width: 40
-                          height: 40
-                          bg_color: 0xFFFFFF
-                          bg_opa: 100%
-                          radius: 20
-                          border_width: 2
-                          border_color: 0x1B61B8
-                          border_opa: 100%
-                          pad_left: 0
-                          pad_right: 0
-                          pad_top: 0
-                          pad_bottom: 0
-                          widgets:
-                            - label:
-                                id: water_retour_icon
-                                text: "\U000F050F"
-                                text_color: 0x1B61B8
-                                text_font: font_mdi_24
-                                align: CENTER
+                      - label: { text: "\U000F0595", text_font: font_mdi_24 }
+                      - label: { id: header_outdoor, text: "-.-°C", text_font: font_text_24 }
+                      - label: { id: header_outdoor_humidity, text: "", hidden: true }
+                - label: { id: home_frost_pill, text: "", hidden: true, styles: home_pill_style, align: RIGHT_MID, bg_color: 0xE3EEFA, bg_opa: 100%, text_color: 0x15457A }
 
-                - obj:
-                    id: water_delta_group
-                    align: CENTER
-                    x: 20
-                    y: 52
-                    bg_opa: 0%
-                    border_opa: 0%
-                    pad_all: 0
-                    layout:
-                      type: FLEX
-                      flex_flow: COLUMN
-                      flex_align_cross: CENTER
-                      pad_row: 2
-                    widgets:
-                      - label:
-                          id: water_delta_label
-                          text: "\U000F01C2 T"
-                          text_color: 0x1F2933
-                          text_font: font_mdi_24
-                      - label:
-                          id: water_delta_value
-                          text: "-°C"
-                          text_color: 0x1F2933
-                          text_font: font_text_24
+          # ── Heating / cooling: floor loop, drawn as lines in home_page.h ──
+          - obj:
+              id: home_heat_card
+              styles: home_card_style
+              y: 84
+              height: 264
+              widgets:
+                - label: { id: home_heat_icon, text: "\U000F058C", styles: home_card_icon_style }
+                - label: { id: home_heat_title, text: "${t_verwarming}", text_font: font_text_24 }
+                - obj: { id: home_loop, bg_color: 0xF5F8FC, bg_opa: 100%, border_color: 0xD7E0EA, border_opa: 100%, pad_all: 0, scrollable: false, clickable: false }
+                - label: { id: water_tc_value, text: "-°C", text_font: font_value_big }
+                - label: { id: water_aanvoer_target_value, text: "", styles: home_muted_style }
+                - label: { id: home_heat_paused, text: "${t_gepauzeerd}", styles: home_muted_style, hidden: true, x: 16, y: 213 }
 
-                - obj:
-                    id: water_tc_panel
-                    align: BOTTOM_MID
-                    x: 0
-                    y: -8
-                    width: 640
-                    height: SIZE_CONTENT
-                    scrollbar_mode: "OFF"
-                    scrollable: false
-                    bg_color: 0xFFFFFF
-                    bg_opa: 100%
-                    radius: 14
-                    border_width: 1
-                    border_color: 0xD7E0EA
-                    border_opa: 100%
-                    pad_left: 14
-                    pad_right: 14
-                    pad_top: 10
-                    pad_bottom: 10
-                    layout:
-                      type: FLEX
-                      flex_flow: ROW
-                      flex_align_main: CENTER
-                      flex_align_cross: CENTER
-                      pad_column: 6
-                    widgets:
-                      - obj:
-                          id: water_tc_current_col
-                          width: 190
-                          height: SIZE_CONTENT
-                          scrollbar_mode: "OFF"
-                          scrollable: false
-                          bg_opa: 0%
-                          border_opa: 0%
-                          pad_left: 32
-                          pad_right: 0
-                          pad_top: 0
-                          pad_bottom: 0
-                          layout:
-                            type: FLEX
-                            flex_flow: ROW
-                            flex_align_cross: CENTER
-                            pad_column: 10
-                          widgets:
-                            - obj:
-                                id: water_tc_current_icon_ring
-                                width: 34
-                                height: 34
-                                bg_color: 0xFFFFFF
-                                bg_opa: 100%
-                                radius: 17
-                                border_width: 2
-                                border_color: 0x5C4CC2
-                                border_opa: 100%
-                                pad_all: 0
-                                widgets:
-                                  - label:
-                                      id: water_tc_current_icon
-                                      text: "\U000F050F"
-                                      text_color: 0x5C4CC2
-                                      text_font: font_mdi_24
-                                      align: CENTER
-                            - obj:
-                                id: water_tc_current_text_col
-                                width: SIZE_CONTENT
-                                height: SIZE_CONTENT
-                                bg_opa: 0%
-                                border_opa: 0%
-                                pad_all: 0
-                                layout:
-                                  type: FLEX
-                                  flex_flow: COLUMN
-                                  flex_align_cross: START
-                                  pad_row: 2
-                                widgets:
-                                  - label:
-                                      id: water_tc_current_label
-                                      text: "${t_afgifte_tc}"
-                                      text_color: 0x1F2933
-                                      text_font: font_text_20
-                                  - label:
-                                      id: water_tc_value
-                                      text: "-°C"
-                                      text_color: 0x5C4CC2
-                                      text_font: font_text_24
-                      - obj:
-                          id: water_tc_divider
-                          width: 1
-                          height: 54
-                          bg_color: 0xD7E0EA
-                          bg_opa: 100%
-                          border_opa: 0%
-                      - obj:
-                          id: water_tc_target_col
-                          width: 150
-                          height: SIZE_CONTENT
-                          scrollbar_mode: "OFF"
-                          scrollable: false
-                          bg_opa: 0%
-                          border_opa: 0%
-                          pad_all: 0
-                          layout:
-                            type: FLEX
-                            flex_flow: ROW
-                            flex_align_cross: CENTER
-                            pad_column: 8
-                          widgets:
-                            - obj:
-                                id: water_tc_target_icon_ring
-                                width: 34
-                                height: 34
-                                bg_color: 0xFFFFFF
-                                bg_opa: 100%
-                                radius: 17
-                                border_width: 2
-                                border_color: 0x5C4CC2
-                                border_opa: 100%
-                                pad_all: 0
-                                widgets:
-                                  - label:
-                                      id: water_tc_target_icon
-                                      text: "\U000F0493"
-                                      text_color: 0x5C4CC2
-                                      text_font: font_mdi_24
-                                      align: CENTER
-                            - obj:
-                                id: water_tc_target_text_col
-                                width: SIZE_CONTENT
-                                height: SIZE_CONTENT
-                                bg_opa: 0%
-                                border_opa: 0%
-                                pad_all: 0
-                                layout:
-                                  type: FLEX
-                                  flex_flow: COLUMN
-                                  flex_align_cross: START
-                                  pad_row: 2
-                                widgets:
-                                  - label:
-                                      id: water_tc_target_label
-                                      text: "${t_doel}"
-                                      text_color: 0x1F2933
-                                      text_font: font_text_20
-                                  - label:
-                                      id: water_aanvoer_target_value
-                                      text: "-°C"
-                                      text_color: 0x5C4CC2
-                                      text_font: font_text_24
-                      - obj:
-                          id: water_tc_divider_2
-                          width: 1
-                          height: 54
-                          bg_color: 0xD7E0EA
-                          bg_opa: 100%
-                          border_opa: 0%
-                      - obj:
-                          id: water_tc_outdoor_col
-                          width: 170
-                          height: SIZE_CONTENT
-                          scrollbar_mode: "OFF"
-                          scrollable: false
-                          bg_opa: 0%
-                          border_opa: 0%
-                          pad_all: 0
-                          layout:
-                            type: FLEX
-                            flex_flow: COLUMN
-                            flex_align_cross: START
-                            pad_row: 2
-                          widgets:
-                            - obj:
-                                id: water_tc_outdoor_temp_row
-                                width: SIZE_CONTENT
-                                height: SIZE_CONTENT
-                                scrollbar_mode: "OFF"
-                                scrollable: false
-                                bg_opa: 0%
-                                border_opa: 0%
-                                pad_all: 0
-                                layout:
-                                  type: FLEX
-                                  flex_flow: ROW
-                                  flex_align_cross: CENTER
-                                  pad_column: 10
-                                widgets:
-                                  - obj:
-                                      id: water_tc_outdoor_icon_ring
-                                      width: 34
-                                      height: 34
-                                      bg_color: 0xFFFFFF
-                                      bg_opa: 100%
-                                      radius: 17
-                                      border_width: 2
-                                      border_color: 0x0072CE
-                                      border_opa: 100%
-                                      pad_all: 0
-                                      widgets:
-                                        - label:
-                                            id: water_tc_outdoor_icon
-                                            text: "\U000F050F"
-                                            text_color: 0x0072CE
-                                            text_font: font_mdi_24
-                                            align: CENTER
-                                  - obj:
-                                      id: water_tc_outdoor_text_col
-                                      width: SIZE_CONTENT
-                                      height: SIZE_CONTENT
-                                      bg_opa: 0%
-                                      border_opa: 0%
-                                      pad_all: 0
-                                      layout:
-                                        type: FLEX
-                                        flex_flow: COLUMN
-                                        flex_align_cross: START
-                                        pad_row: 2
-                                      widgets:
-                                        - label:
-                                            id: water_tc_outdoor_label
-                                            text: "${t_buiten}"
-                                            text_color: 0x1F2933
-                                            text_font: font_text_20
-                                        - label:
-                                            id: header_outdoor
-                                            text: "-.-°C"
-                                            text_color: 0x0072CE
-                                            text_font: font_text_24
-                            # Outdoor humidity (outdoor_humidity) below the temperature, only shown while it has a value.
-                            - obj:
-                                id: water_tc_outdoor_humidity_row
-                                hidden: true
-                                width: SIZE_CONTENT
-                                height: SIZE_CONTENT
-                                scrollbar_mode: "OFF"
-                                scrollable: false
-                                bg_opa: 0%
-                                border_opa: 0%
-                                pad_all: 0
-                                layout:
-                                  type: FLEX
-                                  flex_flow: ROW
-                                  flex_align_cross: CENTER
-                                  pad_column: 10
-                                widgets:
-                                  - obj:
-                                      id: water_tc_outdoor_humidity_icon_ring
-                                      width: 34
-                                      height: 34
-                                      bg_color: 0xFFFFFF
-                                      bg_opa: 100%
-                                      radius: 17
-                                      border_width: 2
-                                      border_color: 0x0072CE
-                                      border_opa: 100%
-                                      pad_all: 0
-                                      widgets:
-                                        - label:
-                                            id: water_tc_outdoor_humidity_icon
-                                            text: "\U000F058E"
-                                            text_color: 0x0072CE
-                                            text_font: font_mdi_24
-                                            align: CENTER
-                                  - label:
-                                      id: header_outdoor_humidity
-                                      text: "-%"
-                                      text_color: 0x0072CE
-                                      text_font: font_text_24
-
-          # ── DHW Tank Card (greyed out when DHW not enabled) ──
+          # ── Hot water: tank that fills with the temperature, line at the setpoint ──
           - obj:
               id: dhw_tank_card
-              width: 160
-              height: 100%
-              opa: 40%
-              bg_color: 0xF5F8FC
-              bg_opa: 100%
-              radius: 18
-              pad_left: 12
-              pad_right: 12
-              pad_top: 16
-              pad_bottom: 12
-              border_width: 0
-              border_opa: 0%
-              shadow_width: 10
-              shadow_spread: 0
-              shadow_color: 0x000000
-              shadow_opa: 20%
-              scrollbar_mode: "OFF"
-              scrollable: false
+              styles: home_card_style
+              y: 84
+              height: 264
               widgets:
-                # Title
-                - label:
-                    id: dhw_tank_title
-                    text: "${t_tapwater}"
-                    text_color: 0x1F2933
-                    text_font: font_mdi_24
-                    align: TOP_MID
-                    y: 0
-
-                # DHW boost button (orange while a boost runs, see dhw_boost_switch in switch_ui_bindings)
+                - label: { id: home_dhw_icon, text: "\U000F058F", styles: home_card_icon_style }
+                - label: { id: home_dhw_title, text: "${t_tapwater}", text_font: font_text_24 }
+                - obj: { id: home_tank, bg_opa: 100%, bg_grad: home_tank_gradient, border_opa: 100%, pad_all: 0, scrollable: false, clickable: false }
+                - obj: { id: home_tank_target, height: 4, radius: 2, bg_color: 0x1F2933, bg_opa: 100%, border_width: 0, pad_all: 0, clickable: false }
+                - label: { id: dhw_tank_temp_value, text: "-°C", text_font: font_value_big }
+                - label: { id: dhw_tank_target_value, text: "", styles: home_muted_style }
+                - label: { id: home_boost_status, text: "", text_color: 0xEA580C, hidden: true, x: 264, y: 152 }
+                - label: { id: home_boost_remaining, text: "", styles: home_muted_style, hidden: true }
                 - obj:
                     id: dhw_boost_btn
-                    align: TOP_MID
-                    y: 32
-                    width: 112
-                    height: 32
-                    radius: 16
-                    bg_color: 0xE6F1FB
-                    bg_opa: 100%
-                    border_width: 0
+                    height: 50
+                    radius: 12
+                    bg_color: 0xEA580C
+                    border_width: 2
+                    border_color: 0xEA580C
+                    border_opa: 100%
+                    text_color: 0xEA580C
                     pad_all: 0
-                    scrollbar_mode: "OFF"
                     scrollable: false
-                    pressed:
-                      bg_color: 0xBFDBFE
                     on_click:
                       - switch.toggle: dhw_boost_switch
                     widgets:
-                      - label:
-                          id: dhw_boost_btn_icon
-                          text: "\U000F14DE ${t_boost}"
-                          text_color: 0x185FA5
-                          text_font: font_mdi_24
-                          align: CENTER
+                      - label: { id: dhw_boost_btn_label, text: "\U000F14DE ${t_boost}", align: CENTER }
 
-                # Tank visualization area
-                - obj:
-                    id: dhw_tank_area
-                    align: CENTER
-                    y: 0
-                    width: 100%
-                    height: 280
-                    bg_opa: 0%
-                    border_opa: 0%
-                    pad_all: 0
-                    scrollbar_mode: "OFF"
-                    scrollable: false
-                    widgets:
-                      # Flow arrow up (left side, visible when pump on)
-                      - label:
-                          id: dhw_flow_arrow_up
-                          text: "\U000F005D"
-                          text_color: 0x22D3EE
-                          text_font: font_mdi_24
-                          align: LEFT_MID
-                          x: 0
-                          y: -30
-                          hidden: true
+          # ── Without hot water, internal thermostat: room temperature and setpoint ──
+          - obj:
+              id: home_room_card
+              styles: home_card_style
+              y: 84
+              height: 264
+              hidden: true
+              widgets:
+                - label: { text: "\U000F0F54", styles: home_card_icon_style, x: 16, y: 14 }
+                - label: { text: "${t_kamer}", text_font: font_text_24, x: 66, y: 19 }
+                - label: { id: home_room_value, text: "-.-°C", text_font: font_value_big, align: TOP_MID, x: -20, y: 92 }
+                - label: { text: "${t_nu}", styles: home_muted_style, align: TOP_MID, x: 66, y: 103 }
+                - label: { id: home_room_dec, text: "\U000F0374", styles: home_step_style, align: BOTTOM_MID, x: -108, y: -42, on_click: [ script.execute: { id: thermostat_step_setpoint, delta: -0.1 } ] }
+                - label: { id: home_room_setpoint, text: "", text_font: font_value_big, align: BOTTOM_MID, y: -50 }
+                - label: { id: home_room_inc, text: "\U000F0415", styles: home_step_style, align: BOTTOM_MID, x: 108, y: -42, on_click: [ script.execute: { id: thermostat_step_setpoint, delta: 0.1 } ] }
 
-                      # Flow arrow down (left side, visible when pump on)
-                      - label:
-                          id: dhw_flow_arrow_down
-                          text: "\U000F0045"
-                          text_color: 0x22D3EE
-                          text_font: font_mdi_24
-                          align: LEFT_MID
-                          x: 0
-                          y: 30
-                          hidden: true
+          # ── Without hot water, external thermostat: last 6 hours of Tc (lines are created in home_page.h) ──
+          - obj:
+              id: home_graph_card
+              styles: home_card_style
+              y: 84
+              height: 264
+              hidden: true
+              on_click:
+                - script.execute: { id: nav_select_tab, tab_index: 5 }
+              widgets:
+                - label: { text: "\U000F08D4", styles: home_card_icon_style, x: 16, y: 14 }
+                - label: { text: "${t_afgifte}", text_font: font_text_24, x: 66, y: 19 }
 
-                      # Tank image with text overlay
-                      - obj:
-                          id: dhw_tank_body
-                          align: CENTER
-                          width: 130
-                          height: 260
-                          bg_opa: 0%
-                          border_opa: 0%
-                          scrollbar_mode: "OFF"
-                          scrollable: false
-                          widgets:
-                            # Tank background image
-                            - image:
-                                id: dhw_tank_img
-                                src: img_dhw_tank
-                                align: CENTER
+          # ── Supply, return and difference: on the large card of the active function ──
+          - obj:
+              id: home_flow_group
+              x: 280
+              width: 330
+              height: 54
+              bg_opa: 0%
+              border_width: 0
+              pad_all: 0
+              scrollable: false
+              clickable: false
+              text_font: font_text_24
+              widgets:
+                - label: { text: "${t_aanvoer}", styles: home_muted_style }
+                - label: { id: water_aanvoer_value, text: "-°C", y: 25 }
+                - label: { text: "${t_retour}", styles: home_muted_style, x: 110 }
+                - label: { id: water_retour_value, text: "-°C", x: 110, y: 25 }
+                - label: { text: "${t_verschil}", styles: home_muted_style, x: 220 }
+                - label: { id: water_delta_value, text: "-°C", x: 220, y: 25 }
 
-                            # Current temperature (large, centered in upper half)
-                            - label:
-                                id: dhw_tank_temp_value
-                                text: "-°C"
-                                text_color: 0x1F2933
-                                text_font: font_value_big
-                                align: CENTER
-                                y: -20
-
-                            # "Doel" caption
-                            - label:
-                                id: dhw_tank_target_caption
-                                text: "${t_doel}"
-                                text_color: 0x475569
-                                text_font: font_mdi_24
-                                align: CENTER
-                                y: 16
-
-                            # Target temperature
-                            - label:
-                                id: dhw_tank_target_value
-                                text: "-°C"
-                                text_color: 0x1F2933
-                                text_font: font_mdi_24
-                                align: CENTER
-                                y: 40
-
-                      # Circulation spinner (visible when pump on)
-                      - spinner:
-                          id: dhw_circulation_spinner
-                          align: RIGHT_MID
-                          x: -2
-                          width: 36
-                          height: 36
-                          spin_time: 2s
-                          arc_length: 90deg
-                          arc_width: 3
-                          arc_color: 0xBFDBFE
-                          indicator:
-                            arc_width: 3
-                            arc_color: 0x22D3EE
-                          hidden: true
-
-                # Pump status block at bottom (icon / label / state)
-                - obj:
-                    id: dhw_pump_status_row
-                    align: BOTTOM_MID
-                    width: SIZE_CONTENT
-                    height: SIZE_CONTENT
-                    bg_opa: 0%
-                    border_opa: 0%
-                    pad_top: 0
-                    pad_bottom: 0
-                    pad_left: 0
-                    pad_right: 0
-                    layout:
-                      type: FLEX
-                      flex_flow: COLUMN
-                      flex_align_main: CENTER
-                      flex_align_cross: CENTER
-                      pad_row: 2
-                    widgets:
-                      - label:
-                          id: dhw_pump_icon
-                          text: "\U000F058F"
-                          text_color: 0x0072CE
-                          text_font: font_mdi_24
-                      - label:
-                          id: dhw_pump_title
-                          text: "${t_pomp}"
-                          text_color: 0x1F2933
-                          text_font: font_text_20
-                      - label:
-                          id: dhw_pump_state_label
-                          text: "${t_uit}"
-                          text_color: 0x1F2933
-                          text_font: font_text_20
-
-    - obj:
-        id: home_tiles_grid
-        width: 100%
-        height: 100%
-        grid_cell_row_pos: 0
-        grid_cell_column_pos: 1
-        grid_cell_x_align: STRETCH
-        grid_cell_y_align: STRETCH
-        bg_opa: 0%
-        border_opa: 0%
-        pad_all: 0
-        layout:
-          type: GRID
-          grid_rows: [ FR(1), FR(1), FR(1) ]
-          grid_columns: [ FR(1), FR(1) ]
-          pad_row: 14
-          pad_column: 14
-
-        widgets:
+          # ── Components ──
           - obj:
               id: tile_fan
-              width: 100%
-              height: 100%
-              grid_cell_row_pos: 0
-              grid_cell_column_pos: 0
-              grid_cell_x_align: STRETCH
-              grid_cell_y_align: STRETCH
-              bg_color: 0x919191
-              bg_opa: 100%
-              radius: 16
-              pad_left: 8
-              pad_right: 8
-              pad_top: 8
-              pad_bottom: 8
-              border_width: 0
-              border_opa: 0%
-
+              styles: home_tile_style
+              x: 14
               widgets:
-                - label:
-                    id: tile_fan_icon
-                    text: "\U000F0210"
-                    text_color: 0x0072CE
-                    text_font: font_mdi_24
-                    align: TOP_MID
-                    y: 4
-
-                - label:
-                    id: tile_fan_title
-                    text: "${t_fan}"
-                    text_color: 0x1F2933
-                    text_font: font_text_20
-                    align: CENTER
-                    y: -4
-
-                - label:
-                    id: tile_fan_value
-                    text: "0 RPM"
-                    align: BOTTOM_MID
-                    y: -4
-
+                - label: { text: "\U000F0210", x: 12, y: 10, text_font: font_mdi_24 }
+                - label: { id: tile_fan_value, text: "", x: 44, y: 11 }
+                - label: { id: tile_fan_name, text: "${t_fan}", x: 12, y: 38, styles: home_muted_style }
           - obj:
               id: tile_pump
-              width: 100%
-              height: 100%
-              grid_cell_row_pos: 0
-              grid_cell_column_pos: 1
-              grid_cell_x_align: STRETCH
-              grid_cell_y_align: STRETCH
-              bg_color: 0x919191
-              bg_opa: 100%
-              radius: 16
-              pad_left: 8
-              pad_right: 8
-              pad_top: 8
-              pad_bottom: 8
-              border_width: 0
-              border_opa: 0%
-
+              styles: home_tile_style
+              x: 173
               widgets:
-                - label:
-                    id: tile_pump_icon
-                    text: "\U000F058F"
-                    text_color: 0x0072CE
-                    text_font: font_mdi_24
-                    align: TOP_MID
-                    y: 4
-
-                - label:
-                    id: tile_pump_title
-                    text: "${t_pomp}"
-                    text_color: 0x1F2933
-                    text_font: font_text_20
-                    align: CENTER
-                    y: -4
-
-                - label:
-                    id: tile_pump_state
-                    text: "${t_uit}"
-                    align: BOTTOM_MID
-                    y: -2
-
-          - obj:
-              id: tile_defrost
-              width: 100%
-              height: 100%
-              grid_cell_row_pos: 1
-              grid_cell_column_pos: 0
-              grid_cell_x_align: STRETCH
-              grid_cell_y_align: STRETCH
-              bg_color: 0x919191
-              bg_opa: 100%
-              radius: 16
-              pad_left: 8
-              pad_right: 8
-              pad_top: 8
-              pad_bottom: 8
-              border_width: 0
-              border_opa: 0%
-
-              widgets:
-                - label:
-                    id: tile_defrost_icon
-                    text: "\U000F12CB"
-                    text_color: 0x0072CE
-                    text_font: font_mdi_24
-                    align: TOP_MID
-                    y: 4
-
-                - label:
-                    id: tile_defrost_title
-                    text: "${t_defrost}"
-                    text_color: 0x1F2933
-                    text_font: font_text_20
-                    align: CENTER
-                    y: -4
-
-                - label:
-                    id: tile_defrost_state
-                    text: "${t_uit}"
-                    align: BOTTOM_MID
-                    y: -4
-
+                - label: { text: "\U000F058F", x: 12, y: 10, text_font: font_mdi_24 }
+                - label: { id: tile_pump_state, text: "", x: 44, y: 11 }
+                - label: { id: tile_pump_name, text: "${t_pomp}", x: 12, y: 38, styles: home_muted_style }
           - obj:
               id: tile_compressor
-              width: 100%
-              height: 100%
-              grid_cell_row_pos: 1
-              grid_cell_column_pos: 1
-              grid_cell_x_align: STRETCH
-              grid_cell_y_align: STRETCH
-              bg_color: 0x919191
-              bg_opa: 100%
-              radius: 16
-              pad_left: 8
-              pad_right: 8
-              pad_top: 8
-              pad_bottom: 8
-              border_width: 0
-              border_opa: 0%
-
+              styles: home_tile_style
+              x: 331
               widgets:
-                - label:
-                    id: tile_compressor_icon
-                    text: "\U000F1A44"
-                    text_color: 0x0072CE
-                    text_font: font_mdi_24
-                    align: TOP_MID
-                    y: 4
-
-                - label:
-                    id: tile_compressor_title
-                    text: "${t_compressor}"
-                    text_color: 0x1F2933
-                    text_font: font_text_20
-                    align: CENTER
-                    y: -4
-
-                - label:
-                    id: tile_compressor_value
-                    text: "0 Hz"
-                    align: BOTTOM_MID
-                    y: -4
-
+                - label: { text: "\U000F1A44", x: 12, y: 10, text_font: font_mdi_24 }
+                - label: { id: tile_compressor_value, text: "", x: 44, y: 11 }
+                - label: { id: tile_compressor_name, text: "${t_compressor}", x: 12, y: 38, styles: home_muted_style }
+          - obj:
+              id: tile_defrost
+              styles: home_tile_style
+              x: 490
+              widgets:
+                - label: { text: "\U000F12CB", x: 12, y: 10, text_font: font_mdi_24 }
+                - label: { id: tile_defrost_state, text: "", x: 44, y: 11 }
+                - label: { id: tile_defrost_name, text: "${t_ontdooien}", x: 12, y: 38, styles: home_muted_style }
           - obj:
               id: tile_backup_heater
-              width: 100%
-              height: 100%
-              grid_cell_row_pos: 2
-              grid_cell_column_pos: 0
-              grid_cell_x_align: STRETCH
-              grid_cell_y_align: STRETCH
-              bg_color: 0x919191
-              bg_opa: 100%
-              radius: 16
-              pad_left: 8
-              pad_right: 8
-              pad_top: 8
-              pad_bottom: 8
-              border_width: 0
-              border_opa: 0%
-
+              styles: home_tile_style
+              x: 648
               widgets:
-                - label:
-                    id: tile_backup_icon
-                    text: "\U000F0238"
-                    text_color: 0x0072CE
-                    text_font: font_mdi_24
-                    align: TOP_MID
-                    y: 4
-
-                - label:
-                    id: tile_backup_title
-                    text: "${t_backup_heater}"
-                    text_color: 0x1F2933
-                    text_font: font_text_20
-                    align: CENTER
-                    y: -10
-
-                - label:
-                    id: tile_backup_state
-                    text: "${t_uit}"
-                    align: BOTTOM_MID
-                    y: -4
-
+                - label: { text: "\U000F0238", x: 12, y: 10, text_font: font_mdi_24 }
+                - label: { id: tile_backup_state, text: "", x: 44, y: 11 }
+                - label: { id: tile_backup_heater_name, text: "${t_element}", x: 12, y: 38, styles: home_muted_style }
           - obj:
               id: tile_baseplate
-              width: 100%
-              height: 100%
-              grid_cell_row_pos: 2
-              grid_cell_column_pos: 1
-              grid_cell_x_align: STRETCH
-              grid_cell_y_align: STRETCH
-              bg_color: 0x919191
-              bg_opa: 100%
-              radius: 16
-              pad_left: 8
-              pad_right: 8
-              pad_top: 8
-              pad_bottom: 8
-              border_width: 0
-              border_opa: 0%
-
+              styles: home_tile_style
+              x: 807
               widgets:
-                - label:
-                    id: tile_baseplate_icon
-                    text: "\U000F0438"
-                    text_color: 0x0072CE
-                    text_font: font_mdi_24
-                    align: TOP_MID
-                    y: 4
-
-                - label:
-                    id: tile_baseplate_title
-                    text: "${t_bodemplaat_verwarming}"
-                    text_color: 0x1F2933
-                    text_font: font_text_20
-                    align: CENTER
-                    y: -4
-
-                - label:
-                    id: tile_baseplate_state
-                    text: "${t_uit}"
-                    align: BOTTOM_MID
-                    y: -4
-
+                - label: { text: "\U000F0438", x: 12, y: 10, text_font: font_mdi_24 }
+                - label: { id: tile_baseplate_state, text: "", x: 44, y: 11 }
+                - label: { id: tile_baseplate_name, text: "${t_bodemplaat}", x: 12, y: 38, styles: home_muted_style }

@@ -8,10 +8,10 @@ MIN_ON_S = 600
 def test_backup_heater_ui_bindings_and_turn_off_flow(clean_system):
     """
     Workflow Test:
-    1. Verify backup heater is initially off and UI displays 'UIT' / unchecked.
-    2. Turn on backup heater via space heating emergency mode demand, verify UI updates (label 'AAN', switch checked).
+    1. Verify backup heater is initially off and UI displays 'Uit' / unchecked.
+    2. Turn on backup heater via space heating emergency mode demand, verify UI updates (label 'Aan', switch checked).
     3. Simulate temperature reaching setpoint + shutoff condition.
-    4. Verify controller shuts off backup heater and UI immediately reflects shutdown ('UIT' / unchecked).
+    4. Verify controller shuts off backup heater and UI immediately reflects shutdown ('Uit' / unchecked).
     """
     openamber = clean_system
 
@@ -25,7 +25,7 @@ def test_backup_heater_ui_bindings_and_turn_off_flow(clean_system):
     assert relay_switch_widget.get("checked") is False, "LVGL switch widget should initially be unchecked"
 
     backup_label = openamber.get_label("tile_backup_state")
-    assert backup_label == "UIT", "LVGL label tile_backup_state should initially display 'UIT'"
+    assert backup_label == "Uit", "LVGL label tile_backup_state should initially display 'Uit'"
 
     # -------------------------------------------------------------------------
     # Step 2: Trigger heating demand requiring backup heater (emergency mode)
@@ -71,7 +71,7 @@ def test_backup_heater_ui_bindings_and_turn_off_flow(clean_system):
     assert relay_switch_widget.get("checked") is True, "LVGL switch widget should be checked when heater is ON"
 
     backup_label = openamber.get_label("tile_backup_state")
-    assert backup_label == "AAN", "LVGL label should display 'AAN' when backup heater is active"
+    assert backup_label == "Aan", "LVGL label should display 'Aan' when backup heater is active"
 
     # -------------------------------------------------------------------------
     # Step 3: Simulate temperature rising to setpoint + stop delta
@@ -100,8 +100,8 @@ def test_backup_heater_ui_bindings_and_turn_off_flow(clean_system):
     )
 
     backup_label = openamber.get_label("tile_backup_state")
-    assert backup_label == "UIT", (
-        "LVGL label should display 'UIT' when backup heater turns off"
+    assert backup_label == "Uit", (
+        "LVGL label should display 'Uit' when backup heater turns off"
     )
 
     # Cleanup

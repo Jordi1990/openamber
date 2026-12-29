@@ -122,6 +122,7 @@ public:
   void write_mixing_valve_zone1_pid_value(float value);
   void write_mixing_valve_zone2_pid_value(float value);
   float get_mixing_valve_zone1_position() const;
+  uint32_t get_dhw_boost_remaining_s() const;
   float get_mixing_valve_zone2_position() const;
   void reset_pump_interval();
   void request_custom_defrost();

@@ -14,23 +14,11 @@ packages:
 
 image:
   - platform: file
-    file: openamber/ui/images/water_circuit.png
-    id: img_water_circuit
-    type: RGB565
-    transparency: alpha_channel
-    resize: 350x420
-  - platform: file
     file: openamber/ui/images/icon.png
     id: openamber_icon
     type: RGB565
-    resize: 57x70
+    resize: 43x52
     transparency: alpha_channel
-  - platform: file
-    file: openamber/ui/images/dhw_tank.png
-    id: img_dhw_tank
-    type: RGB565
-    transparency: alpha_channel
-    resize: 130x260
   - platform: file
     file: openamber/ui/images/logo-512x512.png
     id: openamber_logo
@@ -44,6 +32,14 @@ lvgl:
   log_level: ERROR
   bottom_layer:
     bg_color: 0x0A2747
+  # Water level of the DHW tank on the home page: empty above the first stop. home_page.h moves the stops.
+  gradients:
+    - id: home_tank_gradient
+      direction: VER
+      stops:
+        - { color: 0xE8EDF3, position: 0 }
+        - { color: 0x0072CE, position: 127 }
+        - { color: 0x5BA8E8, position: 255 }
   # Shared styles for the menu tiles (settings and service): stored once instead of as local style
   # properties on every tile, icon and label.
   style_definitions:
@@ -116,6 +112,80 @@ lvgl:
       align: CENTER
       text_color: 0x185FA5
       text_font: font_mdi_24
+    # Home page and header
+    - id: home_card_style
+      bg_color: 0xFFFFFF
+      bg_opa: 100%
+      radius: 14
+      border_width: 1
+      border_color: 0xD7E0EA
+      border_opa: 100%
+      pad_all: 0
+    - id: home_tile_style
+      y: 358
+      width: 151
+      height: 72
+      bg_color: 0xFFFFFF
+      bg_opa: 100%
+      radius: 14
+      border_width: 1
+      border_color: 0xD7E0EA
+      border_opa: 100%
+      pad_all: 0
+      text_color: 0x94A3B8
+    - id: home_muted_style
+      text_color: 0x64748B
+      text_font: font_text_20
+    - id: home_row_style
+      width: SIZE_CONTENT
+      height: SIZE_CONTENT
+      bg_opa: 0%
+      border_width: 0
+      pad_all: 0
+      pad_column: 12
+    - id: home_pill_style
+      height: 32
+      radius: 16
+      pad_left: 14
+      pad_right: 14
+      pad_top: 4
+    - id: home_card_icon_style
+      width: 40
+      height: 40
+      radius: 20
+      bg_color: 0xE3EEFA
+      bg_opa: 100%
+      text_color: 0x15457A
+      text_font: font_mdi_24
+      text_align: CENTER
+      pad_top: 6
+    - id: home_step_style
+      width: 52
+      height: 52
+      radius: 26
+      bg_color: 0xE6F1FB
+      bg_opa: 100%
+      text_color: 0x185FA5
+      text_font: font_mdi_24
+      text_align: CENTER
+      pad_top: 12
+    - id: header_circle_style
+      width: 44
+      height: 44
+      radius: 22
+      bg_color: 0x15395F
+      bg_opa: 100%
+      text_font: font_mdi_24
+      text_align: CENTER
+      pad_top: 8
+    - id: header_alert_style
+      text_color: 0xFFFFFF
+      height: 44
+      radius: 22
+      bg_opa: 100%
+      pad_left: 12
+      pad_right: 12
+      pad_column: 8
   widgets:
     - !include root_bg.yaml
     - !include header_bar.yaml

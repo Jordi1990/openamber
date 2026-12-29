@@ -935,6 +935,17 @@ public:
     id(dhw_boost_switch).turn_off();
   }
 
+  /// @brief Time left before DHW_BOOST_MAX_DURATION_S ends the active DHW boost, 0 without a boost.
+  uint32_t GetBoostRemainingSeconds() const
+  {
+    if (!id(dhw_boost_switch).state)
+    {
+      return 0;
+    }
+    const uint32_t elapsed_s = boost_started_ms_ == 0 ? 0 : (App.get_loop_component_start_time() - boost_started_ms_) / 1000UL;
+    return elapsed_s >= DHW_BOOST_MAX_DURATION_S ? 0 : DHW_BOOST_MAX_DURATION_S - elapsed_s;
+  }
+
   void CheckLegionellaCycle()
   {
     if(!id(legio_enabled_switch).state || !id(dhw_enabled_switch).state)
