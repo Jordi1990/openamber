@@ -1,0 +1,6 @@
+# Menu Page: Tapwater Boost
+# ------------------------------------------------------------
+id: panel_dhw_page_boost
+title: "${t_boost}"
+styles: setting_page_style
+widgets: !include page_settings_tab_dhw_boost_content.yaml

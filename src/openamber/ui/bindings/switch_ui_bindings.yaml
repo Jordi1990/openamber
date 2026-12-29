@@ -193,6 +193,21 @@
           }
           id(update_service_deaeration_ui).execute();
 
+# ── DHW boost: home page button and settings toggles ──
+- id: !extend dhw_boost_switch
+  on_state:
+    then:
+      - lambda: |-
+          lvgl::LvglComponent::lv_obj_set_state_value(id(set_dhw_boost_switch_ui), LV_STATE_CHECKED, (x));
+          lv_obj_set_style_bg_color(id(dhw_boost_btn), x ? lv_color_hex(0xF59E0B) : lv_color_hex(0xE6F1FB), LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(dhw_boost_btn_icon), x ? lv_color_hex(0xFFFFFF) : lv_color_hex(0x185FA5), LV_PART_MAIN);
+
+- id: !extend dhw_boost_backup_heater_switch
+  on_state:
+    then:
+      - lambda: |-
+          lvgl::LvglComponent::lv_obj_set_state_value(id(set_dhw_boost_heater_switch_ui), LV_STATE_CHECKED, (x));
+
 # ── Settings: Ontdooien via tapwatervat toggle ──
 - id: !extend defrost_from_dhw_tank_switch
   on_state:

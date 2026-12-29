@@ -169,6 +169,9 @@ static const uint32_t DHW_PUMP_TEMPERATURE_SETTLE_TIME_S = 2 * 60;
 // with limited resolution, so a rate taken between two 5s controller updates is mostly 0 with
 // occasional spikes; averaging over a few minutes gives the actual heating speed.
 static const uint32_t DHW_HEATING_RATE_WINDOW_S = 3 * 60;
+// A DHW boost ends once the tank reaches the boost setpoint, and at the latest after this time (a setpoint the heat
+// pump cannot reach would otherwise keep DHW running outside the schedule).
+static const uint32_t DHW_BOOST_MAX_DURATION_S = 3 * 60 * 60;
 
 
 // ============================================================================

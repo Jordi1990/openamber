@@ -1285,6 +1285,25 @@ number:
       - component.update: current_dhw_setpoint_sensor
 
 - platform: template
+  id: dhw_boost_temperature_number
+  name: "Tapwaterboost setpointverhoging"
+  optimistic: True
+  restore_value: True
+  initial_value: 5
+  step: 1
+  mode: box
+  min_value: 0
+  max_value: 20
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+  on_value:
+    then:
+      - component.update: current_dhw_setpoint_sensor
+
+- platform: template
   id: sg_ready_heating_boost_temperature_number
   name: "SG-Ready verwarmingsboost setpoint"
   optimistic: True
