@@ -1,11 +1,24 @@
 changelog:
   categories:
-    - title: 🏕 Features
+    - title: ⚠️ Breaking changes
       labels:
-        - '*'
-      exclude:
-        labels:
-          - dependencies
+        - breaking-change
+    - title: 🚀 New features
+      labels:
+        - new-feature
+    - title: ✨ Enhancements
+      labels:
+        - enhancement
+    - title: 🐛 Bug fixes
+      labels:
+        - bug
+    - title: 🔧 Maintenance
+      labels:
+        - maintenance
     - title: 👒 Dependencies
       labels:
+        - dependency
         - dependencies
+    - title: Other changes
+      labels:
+        - '*'
