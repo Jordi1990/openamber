@@ -222,6 +222,21 @@ def test_max_duration_depends_on_outside_temperature(clean_system, ta, expected)
         assert value == pytest.approx(expected, abs=0.5)
 
 
+def test_sg_ready_max_boost_ends_heating_priority(max_duration):
+    """An SG Ready max boost never starts an interruption, and ends a running heating priority: DHW may go on."""
+    openamber = max_duration
+    monitor = FlowMonitor(openamber)
+    _start_dhw_during_heating(openamber, monitor)
+    assert monitor.advance_until("dhw_heating_priority_active_sensor", True, max_s=31 * 60, step=30)
+    openamber.set_select("sg_ready_mode_select", "Max boost")
+    try:
+        monitor.advance(10, step=5)
+        assert openamber.get_entity("dhw_heating_priority_active_sensor") is False
+        assert openamber.get_entity("dhw_demand_active_sensor") is True
+    finally:
+        openamber.set_select("sg_ready_mode_select", "Normaal")
+        openamber.step(ms=50)
+
 def test_no_interruption_above_mild_temperature(max_duration):
     """Above the mild outside temperature there is no maximum: the run goes on with heat demand."""
     openamber = max_duration

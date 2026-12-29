@@ -1057,10 +1057,12 @@ void OpenAmberComponent::UpdateDhwMaxDuration()
     const uint32_t priority_ms = (uint32_t) id(dhw_heating_priority_duration_number).state * 60000UL;
     const bool elapsed = HasElapsedMs(dhw_heating_priority_started_ms_, priority_ms, now);
     const bool heat_demand = id(heat_demand_active_sensor).state;
-    if (!enabled || elapsed || !heat_demand)
+    // An SG Ready max boost wants the tank heated now: it ends the priority, as it never starts one.
+    const bool max_boost = id(sg_ready_max_boost_mode_active_sensor).state;
+    if (!enabled || elapsed || !heat_demand || max_boost)
     {
       ESP_LOGI("amber", "Maximum DHW duration: heating priority ended (%s), DHW may continue.",
-               !enabled ? "switched off" : (elapsed ? "time elapsed" : "no heat demand"));
+               !enabled ? "switched off" : (elapsed ? "time elapsed" : (max_boost ? "SG Ready max boost" : "no heat demand")));
       dhw_heating_priority_started_ms_ = 0;
       id(dhw_heating_priority_active_sensor).publish_state(false);
     }
