@@ -2,7 +2,9 @@
 
 With heat demand a DHW run is interrupted once it reaches the maximum duration: DHW demand drops, heating takes the
 running compressor over (hot switch) and has priority for "Verwarmen na onderbreking tapwater", or until the heat
-demand ends. Afterwards the interrupted run is finished up to the setpoint, also above the restart threshold.
+demand ends. Afterwards the interrupted run resumes, also above the restart threshold; as a new run with its own
+maximum duration, so DHW and heating take turns until the tank reaches its setpoint.
+A run that has reached its setpoint is never interrupted, also not while the compressor and pumps stop.
 The maximum is set like a heating curve on the 1 h average outside temperature: the cold weather duration at or below
 the cold temperature, the mild weather duration at the mild temperature, linear in between, no maximum above it.
 The mild weather duration is never shorter than the cold one, the mild temperature stays above the cold one.
@@ -172,6 +174,30 @@ def test_no_interruption_without_heat_demand(max_duration):
     openamber.step(ms=50)
     assert openamber.get_entity("dhw_heating_priority_active_sensor") is True
     assert openamber.get_entity("dhw_demand_active_sensor") is False
+
+
+def test_no_interruption_after_reaching_setpoint(max_duration):
+    """A long run without heat demand (past maximum + 30 min) reaches its setpoint. Heat demand while the compressor
+    and pumps stop does not start a heating priority: the run is done, a later draw may restart DHW at once."""
+    openamber = max_duration
+    openamber.set_sensor("dhw_temperature_tw_sensor", 40.0)
+    openamber.step(ms=50)
+    assert advance_until_state(openamber, "state_machine_state_dhw", "Compressor running", max_s=600)
+    openamber.set_sensor("outlet_temperature_tuo", 45.0)
+    openamber.set_sensor("inlet_temperature_tui", 40.0)
+    openamber.set_sensor("heat_cool_temperature_tc", 30.0)
+    openamber.advance_time(seconds=65 * 60, step_s=30)
+    openamber.step(ms=50)
+    assert openamber.get_entity("state_machine_state_main") == "DHW"
+
+    openamber.set_sensor("dhw_temperature_tw_sensor", 50.5)
+    openamber.set_switch("heat_demand_switch", True)
+    openamber.step(ms=50)
+    assert openamber.get_entity("dhw_active") is True, "The run should still be stopping"
+    for _ in range(12):
+        openamber.advance_time(seconds=5, step_s=5)
+        openamber.step(ms=50)
+        assert openamber.get_entity("dhw_heating_priority_active_sensor") is False
 
 
 def test_no_interruption_with_switch_off(max_duration):

@@ -1030,10 +1030,13 @@ bool OpenAmberComponent::IsDhwRunAlmostDone() const
 /// there is heat demand is interrupted: DHW demand drops (dhw_heating_priority_active_sensor), so the DHW controller
 /// stops as on any end of demand (a running defrost or oil return cycle is finished first) and heating takes the
 /// compressor over (hot switch). Space heating then has priority for "Verwarmen na onderbreking tapwater", or until
-/// the heat demand ends. Afterwards the interrupted run is finished up to the setpoint (dhw_resume_interrupted_run).
-/// Without heat demand the run continues, as with Daikin: the maximum only applies when the house needs the heat.
-/// A run that is almost at its setpoint is finished first (IsDhwRunAlmostDone). Never during a legionella run or an
-/// SG Ready boost.
+/// the heat demand ends. Afterwards the interrupted run resumes (dhw_resume_interrupted_run), also above the restart
+/// threshold. The resumed run is a new run with its own maximum duration: if it reaches that maximum below the setpoint,
+/// it is interrupted again, so DHW and heating take turns and heating never waits longer than the maximum (as with
+/// Mitsubishi Ecodan). Without heat demand the run continues, as with Daikin: the maximum only applies when the house
+/// needs the heat. A run that is almost at its setpoint is finished first (IsDhwRunAlmostDone), and a run that has
+/// reached its setpoint (still active while the compressor and pumps stop) is never interrupted. Never during a
+/// legionella run or an SG Ready boost.
 void OpenAmberComponent::UpdateDhwMaxDuration()
 {
   const uint32_t now = App.get_loop_component_start_time();
@@ -1067,9 +1070,10 @@ void OpenAmberComponent::UpdateDhwMaxDuration()
       id(dhw_heating_priority_active_sensor).publish_state(false);
     }
   }
-  else if (enabled && GetDhwRunRemainingMs() == 0 && !id(dhw_legionella_run_active_sensor).state &&
-           !id(sg_ready_max_boost_mode_active_sensor).state && id(heat_demand_active_sensor).state &&
-           !IsDhwRunAlmostDone())
+  else if (enabled && GetDhwRunRemainingMs() == 0 &&
+           id(dhw_temperature_tw_sensor).state < id(current_dhw_setpoint_sensor).state &&
+           !id(dhw_legionella_run_active_sensor).state && !id(sg_ready_max_boost_mode_active_sensor).state &&
+           id(heat_demand_active_sensor).state && !IsDhwRunAlmostDone())
   {
     ESP_LOGI("amber", "Maximum DHW duration of %.0f min reached with heat demand, interrupting DHW for %.0f min of heating.",
              GetDhwMaxDurationMinutes(), id(dhw_heating_priority_duration_number).state);
