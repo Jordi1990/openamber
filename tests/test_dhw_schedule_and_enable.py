@@ -15,6 +15,8 @@ Covers:
 
 import pytest
 
+from helpers import advance_until_state
+
 
 def test_dhw_enabled_switch_suppresses_demand_and_shuts_down_running_dhw(clean_system):
     """
@@ -312,23 +314,25 @@ def test_dhw_demand_holds_while_three_way_valve_moves(clean_system):
     openamber.set_sensor("dhw_temperature_tw_sensor", 44.9)
     openamber.step(ms=200)
     assert openamber.get_entity("dhw_demand_active_sensor") is True
+    assert advance_until_state(openamber, "state_machine_state_main", "Waiting for 3-way valve", max_s=15, step=1)
     assert openamber.get_entity("three_way_valve_dhw_switch") is True
+    assert openamber.get_entity("state_machine_state_dhw") == "Idle"
+    assert openamber.get_entity("dhw_active") is True, "DHW counts as active from the valve command on"
 
     # Tw back just above the threshold while the valve still moves and the DHW cycle has not started.
     openamber.advance_time(seconds=20, step_s=5)
     assert openamber.get_entity("state_machine_state_main") == "Waiting for 3-way valve"
-    assert openamber.get_entity("state_machine_state_dhw") == "Idle"
-    assert openamber.get_entity("dhw_active") is True, "DHW counts as active from the valve command on"
     openamber.set_sensor("dhw_temperature_tw_sensor", 45.1)
     openamber.step(ms=200)
     assert openamber.get_entity("dhw_demand_active_sensor") is True, "Demand must hold until the setpoint is reached"
 
     # After the valve travel time the DHW cycle starts and the valve never went back to heating.
-    for _ in range(16):
-        openamber.advance_time(seconds=5, step_s=1)
+    for _ in range(60):
+        openamber.advance_time(seconds=1, step_s=1)
         assert openamber.get_entity("three_way_valve_dhw_switch") is True, "3-way valve must stay on DHW"
         assert openamber.get_entity("state_machine_state_main") != "Heat/Cool"
     assert openamber.get_entity("state_machine_state_main") == "DHW"
+    assert openamber.get_entity("state_machine_state_dhw") != "Idle"
     assert openamber.get_entity("dhw_active") is True
 
     # Demand ends at the setpoint as before.
