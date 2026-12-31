@@ -70,6 +70,12 @@ binary_sensor:
         return true;
       }
 
+      // Maximum DHW duration: space heating has priority after an interrupted run.
+      if(id(dhw_heating_priority_active_sensor).state)
+      {
+        return false;
+      }
+
       if(!id(dhw_schedule_active_sensor).state)
       {
          return false;
@@ -81,6 +87,12 @@ binary_sensor:
       }
 
       if(id(dhw_active).state)
+      {
+        return true;
+      }
+
+      // An interrupted run is finished after the heating priority, also above the restart threshold.
+      if(id(dhw_resume_interrupted_run))
       {
         return true;
       }
@@ -128,6 +140,14 @@ binary_sensor:
 
 - platform: template
   id: dhw_active
+
+# Maximum DHW duration: a DHW run was interrupted and space heating has priority now. Published by the controller.
+- platform: template
+  id: dhw_heating_priority_active_sensor
+  name: "Tapwater onderbroken voor verwarmen"
+  device_class: running
+  web_server:
+    sorting_group_id: diagnostic
 
 - platform: template
   name: "Legionellacyclus actief"

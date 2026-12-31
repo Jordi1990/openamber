@@ -41,6 +41,24 @@ enum class DHWState
   WAIT_FOR_STATE_SWITCH,
 };
 
+/// @brief Maximum DHW duration in minutes at the current 1 h average outside temperature (switch "Tapwater maximale
+/// duur"), set like a heating curve: the cold weather duration at or below the cold temperature, the mild weather
+/// duration at the mild temperature, linear in between. Above the mild temperature there is no maximum (NAN): the
+/// house loses little heat then. Without an outside temperature the cold weather duration applies.
+inline float GetDhwMaxDurationMinutes()
+{
+  const float cold_minutes = id(dhw_max_duration_cold_number).state;
+  const float mild_minutes = id(dhw_max_duration_mild_number).state;
+  const float cold = id(dhw_max_duration_cold_temperature).state;
+  const float mild = id(dhw_max_duration_mild_temperature).state;
+  const float ta = id(temperature_outside_ta_avg_1h).state;
+  if (std::isnan(ta) || ta <= cold || mild <= cold)
+    return cold_minutes;
+  if (ta > mild)
+    return NAN;
+  return cold_minutes + (mild_minutes - cold_minutes) * (ta - cold) / (mild - cold);
+}
+
 class DHWController : public BaseController<DHWState>
 {
 private:

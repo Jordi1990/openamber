@@ -78,6 +78,17 @@ switch:
   web_server: 
     sorting_group_id: dhw_settings
 
+# Maximum DHW duration: with heat demand a long DHW run is interrupted and space heating gets priority for a while
+# (see dhw_max_duration_cold_number). Defaults to off so existing installs keep DHW priority as before.
+- platform: template
+  id: dhw_max_duration_enabled_switch
+  name: "Tapwater maximale duur"
+  optimistic: True
+  restore_mode: RESTORE_DEFAULT_OFF
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
 # Ontdooien via tapwatervat: a defrost during heating takes its heat from the DHW tank instead of the heating
 # circuit when that is too cold to defrost on (see DEFROST_DHW_TANK_* in constants.h). Defaults to off so existing
 # installs defrost as before.

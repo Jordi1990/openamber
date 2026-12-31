@@ -200,6 +200,13 @@
       - lambda: |-
           lvgl::LvglComponent::lv_obj_set_state_value(id(set_defrost_from_dhw_tank_switch_ui), LV_STATE_CHECKED, (x));
 
+# ── Settings: Maximale tapwaterduur toggle ──
+- id: !extend dhw_max_duration_enabled_switch
+  on_state:
+    then:
+      - lambda: |-
+          lvgl::LvglComponent::lv_obj_set_state_value(id(set_dhw_max_duration_switch_ui), LV_STATE_CHECKED, (x));
+
 # ── Settings: DHW schedule toggle ──
 # ── Settings: Legionella toggle ──
 - id: !extend legio_enabled_switch

@@ -1,0 +1,6 @@
+# Menu Page: Tapwater Maximale duur
+# ------------------------------------------------------------
+id: panel_dhw_page_max_duur
+title: "${t_max_duur}"
+styles: setting_page_style
+widgets: !include page_settings_tab_dhw_max_duur_content.yaml

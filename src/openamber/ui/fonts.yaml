@@ -98,6 +98,7 @@
         - "\U000F1542"  # mdi-tune-variant (menu tile)
         - "\U000F1A43"  # mdi-heat-pump (menu tile)
         - "\U000F1A71"  # mdi-snowflake-thermometer (menu tile)
+        - "\U000F051B"  # mdi-timer-outline (menu tile Max. duur)
         - "\U000F1B91"  # mdi-wrench-cog (menu tile)
         - "\U000F06B0"  # mdi-update (system tile)
         - "\U000F0709"  # mdi-restart (system tile)

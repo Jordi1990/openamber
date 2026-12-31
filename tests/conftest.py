@@ -127,6 +127,7 @@ def clean_system(openamber):
     openamber.press_button("controlled_stop_resume_button")
     openamber.set_switch("dhw_enabled_switch", True)
     openamber.set_switch("dhw_schedule_enabled_switch", False)
+    openamber.set_switch("dhw_max_duration_enabled_switch", False)
     openamber.set_switch("silent_mode_enabled_switch", False)
     openamber.set_select("silent_mode_compressor_mode", "Gemiddeld")
     openamber.set_time("silent_mode_start_time", 23, 0, 0)

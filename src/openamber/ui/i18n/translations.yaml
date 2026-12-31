@@ -2742,3 +2742,63 @@
 - nl: "Nog geen flowkalibratie: start die via Service > Onderhoud"
   de: "Noch keine Durchflusskalibrierung: über Service > Wartung starten"
   en: "No flow calibration yet: start it via Service > Maintenance"
+- key: t_max_duur
+  nl: "Max. duur"
+  de: "Max. Dauer"
+  en: "Max. duration"
+- key: t_maximale_tapwaterduur
+  nl: "Maximale tapwaterduur"
+  de: "Maximale Warmwasserdauer"
+  en: "Maximum DHW duration"
+- key: t_onderbreek_tapwater_bij_warmtevraag
+  nl: "Onderbreek tapwater bij warmtevraag"
+  de: "Warmwasser bei Heizbedarf unterbrechen"
+  en: "Interrupt DHW when there is heat demand"
+- key: t_max_duur_bij_koud_weer
+  nl: "Max. duur bij koud weer"
+  de: "Max. Dauer bei kaltem Wetter"
+  en: "Max. duration in cold weather"
+- key: t_bij_de_koude_buitentemperatuur_en_kouder
+  nl: "Bij de koude buitentemperatuur en kouder"
+  de: "Bei der kalten Außentemperatur und kälter"
+  en: "At the cold outdoor temperature and colder"
+- key: t_max_duur_bij_zacht_weer
+  nl: "Max. duur bij zacht weer"
+  de: "Max. Dauer bei mildem Wetter"
+  en: "Max. duration in mild weather"
+- key: t_bij_de_zachte_buitentemperatuur
+  nl: "Bij de zachte buitentemperatuur"
+  de: "Bei der milden Außentemperatur"
+  en: "At the mild outdoor temperature"
+- key: t_koude_buitentemperatuur
+  nl: "Koude buitentemperatuur"
+  de: "Kalte Außentemperatur"
+  en: "Cold outdoor temperature"
+- key: t_zachte_buitentemperatuur
+  nl: "Zachte buitentemperatuur"
+  de: "Milde Außentemperatur"
+  en: "Mild outdoor temperature"
+- key: t_tot_hier_de_duur_bij_koud_weer
+  nl: "Tot hier de duur bij koud weer"
+  de: "Bis hier die Dauer bei kaltem Wetter"
+  en: "Up to here the cold weather duration"
+- key: t_daarboven_geen_maximum
+  nl: "Daarboven geen maximum"
+  de: "Darüber kein Maximum"
+  en: "Above it no maximum"
+- key: t_verwarmingsduur_na_onderbreking
+  nl: "Verwarmingsduur na onderbreking"
+  de: "Heizdauer nach Unterbrechung"
+  en: "Heating time after interruption"
+- key: t_daarna_wordt_het_vat_verder_opgewarmd
+  nl: "Daarna wordt het vat verder opgewarmd"
+  de: "Danach wird der Speicher weiter aufgeheizt"
+  en: "Then the tank is heated further"
+- key: t_marge_om_alsnog_af_te_ronden
+  nl: "Marge om alsnog af te ronden"
+  de: "Spanne zum Fertigladen"
+  en: "Margin to finish anyway"
+- key: t_tapwater_zo_dicht_bij_het_setpoint_wordt_eerst_afgerond
+  nl: "Tapwater zo dicht bij het setpoint wordt eerst afgerond"
+  de: "Warmwasser so nah am Sollwert wird erst fertig geladen"
+  en: "DHW this close to its setpoint is finished first"

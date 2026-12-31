@@ -36,6 +36,7 @@ A community dashboard that mirrors the Waveshare display in Home Assistant (all 
 - External backup heater (Hybrid setup)
 - Boost after defrost using backup heater.
 - Optional defrost on water from the DHW tank when the heating circuit is too cold to defrost on
+- Optional maximum DHW duration: with heat demand a long DHW run is interrupted for a period of space heating; the maximum is set like a heating curve on the outside temperature, with no maximum above the mild temperature
 - Sensors for error codes
 - Support external thermostats (Heating/Cooling input)
 - Support SG-Ready

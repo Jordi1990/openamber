@@ -642,6 +642,64 @@
             format: "%.0f°C"
             args: ['x']
 
+- id: !extend dhw_max_duration_cold_number
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_max_duration_cold_dur_val
+          text:
+            format: "%.0f min"
+            args: ['x']
+
+# The stored value, not x: a value below the cold setting is moved back up by a nested call in core/numbers.yaml, and
+# x of the outer on_value would then leave the rejected value on the label.
+- id: !extend dhw_max_duration_mild_number
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_max_duration_mild_dur_val
+          text:
+            format: "%.0f min"
+            args: ['id(dhw_max_duration_mild_number).state']
+
+- id: !extend dhw_max_duration_cold_temperature
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_max_duration_cold_val
+          text:
+            format: "%.0f°C"
+            args: ['x']
+
+# The stored value, not x: a value below the cold setting is moved back up by a nested call in core/numbers.yaml, and
+# x of the outer on_value would then leave the rejected value on the label.
+- id: !extend dhw_max_duration_mild_temperature
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_max_duration_mild_val
+          text:
+            format: "%.0f°C"
+            args: ['id(dhw_max_duration_mild_temperature).state']
+
+- id: !extend dhw_max_duration_finish_margin
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_max_duration_finish_val
+          text:
+            format: "%.0f°C"
+            args: ['x']
+
+- id: !extend dhw_heating_priority_duration_number
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_heating_priority_val
+          text:
+            format: "%.0f min"
+            args: ['x']
+
 - id: !extend dhw_backup_min_avg_rate
   on_value:
     then:

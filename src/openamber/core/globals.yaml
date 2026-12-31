@@ -1,4 +1,10 @@
 globals:
+  # A DHW run was interrupted by the maximum DHW duration: after the heating priority it is finished up to the
+  # setpoint, also when the tank is still above the restart threshold. Cleared once the tank reaches its setpoint.
+  - id: dhw_resume_interrupted_run
+    type: bool
+    restore_value: no
+    initial_value: 'false'
   # Controlled stop requested with the "Gecontroleerd stoppen" button. Not restored: after a restart regulation
   # must never stay stopped by accident.
   - id: controlled_stop_active

@@ -539,6 +539,127 @@ number:
   web_server: 
       sorting_group_id: dhw_settings
 
+# Maximum DHW duration (switch dhw_max_duration_enabled_switch): with heat demand a DHW run is interrupted after
+# this time and space heating gets priority for dhw_heating_priority_duration_number. Set like a heating curve, on the
+# 1 h average outside temperature: the cold weather duration at or below dhw_max_duration_cold_temperature, the mild
+# weather duration at dhw_max_duration_mild_temperature, linear in between, and no maximum above the mild temperature
+# (dhw_max_duration_current_sensor). The mild weather duration is never shorter than the cold weather duration, and
+# the mild temperature stays at least 1 °C above the cold temperature: changing one moves the other along.
+- platform: template
+  id: dhw_max_duration_cold_number
+  name: "Tapwater maximale duur bij koud weer"
+  restore_value: True
+  optimistic: True
+  unit_of_measurement: "min"
+  min_value: 30
+  max_value: 180
+  step: 5
+  mode: box
+  initial_value: 60
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+  on_value:
+    then:
+      - lambda: |-
+          if (id(dhw_max_duration_mild_number).state < x)
+            id(dhw_max_duration_mild_number).make_call().set_value(x).perform();
+
+- platform: template
+  id: dhw_max_duration_mild_number
+  name: "Tapwater maximale duur bij zacht weer"
+  restore_value: True
+  optimistic: True
+  unit_of_measurement: "min"
+  min_value: 30
+  max_value: 180
+  step: 5
+  mode: box
+  initial_value: 90
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+  on_value:
+    then:
+      - lambda: |-
+          if (x < id(dhw_max_duration_cold_number).state)
+            id(dhw_max_duration_mild_number).make_call().set_value(id(dhw_max_duration_cold_number).state).perform();
+
+- platform: template
+  id: dhw_max_duration_cold_temperature
+  name: "Tapwater maximale duur buitentemperatuur koud"
+  restore_value: True
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -20
+  max_value: 15
+  step: 1
+  mode: box
+  initial_value: 0
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+  on_value:
+    then:
+      - lambda: |-
+          if (id(dhw_max_duration_mild_temperature).state < x + 1.0f)
+            id(dhw_max_duration_mild_temperature).make_call().set_value(x + 1.0f).perform();
+
+- platform: template
+  id: dhw_max_duration_mild_temperature
+  name: "Tapwater maximale duur buitentemperatuur zacht"
+  restore_value: True
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: -19
+  max_value: 20
+  step: 1
+  mode: box
+  initial_value: 10
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+  on_value:
+    then:
+      - lambda: |-
+          if (x < id(dhw_max_duration_cold_temperature).state + 1.0f)
+            id(dhw_max_duration_mild_temperature).make_call().set_value(id(dhw_max_duration_cold_temperature).state + 1.0f).perform();
+
+# Maximum DHW duration: a run that is this close to its setpoint at the maximum duration is finished instead of
+# interrupted (at most DHW_MAX_DURATION_FINISH_MAX_S longer).
+- platform: template
+  id: dhw_max_duration_finish_margin
+  name: "Tapwater marge om alsnog af te ronden"
+  restore_value: True
+  optimistic: True
+  unit_of_measurement: "°C"
+  device_class: "temperature"
+  min_value: 0
+  max_value: 10
+  step: 1
+  mode: box
+  initial_value: 2
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
+- platform: template
+  id: dhw_heating_priority_duration_number
+  name: "Verwarmingsduur na onderbreking tapwater"
+  restore_value: True
+  optimistic: True
+  unit_of_measurement: "min"
+  min_value: 30
+  max_value: 120
+  step: 5
+  mode: box
+  initial_value: 30
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
 - platform: template
   id: dhw_backup_min_avg_rate
   name: "Tapwater backup heater min verwarmsnelheid"

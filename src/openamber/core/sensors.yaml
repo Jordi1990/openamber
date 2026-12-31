@@ -436,6 +436,19 @@ sensor:
     then:
       - component.update: heat_curve_calculated_setpoint
       - component.update: heat_curve_z2_calculated_setpoint
+      - component.update: dhw_max_duration_current_sensor
+
+# Maximum DHW duration at the current 1 h average outside temperature, for display. The controller computes it
+# itself at the moment it checks, so a changed setting applies at once. Unknown above the mild temperature: no maximum.
+- platform: template
+  id: dhw_max_duration_current_sensor
+  name: "Tapwater maximale duur actueel"
+  unit_of_measurement: "min"
+  accuracy_decimals: 0
+  update_interval: 60s
+  lambda: 'return GetDhwMaxDurationMinutes();'   # controllers/dhw_controller.h
+  web_server:
+    sorting_group_id: diagnostic
 
 - platform: template
   id: current_setpoint
