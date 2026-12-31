@@ -209,6 +209,7 @@ void OpenAmberComponent::update()
     SetThreeWayValve(desired_valve_position);
     valve_target_position_ = desired_valve_position;
     hot_switch_valve_started_ms_ = App.get_loop_component_start_time() | 1;
+    id(dhw_active).publish_state(hot_switch_to_dhw);
     if (hot_switch_to_dhw)
     {
       heat_cool_controller_->HandOverRunningCompressor();
@@ -380,11 +381,13 @@ void OpenAmberComponent::update()
           working_mode_call.perform();
           // Same as entering maintenance from heating/cooling.
           id(pump_p0_relay_switch).turn_off();
+          id(dhw_active).publish_state(false);
           SetNextState(State::MAINTENANCE);
           break;
         }
         else if(controlled_stop_requested)
         {
+          id(dhw_active).publish_state(false);
           EnterStandby();
           break;
         }
@@ -864,6 +867,7 @@ void OpenAmberComponent::ResumeRunningUnits()
   const ThreeWayValvePosition position = GetThreeWayValvePosition();
   valve_target_position_ = position;
 
+  id(dhw_active).publish_state(position == ThreeWayValvePosition::DHW);
   if (position == ThreeWayValvePosition::DHW)
   {
     dhw_controller_->ResumeFromRunningUnits();
@@ -896,11 +900,6 @@ void OpenAmberComponent::SetNextState(State state)
     leaving_maintenance_ = false;
   }
   state_ = state;
-  // DHW is active from the valve command to DHW until the main state leaves DHW, also while the DHW controller
-  // waits in idle (minimum off time, start retry). The DHW demand keeps its hysteresis through it, so Tw around
-  // the restart threshold during the valve travel does not send the valve back.
-  id(dhw_active).publish_state(state == State::DHW_HEAT ||
-                               (state == State::WAIT_THREE_WAY_VALVE && valve_target_state_ == State::DHW_HEAT));
   const char* txt = StateToString(state);
   id(state_machine_state_main).publish_state(txt);
   ESP_LOGI("amber", "Main State changed: %s", txt);
@@ -968,6 +967,9 @@ void OpenAmberComponent::SwitchThreeWayValveAndWait(ThreeWayValvePosition positi
   valve_target_state_ = next_state;
   valve_switch_started_ms_ = App.get_loop_component_start_time();
   hot_switch_valve_started_ms_ = 0;
+  // DHW is active from the valve command on, so the DHW demand keeps its hysteresis during the valve travel and
+  // Tw around the restart threshold does not send the valve back. Off again when the valve leaves DHW.
+  id(dhw_active).publish_state(next_state == State::DHW_HEAT);
   SetNextState(State::WAIT_THREE_WAY_VALVE);
 }
 
@@ -1107,6 +1109,7 @@ void OpenAmberComponent::StopControllers()
   pump_controller_->Stop();
   heat_cool_controller_->StopAndSetIdleState();
   dhw_controller_->StopAndSetIdleState();
+  id(dhw_active).publish_state(false);
   auto working_mode_call = id(working_mode_switch).make_call();
   working_mode_call.set_index(WORKING_MODE_STANDBY);
   working_mode_call.perform();
