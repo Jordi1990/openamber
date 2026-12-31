@@ -538,6 +538,12 @@ sensor:
       setpoint = id(dhw_setpoint_temperature).state;
     }
 
+    // DHW boost: a higher setpoint for this run. A legionella run keeps its own target when that is higher.
+    if (id(dhw_boost_switch).state)
+    {
+      setpoint = std::max(setpoint, id(dhw_setpoint_temperature).state + id(dhw_boost_temperature_number).state);
+    }
+
     if(id(sg_ready_boost_mode_active_sensor).state || id(sg_ready_max_boost_mode_active_sensor).state)
     {
       setpoint += id(sg_ready_dhw_boost_temperature_number).state;

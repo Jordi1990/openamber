@@ -69,6 +69,31 @@ switch:
   web_server: 
     sorting_group_id: dhw_settings
 
+# DHW boost: heats the tank now, outside the schedule and without waiting for the restart delta, to the DHW setpoint
+# plus dhw_boost_temperature_number, with its own compressor power. Ends by itself once the tank reaches that
+# setpoint (DHWController::CheckBoost). Not restored: a restart ends a boost.
+- platform: template
+  id: dhw_boost_switch
+  name: "Tapwaterboost"
+  icon: mdi:rocket-launch
+  optimistic: True
+  restore_mode: ALWAYS_OFF
+  web_server:
+    sorting_group_id: manual_control
+  on_turn_on:
+    - component.update: current_dhw_setpoint_sensor
+  on_turn_off:
+    - component.update: current_dhw_setpoint_sensor
+
+- platform: template
+  id: dhw_boost_backup_heater_switch
+  name: "Tapwaterboost met bijverwarming"
+  optimistic: True
+  restore_mode: RESTORE_DEFAULT_OFF
+  entity_category: config
+  web_server:
+    sorting_group_id: dhw_settings
+
 - platform: template
   id: dhw_enabled_switch
   name: "Tapwater aanwezig"

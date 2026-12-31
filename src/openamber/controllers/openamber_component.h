@@ -183,6 +183,7 @@ void OpenAmberComponent::update()
   bool controlled_stop_requested = id(controlled_stop_active) && !maintenance_requested;
 
   custom_defrost_controller_->Update();
+  dhw_controller_->CheckBoost();
 
   // After a hot switch, check the relay feedback once the valve has had its travel time, as WAIT_THREE_WAY_VALVE does.
   if (hot_switch_valve_started_ms_ != 0 &&

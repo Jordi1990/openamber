@@ -70,6 +70,12 @@ binary_sensor:
         return true;
       }
 
+      // DHW boost: heat now, outside the schedule and without the restart delta, up to the (boost) setpoint.
+      if(id(dhw_boost_switch).state && tw < setpoint)
+      {
+        return true;
+      }
+
       if(!id(dhw_schedule_active_sensor).state)
       {
          return false;

@@ -642,6 +642,15 @@
             format: "%.0f°C"
             args: ['x']
 
+- id: !extend dhw_boost_temperature_number
+  on_value:
+    then:
+      - lvgl.label.update:
+          id: set_dhw_boost_temp_val
+          text:
+            format: "+%.0f°C"
+            args: ['x']
+
 - id: !extend dhw_backup_min_avg_rate
   on_value:
     then:

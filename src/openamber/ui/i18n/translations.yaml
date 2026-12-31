@@ -2742,3 +2742,39 @@
 - nl: "Nog geen flowkalibratie: start die via Service > Onderhoud"
   de: "Noch keine Durchflusskalibrierung: über Service > Wartung starten"
   en: "No flow calibration yet: start it via Service > Maintenance"
+- key: t_boost
+  nl: "Boost"
+  de: "Boost"
+  en: "Boost"
+- key: t_setpointverhoging
+  nl: "Setpointverhoging"
+  de: "Sollwerterhöhung"
+  en: "Setpoint increase"
+- key: t_extra_boven_tapwater_setpoint_tijdens_boost
+  nl: "Extra boven het tapwater setpoint tijdens boost"
+  de: "Zusätzlich zum Warmwasser-Sollwert während Boost"
+  en: "Added to the hot water setpoint during boost"
+- key: t_boostvermogen
+  nl: "Boostvermogen"
+  de: "Boost-Leistung"
+  en: "Boost power"
+- key: t_compressorvermogen_tijdens_boost
+  nl: "Compressorvermogen tijdens boost"
+  de: "Kompressorleistung während Boost"
+  en: "Compressor power during boost"
+- key: t_bijverwarming_bij_boost
+  nl: "Bijverwarming bij boost"
+  de: "Zusatzheizung bei Boost"
+  en: "Backup heater during boost"
+- key: t_element_direct_bijschakelen_tijdens_boost
+  nl: "Bijverwarming direct bijschakelen tijdens boost"
+  de: "Zusatzheizung während Boost sofort zuschalten"
+  en: "Switch on the backup heater right away during boost"
+- key: t_tapwaterboost
+  nl: "Tapwaterboost"
+  de: "Warmwasser-Boost"
+  en: "Hot water boost"
+- key: t_nu_extra_warm_water_maken
+  nl: "Nu extra warm water maken, eindigt vanzelf"
+  de: "Jetzt extra Warmwasser bereiten, endet von selbst"
+  en: "Heat extra hot water now, ends by itself"

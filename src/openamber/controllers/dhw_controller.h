@@ -45,6 +45,8 @@ class DHWController : public BaseController<DHWState>
 {
 private:
   bool rate_window_active_ = false;
+  // Start time of the active DHW boost, 0 when no boost runs.
+  uint32_t boost_started_ms_ = 0;
   uint32_t last_rate_measured_time_ = 0;
   uint32_t heating_rate_below_min_since_ms_ = 0;
   float last_temperature_rate_ = 0.0f;
@@ -144,6 +146,13 @@ private:
     
     auto &dhw_mode_select = temperature_ta <= ta_threshold ? id(dhw_compressor_mode_max) : id(dhw_compressor_mode);
     int selected_dhw_compressor_mode = CompressorController::MapPowerSelectToMode(dhw_mode_select, CompressorController::PowerScale::HIGH);
+    // DHW boost: its own power, never below the power DHW would run at without the boost (e.g. the winter power).
+    // A boost is an explicit request for hot water now, so silent mode does not limit it.
+    if (id(dhw_boost_switch).state)
+    {
+      const int boost_mode = CompressorController::MapPowerSelectToMode(id(dhw_boost_compressor_mode), CompressorController::PowerScale::HIGH);
+      return std::max(selected_dhw_compressor_mode, boost_mode);
+    }
     return CompressorController::ApplySilentModeLimit(selected_dhw_compressor_mode);
   }
 
@@ -706,6 +715,19 @@ public:
           break;
         }
 
+        // DHW boost with backup heater: the element helps from the start of the run, unless the tank is about to
+        // reach the setpoint anyway (also keeps BACKUP_HEATER_RUNNING from switching it back on right after it
+        // stopped it for that reason).
+        if (id(dhw_boost_switch).state && id(dhw_boost_backup_heater_switch).state && CanStartBackupHeater() &&
+            !IsPredictedTemperatureAboveTarget())
+        {
+          ESP_LOGI("amber", "Enabling backup heater (DHW boost)");
+          TurnOnBackupHeater();
+          heating_rate_below_min_since_ms_ = 0;
+          SetNextState(DHWState::WAIT_BACKUP_HEATER_RUNNING);
+          break;
+        }
+
         if(IsHeatingSlowerThanMinimumAverageRate() && CanStartBackupHeater())
         {
           ESP_LOGI("amber", "Enabling backup heater");
@@ -869,6 +891,48 @@ public:
         break;
       }
     }
+  }
+
+  /// @brief Ends a DHW boost once the tank has reached the boost setpoint, when DHW is switched off, or after
+  /// DHW_BOOST_MAX_DURATION_S.
+  void CheckBoost()
+  {
+    if (!id(dhw_boost_switch).state)
+    {
+      boost_started_ms_ = 0;
+      return;
+    }
+
+    const uint32_t now = App.get_loop_component_start_time();
+    if (boost_started_ms_ == 0)
+    {
+      boost_started_ms_ = now;
+      ESP_LOGI("amber", "DHW boost started, setpoint %.1f°C, tank %.1f°C.", id(current_dhw_setpoint_sensor).state,
+               id(dhw_temperature_tw_sensor).state);
+    }
+
+    if (!id(dhw_enabled_switch).state)
+    {
+      ESP_LOGI("amber", "DHW disabled, ending DHW boost.");
+    }
+    else if (id(dhw_temperature_tw_sensor).state >= id(current_dhw_setpoint_sensor).state)
+    {
+      ESP_LOGI("amber", "DHW boost completed, tank %.1f°C reached setpoint %.1f°C.", id(dhw_temperature_tw_sensor).state,
+               id(current_dhw_setpoint_sensor).state);
+    }
+    else if (now - boost_started_ms_ >= DHW_BOOST_MAX_DURATION_S * 1000UL)
+    {
+      ESP_LOGW("amber", "DHW boost ended after %lu min without reaching setpoint %.1f°C (tank %.1f°C).",
+               (unsigned long) (DHW_BOOST_MAX_DURATION_S / 60), id(current_dhw_setpoint_sensor).state,
+               id(dhw_temperature_tw_sensor).state);
+    }
+    else
+    {
+      return;
+    }
+
+    boost_started_ms_ = 0;
+    id(dhw_boost_switch).turn_off();
   }
 
   void CheckLegionellaCycle()

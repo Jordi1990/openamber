@@ -132,6 +132,8 @@ def clean_system(openamber):
     openamber.set_time("silent_mode_start_time", 23, 0, 0)
     openamber.set_time("silent_mode_end_time", 7, 0, 0)
     openamber.set_switch("legio_enabled_switch", True)
+    openamber.set_switch("dhw_boost_switch", False)
+    openamber.set_switch("dhw_boost_backup_heater_switch", False)
     openamber.set_switch("reset_start_timeout_errors_switch", True)
     # Simulated BLE sensors (mock/ble_mock.yaml): Bluetooth off, sources back to their defaults.
     openamber.set_switch("ble_enabled_switch", False)
