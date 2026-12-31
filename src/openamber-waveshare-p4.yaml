@@ -17,6 +17,12 @@ network:
 wifi:
   use_psram: true
 
+# This board has two USB-C connectors. Use the one marked "USB TO UART" (CH343 on UART0, GPIO37/38), the
+# connector meant for flashing, so WiFi setup (improv_serial) works on the same cable. The ESP32-P4 default is
+# the other connector ("USB", USB_SERIAL_JTAG).
+logger:
+  hardware_uart: UART0
+
 ethernet:
   type: W5500
   clk_pin: 5
