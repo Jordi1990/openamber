@@ -88,7 +88,7 @@ interval:
 
 logger:
   level: INFO
-  baud_rate: 0
+  # Serial logging must stay enabled (baud_rate not 0): improv_serial shares the logger's port.
   logs:
     modbus: ERROR
 
@@ -192,6 +192,10 @@ wifi:
     password: "openamber"
 
 captive_portal:
+
+# WiFi setup over the USB cable, right after flashing from the browser (ESP Web Tools, ESPHome Web).
+# Uses the port of the logger, so hardware_uart must match the USB connector of the board.
+improv_serial:
 
 # Use SNTP for time so we also have time when not connected to Home Assistant.
 time:
