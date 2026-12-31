@@ -318,6 +318,7 @@ def test_dhw_demand_holds_while_three_way_valve_moves(clean_system):
     openamber.advance_time(seconds=20, step_s=5)
     assert openamber.get_entity("state_machine_state_main") == "Waiting for 3-way valve"
     assert openamber.get_entity("state_machine_state_dhw") == "Idle"
+    assert openamber.get_entity("dhw_active") is True, "DHW counts as active from the valve command on"
     openamber.set_sensor("dhw_temperature_tw_sensor", 45.1)
     openamber.step(ms=200)
     assert openamber.get_entity("dhw_demand_active_sensor") is True, "Demand must hold until the setpoint is reached"
