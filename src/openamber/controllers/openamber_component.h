@@ -318,6 +318,7 @@ void OpenAmberComponent::update()
 
     case State::WAIT_INITIALIZATION:
     {
+      id(dhw_active).publish_state(desired_state == State::DHW_HEAT);
       SwitchThreeWayValveAndWait(desired_valve_position, desired_state);
       break;
     }
@@ -354,6 +355,9 @@ void OpenAmberComponent::update()
           // P1 keeps running while the heat/cool controller idles with heat demand. Running it during DHW
           // pulls water through the CV side of the 3-way valve, so hot DHW water ends up in the floor.
           heat_cool_controller_->StopSecondaryPumpsIfNeeded();
+          // DHW is active from the valve command on, so the DHW demand keeps its hysteresis during the valve travel and
+          // Tw around the restart threshold does not send the valve back.
+          id(dhw_active).publish_state(desired_state == State::DHW_HEAT);
           SwitchThreeWayValveAndWait(desired_valve_position, desired_state);
           break;
         }
@@ -397,6 +401,7 @@ void OpenAmberComponent::update()
           // Stopping the DHW pump cycle restarted the pump interval. Heating/cooling must not wait for it after
           // DHW: with demand the pump starts right away, as after initialization.
           pump_controller_->ResetInterval();
+          id(dhw_active).publish_state(false);
           SwitchThreeWayValveAndWait(desired_valve_position, desired_state);
           break;
         }
@@ -967,9 +972,6 @@ void OpenAmberComponent::SwitchThreeWayValveAndWait(ThreeWayValvePosition positi
   valve_target_state_ = next_state;
   valve_switch_started_ms_ = App.get_loop_component_start_time();
   hot_switch_valve_started_ms_ = 0;
-  // DHW is active from the valve command on, so the DHW demand keeps its hysteresis during the valve travel and
-  // Tw around the restart threshold does not send the valve back. Off again when the valve leaves DHW.
-  id(dhw_active).publish_state(next_state == State::DHW_HEAT);
   SetNextState(State::WAIT_THREE_WAY_VALVE);
 }
 
