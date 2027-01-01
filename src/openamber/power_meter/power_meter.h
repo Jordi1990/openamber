@@ -47,7 +47,7 @@ struct FoundMeter {
 
 /// Found meters kept per search. The Energiemeter page shows them all without scrolling, so keep it small.
 static constexpr size_t DISCOVERY_LIMIT = 3;
-/// A search sends its mDNS queries twice, so a meter that missed the first one still shows up.
+/// A search sends its mDNS queries in rounds, so a meter that missed the first one still shows up.
 static constexpr uint32_t DISCOVERY_MS = 10000;
 #endif
 /// A reading counts as current this long; after that the power source falls back to the estimate.

@@ -563,6 +563,9 @@ static const char *const SEARCH_SERVICES[3] = {"_shelly", "_hwenergy", "_http"};
 // A query ends at this many answers. _shelly and _http also get answers from every other Shelly and web server, so
 // leave room for those; the answers are freed as soon as the round is done.
 static constexpr size_t SEARCH_MAX_RESULTS[3] = {40, 16, 40};
+// Queries sent per round (bits are SEARCH_SERVICES indexes). _shelly and _http are never in the same round: every
+// Gen2+ Shelly answers both, and a burst of answers from a home full of them overflows the mDNS receive queue.
+static constexpr uint8_t SEARCH_ROUNDS[] = {0b011, 0b100, 0b011};
 
 static const char *txt_value(const mdns_result_t *r, const char *key) {
   for (size_t i = 0; i < r->txt_count; i++) {
@@ -607,12 +610,14 @@ void PowerMeterClient::poll_discovery_() {
   bool pending = false;
   for (auto *search : this->searches_)
     pending |= search != nullptr;
-  // Two rounds: at the start and halfway.
-  if (!pending && this->discovery_round_ < 2 && elapsed >= this->discovery_round_ * (DISCOVERY_MS / 2)) {
-    this->discovery_round_++;
+  if (!pending && this->discovery_round_ < sizeof(SEARCH_ROUNDS) &&
+      elapsed >= this->discovery_round_ * (DISCOVERY_MS / sizeof(SEARCH_ROUNDS))) {
+    uint8_t services = SEARCH_ROUNDS[this->discovery_round_++];
     for (size_t i = 0; i < 3; i++) {
-      this->searches_[i] = mdns_query_async_new(nullptr, SEARCH_SERVICES[i], "_tcp", MDNS_TYPE_PTR, 3000,
-                                                 SEARCH_MAX_RESULTS[i], nullptr);
+      this->searches_[i] = (services & (1 << i)) != 0
+                               ? mdns_query_async_new(nullptr, SEARCH_SERVICES[i], "_tcp", MDNS_TYPE_PTR, 3000,
+                                                      SEARCH_MAX_RESULTS[i], nullptr)
+                               : nullptr;
       this->searches_done_[i] = this->searches_[i] == nullptr;
       this->search_results_[i] = nullptr;
     }
@@ -628,12 +633,12 @@ void PowerMeterClient::poll_discovery_() {
       if (mdns_query_async_get_results(this->searches_[i], 0, &results, &count)) {
         this->search_results_[i] = results;
         this->searches_done_[i] = true;
+        ESP_LOGD(TAG, "Search %s: %u answers", SEARCH_SERVICES[i], count);
       } else {
         all_done = false;
       }
     }
     if (all_done) {
-      // In a fixed order: a Gen2+ Shelly also answers _http, and is listed as Gen2+ first.
       for (size_t i = 0; i < 3; i++) {
         for (auto *r = static_cast<mdns_result_t *>(this->search_results_[i]); r != nullptr; r = r->next) {
           FoundMeter meter;
@@ -641,6 +646,7 @@ void PowerMeterClient::poll_discovery_() {
           meter.name = name;
           meter.hostname = r->hostname != nullptr ? r->hostname : "";
           meter.host = result_host(r);
+          ESP_LOGV(TAG, "  %s (%s)", name, meter.host.c_str());
           if (i == 0) {
             meter.type = MeterType::SHELLY_GEN2;
             const char *app = txt_value(r, "app");
@@ -655,12 +661,20 @@ void PowerMeterClient::poll_discovery_() {
             const char *product = txt_value(r, "product_name");
             meter.model = product != nullptr ? product : "";
           } else {
-            // Only Gen1 Shellies: they have no _shelly service and their name starts with "shelly".
+            // The only way to find a Gen1 Shelly, and a second chance for a Gen2+ one that missed the _shelly query.
             if (strncasecmp(name, "shelly", 6) != 0)
               continue;
-            meter.type = MeterType::SHELLY_GEN1;
             const char *dash = strchr(name, '-');
-            meter.model = dash != nullptr ? std::string(name, dash - name) : "";
+            meter.model = dash != nullptr ? std::string(name, dash - name) : name;
+            // The two Gen1 energy meters; all others are Gen2+.
+            bool gen1 = strcasecmp(meter.model.c_str(), "shellyem") == 0 ||
+                        strcasecmp(meter.model.c_str(), "shellyem3") == 0;
+            meter.type = gen1 ? MeterType::SHELLY_GEN1 : MeterType::SHELLY_GEN2;
+          }
+          // An answer may come without the host and address records. A Shelly's hostname equals its instance name.
+          if (meter.host.empty() && meter.type != MeterType::HOMEWIZARD && is_shelly_energy_meter(meter.name)) {
+            meter.hostname = meter.name;
+            meter.host = meter.name + ".local";
           }
           bool known = false;
           for (size_t f = 0; f < this->found_count_; f++)
