@@ -1114,6 +1114,19 @@ script:
     then: []
 
 text_sensor:
+  # Flow per step of the stored flow calibration, for the tests: the display only draws it in a chart.
+  - platform: template
+    id: mock_flow_cal_steps
+    name: "Mock flowkalibratie stappen"
+    update_interval: 1s
+    lambda: |-
+      char text[96] = "";
+      size_t length = 0;
+      for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++) {
+        length += snprintf(text + length, sizeof(text) - length, "%s%.0f%%: %.1f", i == 0 ? "" : " | ",
+                           FLOW_CAL_STEP_PWM[i], id(flow_cal_flow_lpm)[i]);
+      }
+      return std::string(text);
   - platform: template
     id: system_debug_device_info
     name: "Apparaatinfo"

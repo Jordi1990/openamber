@@ -1435,16 +1435,25 @@
           lv_label_set_text(id(service_flow_cal_start_btn_lbl), str_sprintf(oa_tr("Starten (~%lu min)"), duration_min).c_str());
         }
         const std::string result = FlowCalibrationResultText(oa_tr);
-        const bool has_result = result != "-";
+        const bool has_curve = FlowCalibrationAvailable();
+        const bool has_result = has_curve || result != "-";
         lv_label_set_text(id(service_flow_cal_result_val), result.c_str());
         auto set_visible = [](lv_obj_t *obj, bool visible) {
           if (visible) lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
           else lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
         };
-        set_visible(id(service_flow_cal_header), running || !has_result);
+        set_visible(id(service_flow_cal_header), !has_result);
         set_visible(id(service_flow_cal_power_rows), !running);
         set_visible(id(service_flow_cal_status_box), running);
         set_visible(id(service_flow_cal_result_box), has_result);
+        set_visible(id(service_flow_cal_chart_title), has_curve);
+        set_visible(id(service_flow_cal_chart), has_curve);
+        // With a curve the card has a fixed height and the chart takes what the result text leaves of it.
+        lv_obj_set_height(id(service_flow_cal_result_box), has_curve ? 366 : LV_SIZE_CONTENT);
+        if (has_curve) {
+          openamber_flow_cal_chart::chart().draw(id(service_flow_cal_chart), FLOW_CAL_STEP_PWM, id(flow_cal_flow_lpm).data(),
+                                                 FLOW_CAL_STEP_COUNT, id(flow_cal_min_pwm_pct), FlowCalibrationFlowAtPwm);
+        }
         if (flow_cal_power_update_hook != nullptr) flow_cal_power_update_hook();
         for (lv_obj_t *lbl : {id(service_flow_cal_status_val), id(service_flow_cal_time_val), id(service_flow_cal_start_btn_lbl),
                               id(service_flow_cal_result_val)}) {

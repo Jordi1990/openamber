@@ -890,9 +890,10 @@ inline bool FlowCalibrationAvailable()
   return false;
 }
 
-/// @brief Result of the last flow calibration for the service screen: an error of the last run, and the stored
-/// flow per step and minimum PWM. "-" when there is nothing to show. `tr` translates the error for the display: the
-/// whole text, or else the part before ": " (details such as a temperature stay as they are).
+/// @brief Result of the last flow calibration for the service screen: an error of the last run, the minimum PWM and
+/// the element power. "-" when there is nothing to show. The flow per step is in the pump curve chart. `tr` translates
+/// the error for the display: the whole text, or else the part before ": " (details such as a temperature stay as they
+/// are).
 inline std::string FlowCalibrationResultText(const char *(*tr)(const char *) = nullptr)
 {
   std::string text = id(flow_cal_last_error);
@@ -910,21 +911,6 @@ inline std::string FlowCalibrationResultText(const char *(*tr)(const char *) = n
         text = std::string(tr(text.substr(0, colon).c_str())) + text.substr(colon);
     }
   }
-  if (FlowCalibrationAvailable())
-  {
-    if (!text.empty()) text += "\n";
-    const auto &flow = id(flow_cal_flow_lpm);
-    for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++)
-    {
-      char buf[32];
-      if (flow[i] > 0.0f)
-        snprintf(buf, sizeof(buf), "%s%.0f%%: %.1f", i == 0 ? "" : " | ", FLOW_CAL_STEP_PWM[i], flow[i]);
-      else
-        snprintf(buf, sizeof(buf), "%s%.0f%%: -", i == 0 ? "" : " | ", FLOW_CAL_STEP_PWM[i]);
-      text += buf;
-    }
-    text += " L/min";
-  }
   const float min_pwm = id(flow_cal_min_pwm_pct);
   if (std::isfinite(min_pwm))
   {
@@ -938,7 +924,7 @@ inline std::string FlowCalibrationResultText(const char *(*tr)(const char *) = n
   if (FlowCalibrationAvailable() && element_power > 0.0f)
   {
     char buf[40];
-    snprintf(buf, sizeof(buf), "%s%s %.0f W", std::isfinite(min_pwm) ? " | " : "\n",
+    snprintf(buf, sizeof(buf), "%s%s %.0f W", text.empty() ? "" : "\n",
              tr != nullptr ? tr("Element") : "Element", element_power);
     text += buf;
   }

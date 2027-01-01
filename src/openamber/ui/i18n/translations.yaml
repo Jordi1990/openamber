@@ -2716,6 +2716,10 @@
   nl: "Laatste resultaat"
   de: "Letztes Ergebnis"
   en: "Last result"
+- key: t_pompcurve_l_min
+  nl: "Pompcurve (L/min per pomp-PWM)"
+  de: "Pumpenkennlinie (L/min je Pumpen-PWM)"
+  en: "Pump curve (L/min per pump PWM)"
 - key: t_zet_eerst_de_onderhoudsmodus_aan_via_alg
   nl: "Zet eerst de onderhoudsmodus aan via Algemeen."
   de: "Zuerst den Wartungsmodus unter Allgemein einschalten."

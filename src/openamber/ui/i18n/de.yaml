@@ -518,6 +518,7 @@ substitutions:
   t_flowkalibratie_is_alleen_beschikbaar_in: "Die Durchflusskalibrierung ist nur im Wartungsmodus verfügbar."
   t_starten: "Starten"
   t_laatste_resultaat: "Letztes Ergebnis"
+  t_pompcurve_l_min: "Pumpenkennlinie (L/min je Pumpen-PWM)"
   t_zet_eerst_de_onderhoudsmodus_aan_via_alg: "Zuerst den Wartungsmodus unter Allgemein einschalten."
   t_debietbron: "Durchflussquelle"
   t_voor_debiet_thermisch_vermogen_en_cop: "Für Durchfluss, thermische Leistung und COP"

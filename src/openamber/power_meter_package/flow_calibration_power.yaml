@@ -107,77 +107,82 @@ lvgl:
                         id: !extend service_flow_cal_panel
                         widgets:
                           - obj:
-                              id: !extend service_flow_cal_power_rows
+                              id: !extend service_flow_cal_left_col
                               widgets:
-                                - obj:
-                                    styles: setting_row_style
-                                    widgets:
-                                      - label: { text: "${t_vermogensbron}", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
-                                      - label: { text: "${t_vermogen_van_het_backup_element}", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
-                                      - dropdown:
-                                          id: flow_cal_power_source_dd
-                                          width: 360
-                                          height: 40
-                                          align: TOP_RIGHT
-                                          y: -4
-                                          symbol: "\U000F0140"
-                                          options: ["${t_handmatig}"]
-                                          text_font: font_text_20
-                                          dropdown_list: { text_font: font_text_20 }
-                                          on_change:
-                                            - lambda: flow_cal_power_source_dropdown_changed();
-                                # One row for the chosen source: stepper, channel or the value of Home Assistant.
-                                - obj:
-                                    styles: setting_row_style
-                                    widgets:
-                                      - label: { id: flow_cal_power_title, text: "", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
-                                      - label: { id: flow_cal_power_info, text: "", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
-                                      - obj:
-                                          id: flow_cal_manual_stepper
-                                          width: SIZE_CONTENT
-                                          height: SIZE_CONTENT
-                                          align: TOP_RIGHT
-                                          bg_opa: 0%
-                                          border_opa: 0%
-                                          pad_all: 0
-                                          layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, pad_column: 8 }
-                                          widgets:
-                                            - obj:
-                                                id: flow_cal_manual_minus
-                                                styles: setting_step_btn_style
-                                                pressed:
-                                                  styles: setting_step_btn_pressed_style
-                                                scrollable: false
-                                                on_click:
-                                                  - lambda: flow_cal_manual_power_step(-1);
-                                                widgets:
-                                                  - label: { text: "\U000F0374", styles: setting_step_icon_style }
-                                            - label: { id: flow_cal_manual_value, text: "", text_color: 0x1F2933, text_font: font_text_24 }
-                                            - obj:
-                                                id: flow_cal_manual_plus
-                                                styles: setting_step_btn_style
-                                                pressed:
-                                                  styles: setting_step_btn_pressed_style
-                                                scrollable: false
-                                                on_click:
-                                                  - lambda: flow_cal_manual_power_step(1);
-                                                widgets:
-                                                  - label: { text: "\U000F0415", styles: setting_step_icon_style }
-                                      - dropdown:
-                                          id: flow_cal_channel_dd
-                                          hidden: true
-                                          width: 360
-                                          height: 40
-                                          align: TOP_RIGHT
-                                          y: -4
-                                          symbol: "\U000F0140"
-                                          options:
-                                            - "${t_totaal}"
-                                            - "${t_l1_kanaal_1}"
-                                            - "${t_l2_kanaal_2}"
-                                            - "${t_l3_kanaal_3}"
-                                          text_font: font_text_20
-                                          dropdown_list: { text_font: font_text_20 }
-                                          on_change:
-                                            - lambda: flow_cal_channel_dropdown_changed();
-                                      - label: { id: flow_cal_external_value, hidden: true, text: "", text_color: 0x1F2933, text_font: font_text_24, align: RIGHT_MID }
+                              - obj:
+                                  id: !extend service_flow_cal_power_rows
+                                  widgets:
+                                    - obj:
+                                        styles: setting_row_style
+                                        widgets:
+                                          - label: { text: "${t_vermogensbron}", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
+                                          - label: { text: "${t_vermogen_van_het_backup_element}", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
+                                          - dropdown:
+                                              id: flow_cal_power_source_dd
+                                              width: 100%
+                                              height: 40
+                                              align: TOP_LEFT
+                                              y: 64
+                                              symbol: "\U000F0140"
+                                              options: ["${t_handmatig}"]
+                                              text_font: font_text_20
+                                              dropdown_list: { text_font: font_text_20 }
+                                              on_change:
+                                                - lambda: flow_cal_power_source_dropdown_changed();
+                                    # The controls are below the text: the rows are in the narrow left column of the page.
+                                    # One row for the chosen source: stepper, channel or the value of Home Assistant.
+                                    - obj:
+                                        styles: setting_row_style
+                                        widgets:
+                                          - label: { id: flow_cal_power_title, text: "", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
+                                          - label: { id: flow_cal_power_info, text: "", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
+                                          - obj:
+                                              id: flow_cal_manual_stepper
+                                              width: SIZE_CONTENT
+                                              height: SIZE_CONTENT
+                                              align: TOP_LEFT
+                                              y: 62
+                                              bg_opa: 0%
+                                              border_opa: 0%
+                                              pad_all: 0
+                                              layout: { type: FLEX, flex_flow: ROW, flex_align_cross: CENTER, pad_column: 8 }
+                                              widgets:
+                                                - obj:
+                                                    id: flow_cal_manual_minus
+                                                    styles: setting_step_btn_style
+                                                    pressed:
+                                                      styles: setting_step_btn_pressed_style
+                                                    scrollable: false
+                                                    on_click:
+                                                      - lambda: flow_cal_manual_power_step(-1);
+                                                    widgets:
+                                                      - label: { text: "\U000F0374", styles: setting_step_icon_style }
+                                                - label: { id: flow_cal_manual_value, text: "", text_color: 0x1F2933, text_font: font_text_24 }
+                                                - obj:
+                                                    id: flow_cal_manual_plus
+                                                    styles: setting_step_btn_style
+                                                    pressed:
+                                                      styles: setting_step_btn_pressed_style
+                                                    scrollable: false
+                                                    on_click:
+                                                      - lambda: flow_cal_manual_power_step(1);
+                                                    widgets:
+                                                      - label: { text: "\U000F0415", styles: setting_step_icon_style }
+                                          - dropdown:
+                                              id: flow_cal_channel_dd
+                                              hidden: true
+                                              width: 100%
+                                              height: 40
+                                              align: TOP_LEFT
+                                              y: 64
+                                              symbol: "\U000F0140"
+                                              options:
+                                                - "${t_totaal}"
+                                                - "${t_l1_kanaal_1}"
+                                                - "${t_l2_kanaal_2}"
+                                                - "${t_l3_kanaal_3}"
+                                              text_font: font_text_20
+                                              dropdown_list: { text_font: font_text_20 }
+                                              on_change:
+                                                - lambda: flow_cal_channel_dropdown_changed();
+                                          - label: { id: flow_cal_external_value, hidden: true, text: "", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT, y: 68 }

@@ -55,6 +55,13 @@ def calibration_running(openamber):
     return str(openamber.get_entity("state_machine_state_routine")).startswith("Flowkalibratie")
 
 
+def flow_per_step(openamber):
+    """The stored flow per PWM step; the display only draws it in the pump curve chart."""
+    openamber.advance_time(seconds=2, step_s=1)
+    openamber.step(ms=50)
+    return openamber.get_entity("mock_flow_cal_steps")
+
+
 def open_flow_calibration_page(openamber):
     """Service > Onderhoud > Flowkalibratie. The routine is only started and stopped from this page."""
     assert openamber.click("nav_service")
@@ -102,6 +109,11 @@ def test_pump_curve_without_calibration_counts_as_no_source(clean_system):
         assert openamber.click("nav_settings")
         openamber.step(ms=100)
         assert openamber.get_label("set_flow_source_desc").startswith("Nog geen flowkalibratie")
+
+        # No pump curve chart without a calibration.
+        open_flow_calibration_page(openamber)
+        assert openamber.is_hidden("service_flow_cal_chart_title")
+        assert openamber.is_hidden("service_flow_cal_chart")
     finally:
         openamber.set_select("flow_source_select", "Geen")
         openamber.step(ms=50)
@@ -138,12 +150,15 @@ def test_flow_calibration_full_run(clean_system):
 
     # The simulated Tuo - Tui sensor offset cancels out: the pump-only step is subtracted from the element step.
     open_flow_calibration_page(openamber)
+    assert flow_per_step(openamber) == "100%: 24.0 | 85%: 19.5 | 70%: 15.0 | 55%: 10.5 | 40%: 0.0"
     result = openamber.get_label("service_flow_cal_result_val")
-    assert result.startswith("100%: 24.0"), result
-    assert "55%: 10.5 | 40%: - L/min" in result, result
     # The simulated flow switch makes from 47 %: the search (40, 45, 50) finds 50 %, the PID minimum gets +5.
     # The 40 % step is below it and skipped.
-    assert "\nMin. PWM 50% (P0 PID min. 55%)" in result, result
+    assert result == "Min. PWM 50% (P0 PID min. 55%)\nElement 2600 W", result
+    # The pump curve chart is shown once a calibration is stored.
+    assert openamber.is_visible("service_flow_cal_chart_title")
+    assert openamber.is_visible("service_flow_cal_chart")
+    _assert_page_fits(openamber)
     assert openamber.get_entity("pump_p0_pid_min_pwm") == 55
 
     openamber.advance_time(seconds=65, step_s=5)
@@ -336,6 +351,7 @@ def _run_with_element_power(openamber, element_w, publish_power=None):
     assert not calibration_running(openamber)
     open_flow_calibration_page(openamber)
     result = openamber.get_label("service_flow_cal_result_val")
+    _assert_page_fits(openamber)
     leave_maintenance(openamber)
     return result
 
@@ -343,6 +359,9 @@ def _run_with_element_power(openamber, element_w, publish_power=None):
 def _assert_page_fits(openamber):
     page = openamber.get_widget("service_flow_calibration_page")
     assert openamber.get_widget("service_flow_cal_panel")["y2"] <= page["y2"]
+    result_box = openamber.get_widget("service_flow_cal_result_box")
+    if openamber.is_visible("service_flow_cal_chart"):
+        assert openamber.get_widget("service_flow_cal_chart")["y2"] <= result_box["y2"]
 
 
 @pytest.fixture
@@ -362,7 +381,7 @@ def test_entered_element_power(element_power):
     openamber.set_number("flow_cal_manual_power", 2750)
     result = _run_with_element_power(openamber, 2800)
     # 2750 W entered for an element of 2800 W: the flow is 2750 / 2800 of the real one.
-    assert result.startswith("100%: 23.6"), result
+    assert flow_per_step(openamber).startswith("100%: 23.6"), result
     assert result.endswith("Element 2750 W"), result
 
 
@@ -378,7 +397,7 @@ def test_element_power_from_meter_channel(element_power):
         openamber.set_number("mock_power_meter_power", (60 + (2800 if element_on else 0)) / 0.3)
 
     result = _run_with_element_power(openamber, 2800, meter)
-    assert result.startswith("100%: 24.0"), result
+    assert flow_per_step(openamber).startswith("100%: 24.0"), result
     assert result.endswith("Element 2800 W"), result
 
 
@@ -405,7 +424,7 @@ def test_external_element_power(element_power):
     openamber.set_select("flow_cal_power_source_select", "Extern")
     result = _run_with_element_power(
         openamber, 2400, lambda on: openamber.set_number("flow_cal_external_power", 2400 if on else 0))
-    assert result.startswith("100%: 24.0"), result
+    assert flow_per_step(openamber).startswith("100%: 24.0"), result
     assert result.endswith("Element 2400 W"), result
 
 
@@ -414,7 +433,8 @@ def test_measurement_without_element_uses_entered_power(element_power):
     openamber = element_power
     openamber.set_select("flow_cal_power_source_select", "Extern")
     result = _run_with_element_power(openamber, 2600, lambda on: openamber.set_number("flow_cal_external_power", 150))
-    assert result.startswith("Elementvermogen niet gemeten: handmatige waarde gebruikt\n100%: 24.0"), result
+    assert result.startswith("Elementvermogen niet gemeten: handmatige waarde gebruikt\nMin. PWM"), result
+    assert flow_per_step(openamber).startswith("100%: 24.0"), flow_per_step(openamber)
     assert result.endswith("Element 2600 W"), result
 
 
