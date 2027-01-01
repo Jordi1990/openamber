@@ -676,6 +676,21 @@ void TestBridge::process_line(const std::string &line) {
           return true;
         }
       }
+#ifdef USE_TEXT
+      for (auto *text : App.get_texts()) {
+        char buf[128];
+        text->write_object_id_to(buf, sizeof(buf));
+        if (id == buf || id == text->get_name().c_str()) {
+          std::string resp = json::build_json([&](JsonObject out) {
+            out["status"] = "ok";
+            out["type"] = "text";
+            out["state"] = text->state;
+          });
+          this->send_response(resp);
+          return true;
+        }
+      }
+#endif
       for (auto *ts : App.get_text_sensors()) {
         char buf[128];
         ts->write_object_id_to(buf, sizeof(buf));
@@ -715,6 +730,24 @@ void TestBridge::process_line(const std::string &line) {
       this->send_response(build_error_json("Select not found: " + id));
       return true;
     }
+
+#ifdef USE_TEXT
+    if (cmd == "set_text") {
+      std::string id = root["id"] | "";
+      std::string value = root["value"] | "";
+      for (auto *text : App.get_texts()) {
+        char buf[128];
+        text->write_object_id_to(buf, sizeof(buf));
+        if (id == buf || id == text->get_name().c_str()) {
+          text->make_call().set_value(value).perform();
+          this->send_response("{\"status\":\"ok\"}");
+          return true;
+        }
+      }
+      this->send_response(build_error_json("Text not found: " + id));
+      return true;
+    }
+#endif
 
     if (cmd == "set_time") {
       std::string id = root["id"] | "";

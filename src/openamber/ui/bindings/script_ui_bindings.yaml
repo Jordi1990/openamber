@@ -1434,7 +1434,18 @@
           lv_obj_set_style_text_color(id(service_flow_cal_start_btn_lbl), lv_color_hex(0x4B5563), LV_PART_MAIN);
           lv_label_set_text(id(service_flow_cal_start_btn_lbl), str_sprintf(oa_tr("Starten (~%lu min)"), duration_min).c_str());
         }
-        lv_label_set_text(id(service_flow_cal_result_val), FlowCalibrationResultText(oa_tr).c_str());
+        const std::string result = FlowCalibrationResultText(oa_tr);
+        const bool has_result = result != "-";
+        lv_label_set_text(id(service_flow_cal_result_val), result.c_str());
+        auto set_visible = [](lv_obj_t *obj, bool visible) {
+          if (visible) lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+          else lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        };
+        set_visible(id(service_flow_cal_header), running || !has_result);
+        set_visible(id(service_flow_cal_power_rows), !running);
+        set_visible(id(service_flow_cal_status_box), running);
+        set_visible(id(service_flow_cal_result_box), has_result);
+        if (flow_cal_power_update_hook != nullptr) flow_cal_power_update_hook();
         for (lv_obj_t *lbl : {id(service_flow_cal_status_val), id(service_flow_cal_time_val), id(service_flow_cal_start_btn_lbl),
                               id(service_flow_cal_result_val)}) {
           lv_obj_send_event(lbl, lvgl::lv_update_event, nullptr);

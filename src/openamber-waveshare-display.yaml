@@ -7,6 +7,7 @@ packages:
  - !include openamber/ui/bindings/ui_bindings_package.yaml
  - !include openamber/ui/ui_package.yaml
  - !include openamber/ble/ble_package.yaml
+ - !include openamber/power_meter_package/power_meter_package.yaml
  - !include openamber/thermostat_link/thermostat_link.yaml
  
 wifi:
@@ -33,6 +34,9 @@ esp32:
       CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC: y
       CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM: y
       CONFIG_MDNS_MEMORY_ALLOC_SPIRAM: y
+      # Packets waiting for the mDNS task (a pointer each). The energy meter search gets a burst of answers in a
+      # home with many Shellies, which overflows the default of 16.
+      CONFIG_MDNS_ACTION_QUEUE_LEN: "64"
       CONFIG_SPIRAM_RODATA: y
       # Code that ESP-IDF puts in IRAM for speed runs from PSRAM instead. On the S3
       # IRAM and DRAM share the same SRAM, so this gives ~18 kB back to the heap.

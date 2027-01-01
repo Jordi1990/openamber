@@ -11,6 +11,9 @@
 #include "esphome/components/button/button.h"
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #include "esphome/components/select/select.h"
+#ifdef USE_TEXT
+#include "esphome/components/text/text.h"
+#endif
 #include "esphome/components/climate/climate.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/components/datetime/time_entity.h"

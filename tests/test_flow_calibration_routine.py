@@ -9,7 +9,11 @@ Covers:
 4. Leaving maintenance mode stops the routine and the element.
 5. Start and stop from the service screen.
 6. Stopping by hand with the element on lets the pump run on first; manual pump PWM writes are ignored meanwhile.
+7. The power of the element: entered, measured on a channel of the paired meter, or from Home Assistant. A measurement
+   without the element's power falls back to the entered value.
 """
+
+import pytest
 
 from helpers import advance_until_state, enter_maintenance, leave_maintenance
 
@@ -24,13 +28,13 @@ def simulated_flow_lpm(pwm):
     return 24.0 * (0.25 + 0.75 * (pwm - 40.0) / 60.0) if pwm >= 40.0 else 0.0
 
 
-def publish_water_temperatures(openamber):
+def publish_water_temperatures(openamber, element_w=HEATER_POWER_W):
     pwm = openamber.get_entity("pump_p0_current_pwm_sensor") or 0.0
     heater_on = openamber.get_entity("backup_heater_element_relay") is True
     tuo = TUI_C + SENSOR_OFFSET_K
     flow = simulated_flow_lpm(pwm)
     if heater_on and flow > 0:
-        tuo += HEATER_POWER_W / (W_PER_LPM_K * flow)
+        tuo += element_w / (W_PER_LPM_K * flow)
     openamber.set_sensor("inlet_temperature_tui", TUI_C)
     openamber.set_sensor("outlet_temperature_tuo", tuo)
 
@@ -315,4 +319,162 @@ def test_flow_calibration_from_service_screen(clean_system):
 
     assert openamber.click("service_menu_back_btn")
     openamber.step(ms=100)
+    leave_maintenance(openamber)
+
+
+def _run_with_element_power(openamber, element_w, publish_power=None):
+    """Full run with an element of `element_w`; `publish_power(element_on)` feeds the measurement. Returns the result."""
+    start_calibration(openamber)
+    for _ in range(2 * 3600 // 15):
+        publish_water_temperatures(openamber, element_w)
+        if publish_power is not None:
+            publish_power(openamber.get_entity("backup_heater_element_relay") is True)
+        openamber.advance_time(seconds=15, step_s=5)
+        openamber.step(ms=20)
+        if not calibration_running(openamber):
+            break
+    assert not calibration_running(openamber)
+    open_flow_calibration_page(openamber)
+    result = openamber.get_label("service_flow_cal_result_val")
+    leave_maintenance(openamber)
+    return result
+
+
+def _assert_page_fits(openamber):
+    page = openamber.get_widget("service_flow_calibration_page")
+    assert openamber.get_widget("service_flow_cal_panel")["y2"] <= page["y2"]
+
+
+@pytest.fixture
+def element_power(clean_system):
+    openamber = clean_system
+    yield openamber
+    openamber.set_select("flow_cal_power_source_select", "Handmatig")
+    openamber.set_select("flow_cal_meter_channel_select", "Totaal")
+    openamber.set_number("flow_cal_manual_power", 2600)
+    openamber.set_number("mock_power_meter_power", 1000)
+    openamber.set_select("power_meter_type_select", "Geen")
+    openamber.set_text("Energiemeter adres", "")
+
+
+def test_entered_element_power(element_power):
+    openamber = element_power
+    openamber.set_number("flow_cal_manual_power", 2750)
+    result = _run_with_element_power(openamber, 2800)
+    # 2750 W entered for an element of 2800 W: the flow is 2750 / 2800 of the real one.
+    assert result.startswith("100%: 23.6"), result
+    assert result.endswith("Element 2750 W"), result
+
+
+def test_element_power_from_meter_channel(element_power):
+    """L2 has 30 % of the mock meter: 60 W of other loads, and the element on top of that."""
+    openamber = element_power
+    openamber.set_select("power_meter_type_select", "Shelly Gen2+")
+    openamber.set_text("Energiemeter adres", "192.168.1.50")
+    openamber.set_select("flow_cal_power_source_select", "Energiemeter")
+    openamber.set_select("flow_cal_meter_channel_select", "L2 / kanaal 2")
+
+    def meter(element_on):
+        openamber.set_number("mock_power_meter_power", (60 + (2800 if element_on else 0)) / 0.3)
+
+    result = _run_with_element_power(openamber, 2800, meter)
+    assert result.startswith("100%: 24.0"), result
+    assert result.endswith("Element 2800 W"), result
+
+
+def test_replaced_meter_is_not_measured_further(element_power):
+    """Another meter during the run: its power minus the baseline of the first one is not the element."""
+    openamber = element_power
+    openamber.set_select("power_meter_type_select", "Shelly Gen2+")
+    openamber.set_text("Energiemeter adres", "192.168.1.50")
+    openamber.set_select("flow_cal_power_source_select", "Energiemeter")
+
+    def meter(element_on):
+        if element_on:
+            openamber.set_text("Energiemeter adres", "192.168.1.51")
+            openamber.set_select("power_meter_type_select", "Shelly Gen1")
+        openamber.set_number("mock_power_meter_power", 3300 if element_on else 100)
+
+    result = _run_with_element_power(openamber, 2600, meter)
+    assert result.startswith("Elementvermogen niet gemeten"), result
+    assert result.endswith("Element 2600 W"), result
+
+
+def test_external_element_power(element_power):
+    openamber = element_power
+    openamber.set_select("flow_cal_power_source_select", "Extern")
+    result = _run_with_element_power(
+        openamber, 2400, lambda on: openamber.set_number("flow_cal_external_power", 2400 if on else 0))
+    assert result.startswith("100%: 24.0"), result
+    assert result.endswith("Element 2400 W"), result
+
+
+def test_measurement_without_element_uses_entered_power(element_power):
+    """For example the wrong channel: the power does not rise with the element."""
+    openamber = element_power
+    openamber.set_select("flow_cal_power_source_select", "Extern")
+    result = _run_with_element_power(openamber, 2600, lambda on: openamber.set_number("flow_cal_external_power", 150))
+    assert result.startswith("Elementvermogen niet gemeten: handmatige waarde gebruikt\n100%: 24.0"), result
+    assert result.endswith("Element 2600 W"), result
+
+
+def test_element_power_rows(element_power):
+    openamber = element_power
+    openamber.advance_time(seconds=20, step_s=5)
+    enter_maintenance(openamber)
+    open_flow_calibration_page(openamber)
+    assert openamber.is_visible("flow_cal_manual_stepper")
+    assert openamber.click("flow_cal_manual_plus")
+    openamber.step(ms=100)
+    assert openamber.get_entity("flow_cal_manual_power") == 2650
+    assert openamber.get_label("flow_cal_manual_value") == "2650 W"
+
+    # Without a paired meter the meter cannot be chosen: the second entry is Extern.
+    assert openamber.set_dropdown("flow_cal_power_source_dd", 1)
+    openamber.step(ms=100)
+    assert openamber.get_entity("flow_cal_power_source_select") == "Extern"
+    assert openamber.is_hidden("flow_cal_manual_stepper")
+    openamber.set_number("flow_cal_external_power", 2710)
+    openamber.step(ms=100)
+    assert openamber.get_label("flow_cal_external_value") == "2710 W"
+
+    openamber.set_select("power_meter_type_select", "Shelly Gen2+")
+    openamber.set_text("Energiemeter adres", "192.168.1.50")
+    openamber.advance_time(seconds=7, step_s=1)
+    assert openamber.set_dropdown("flow_cal_power_source_dd", 1)
+    openamber.advance_time(seconds=1, step_s=1)
+    assert openamber.get_entity("flow_cal_power_source_select") == "Energiemeter"
+    for meter_type, host in (("Shelly Gen1", "192.168.1.51"), ("HomeWizard", "192.168.1.52"),
+                             ("Shelly Gen2+", "192.168.1.50")):
+        openamber.set_text("Energiemeter adres", host)
+        openamber.set_select("power_meter_type_select", meter_type)
+        openamber.advance_time(seconds=7, step_s=1)
+        for index, expected in ((0, 1000), (1, 500), (2, 300), (3, 200)):
+            openamber.set_dropdown("flow_cal_channel_dd", index)
+            openamber.step(ms=100)
+            assert openamber.get_label("flow_cal_power_info") == f"Nu gemeten: {expected} W", meter_type
+    # The power used for COP still is the total, not the channel chosen here (L3, 200 W).
+    openamber.set_select("power_source_select", "Energiemeter")
+    openamber.advance_time(seconds=11, step_s=1)
+    assert openamber.get_entity("power_usage") == pytest.approx(1000, abs=1)
+    for language in ("Deutsch", "English", "Nederlands"):
+        openamber.set_select("display_language_select", language)
+        openamber.advance_time(seconds=2, step_s=1)
+        open_flow_calibration_page(openamber)
+        _assert_page_fits(openamber)
+
+    # While running the progress takes the place of the settings.
+    assert openamber.is_hidden("service_flow_cal_status_box")
+    click_start_stop(openamber)
+    assert openamber.is_hidden("service_flow_cal_power_rows")
+    assert openamber.is_visible("service_flow_cal_status_box")
+    _assert_page_fits(openamber)
+    click_start_stop(openamber)
+    assert not calibration_running(openamber)
+    assert openamber.is_visible("service_flow_cal_power_rows")
+
+    # Unpairing takes the choice away.
+    openamber.set_select("power_meter_type_select", "Geen")
+    openamber.advance_time(seconds=2, step_s=1)
+    assert openamber.get_entity("flow_cal_power_source_select") == "Handmatig"
     leave_maintenance(openamber)

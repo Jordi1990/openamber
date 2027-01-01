@@ -1,5 +1,7 @@
 packages:
  - !include openamber/core/openamber.yaml
+ # External energy meter, set from Home Assistant (no display page on this build).
+ - !include openamber/power_meter_package/power_meter_common.yaml
 
 substitutions:
   device_model: leejow

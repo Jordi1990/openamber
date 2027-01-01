@@ -1,0 +1,70 @@
+# Display part of the power meter package: the Energiemeter page (settings.yaml), the power in use on
+# Algemeen -> Meetbronnen and the meter's name in the Vermogensbron dropdown (power_meter_ui.h).
+# Needs power_meter_common.yaml and the display UI.
+packages:
+  settings: !include settings.yaml
+
+# Search for meters (mDNS). Only builds with the page have a use for it.
+power_meter:
+  discovery: true
+
+esphome:
+  includes:
+    - openamber/power_meter_package/power_meter_ui.h
+  on_boot:
+    # After power_meter_common.yaml's boot lambda (same priority, later package).
+    - priority: -100
+      then:
+        - lambda: |-
+            // A changed IP of the meter (DHCP) is stored, so the next boot uses it too.
+            id(power_meter_client).set_on_host_changed([](const std::string &host) {
+              power_meter_store_address(host);
+            });
+            power_source_label_hook = power_meter_source_label;
+            power_meter_update_ui();
+
+# The page and the dropdown follow the meter and changes made from Home Assistant.
+interval:
+  - interval: 1s
+    then:
+      - lambda: power_meter_update_ui();
+      - lambda: flow_cal_power_update_ui();
+
+select:
+  # Show the power of the new source right away instead of at the next interval.
+  - id: !extend power_source_select
+    on_value:
+      then:
+        - lambda: power_meter_update_ui();
+
+text:
+  # mDNS instance name of the paired meter, shown on the display and in the Vermogensbron dropdown.
+  - platform: template
+    id: power_meter_name
+    name: "Energiemeter naam"
+    mode: text
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+    max_length: 64
+    internal: true
+  # mDNS hostname of the paired meter, to find it again when its IP address changes.
+  - platform: template
+    id: power_meter_hostname
+    name: "Energiemeter hostnaam"
+    mode: text
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+    max_length: 64
+    internal: true
+
+button:
+  - platform: template
+    id: power_meter_discovery_button
+    name: "Energiemeters zoeken"
+    internal: true
+    on_press:
+      - lambda: |-
+          if (!power_meter_boot_ready) return;
+          id(power_meter_client).begin_discovery();

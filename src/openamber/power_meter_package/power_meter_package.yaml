@@ -1,0 +1,6 @@
+# External energy meter for the display builds: the meter logic and entities (power_meter_common.yaml) and the
+# display page (power_meter_ui.yaml). Builds without a display include power_meter_common.yaml alone.
+packages:
+  common: !include power_meter_common.yaml
+  ui: !include power_meter_ui.yaml
+  flow_calibration: !include flow_calibration_power.yaml

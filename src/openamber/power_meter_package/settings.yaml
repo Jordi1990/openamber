@@ -1,0 +1,132 @@
+# Energiemeter page under Settings -> Connectiviteit: the paired meter with its reading and a search for
+# meters on the network (power_meter_ui.h fills it). It fits the screen without scrolling (scrolling is slow
+# on the display), so it shows at most three meters, the paired one included. The Vermogensbron dropdown
+# is under Algemeen -> Meetbronnen (ui/sensor_source_ui.h).
+lvgl:
+  widgets:
+    - obj:
+        id: !extend page_settings
+        widgets:
+          - menu:
+              id: !extend settings_menu
+              pages:
+                - id: !extend panel_wifi
+                  widgets:
+                    - obj:
+                        id: !extend connectivity_cards
+                        widgets:
+                          - obj:
+                              id: conn_stab_power_meter
+                              styles: menu_tile_style
+                              scrollable: false
+                              pressed:
+                                styles: menu_tile_pressed_style
+                              disabled:
+                                styles: menu_tile_disabled_style
+                              on_click:
+                                - lvgl.menu.set_page:
+                                    id: settings_menu
+                                    page: panel_wifi_page_power_meter
+                                - lambda: power_meter_page_opened();
+                              widgets:
+                                - label: { text: "\U000F140B", styles: menu_tile_icon_style }
+                                - label: { id: conn_stab_power_meter_lbl, text: "${t_energiemeter}", long_mode: WRAP, styles: menu_tile_label_style }
+
+                - id: panel_wifi_page_power_meter
+                  title: "${t_energiemeter}"
+                  widgets:
+                    - label:
+                        width: 100%
+                        text: "${t_meet_het_stroomverbruik_met_een_shelly_of_homewizard}"
+                        text_font: font_text_20
+                        text_color: 0x6B7280
+                        long_mode: WRAP
+                        pad_left: 6
+                    - obj:
+                        width: 100%
+                        height: SIZE_CONTENT
+                        bg_opa: 0%
+                        border_opa: 0%
+                        pad_all: 0
+                        scrollable: false
+                        layout: { type: FLEX, flex_flow: COLUMN, pad_row: 8 }
+                        widgets:
+                          - label: { id: power_meter_paired_title, text: "${t_nog_geen_meter_gekoppeld}", text_font: font_text_20, text_color: 0x4B5563, pad_left: 6 }
+                          - obj:
+                              id: power_meter_paired_row
+                              width: 100%
+                              height: 72
+                              hidden: true
+                              bg_color: 0xFFFFFF
+                              bg_opa: 100%
+                              radius: 8
+                              border_color: 0xCBD5E1
+                              border_width: 1
+                              pad_all: 8
+                              scrollable: false
+                              widgets:
+                                - label:
+                                    id: power_meter_paired_icon
+                                    text: "\U000F05E0"
+                                    text_font: font_mdi_24
+                                    text_color: 0x16A34A
+                                    align: LEFT_MID
+                                - label:
+                                    id: power_meter_paired_label
+                                    text: ""
+                                    x: 40
+                                    width: 72%
+                                    text_font: font_text_20
+                                    text_color: 0x1F2933
+                                    align: LEFT_MID
+                                - button:
+                                    id: power_meter_unpair_button
+                                    width: 170
+                                    height: 42
+                                    align: RIGHT_MID
+                                    bg_color: 0xB91C1C
+                                    on_click:
+                                      - lambda: power_meter_unpair();
+                                    widgets:
+                                      - label: { text: "${t_ontkoppelen}", text_font: font_text_20, text_color: 0xFFFFFF, align: CENTER }
+                          - obj:
+                              width: 100%
+                              height: 52
+                              bg_opa: 0%
+                              border_opa: 0%
+                              pad_all: 6
+                              scrollable: false
+                              widgets:
+                                - label: { id: power_meter_discovery_status_label, text: "${t_gevonden_meters}", text_font: font_text_20, text_color: 0x4B5563, align: LEFT_MID }
+                                - button:
+                                    width: 160
+                                    height: 40
+                                    align: RIGHT_MID
+                                    bg_color: 0x1F3B68
+                                    on_click:
+                                      - button.press: power_meter_discovery_button
+                                    widgets:
+                                      - label: { text: "${t_zoeken}", text_font: font_text_20, text_color: 0xFFFFFF, align: CENTER }
+                          - !include { file: found_row.yaml, vars: { index: 0 } }
+                          - !include { file: found_row.yaml, vars: { index: 1 } }
+                          - !include { file: found_row.yaml, vars: { index: 2 } }
+
+    # The power in use, on Algemeen -> Meetbronnen below Vermogensbron.
+    - obj:
+        id: !extend page_settings
+        widgets:
+          - menu:
+              id: !extend settings_menu
+              pages:
+                - id: !extend panel_general_page_meetbronnen
+                  widgets:
+                    - obj:
+                        id: !extend set_general_meetbronnen_rows
+                        widgets:
+                          # Power in use now, filled by power_meter_update_power_now().
+                          - obj:
+                              styles: setting_row_style
+                              widgets:
+                                - label: { text: "${t_stroomverbruik_nu}", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
+                                - label: { id: power_meter_now_info, text: "", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
+                                - label: { id: power_meter_now_value, text: "", text_color: 0x1F2933, text_font: font_text_24, align: RIGHT_MID }

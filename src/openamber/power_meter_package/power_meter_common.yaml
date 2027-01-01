@@ -1,0 +1,99 @@
+# External energy meter (Shelly, HomeWizard) as power source: the meter is read over the local network
+# by the power_meter component and is the option "Energiemeter" of power_source_select (Vermogensbron,
+# core/selects.yaml). The meter is set from Home Assistant with "Energiemeter type" and "Energiemeter
+# adres" (IP address, or hostname, with an optional :port), or paired on the display
+# (power_meter_ui.yaml: Settings -> Connectiviteit -> Energiemeter searches the network with mDNS).
+# This file has no display code, so builds without a display (Leejow) include it alone;
+# power_meter_package.yaml adds it with the display page, the simulator through mock/power_meter_mock.yaml.
+
+substitutions:
+  # Between Geschat and Extern (stored by index).
+  power_source_package_options: [Energiemeter]
+
+external_components:
+  - source:
+      type: local
+      path: openamber
+    components: [power_meter]
+
+power_meter:
+  id: power_meter_client
+
+esphome:
+  includes:
+    - openamber/power_meter_package/power_meter_logic.h
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            power_meter_boot_ready = true;
+            power_meter_apply();
+            power_meter_check_source();
+
+select:
+  # Kind of the paired meter; the index is esphome::power_meter::MeterType.
+  - platform: template
+    id: power_meter_type_select
+    name: "Energiemeter type"
+    optimistic: true
+    options:
+      - "Geen"
+      - "Shelly Gen1"
+      - "Shelly Gen2+"
+      - "HomeWizard"
+    initial_option: "Geen"
+    restore_value: true
+    icon: mdi:meter-electric
+    entity_category: config
+    web_server:
+      sorting_group_id: general_settings
+    on_value:
+      then:
+        - lambda: |-
+            if (!power_meter_boot_ready) return;
+            power_meter_apply();
+            power_meter_check_source();
+
+  - id: !extend power_source_select
+    on_value:
+      then:
+        - lambda: |-
+            if (!power_meter_boot_ready) return;
+            power_meter_check_source();
+
+text:
+  # Address of the paired meter: IPv4 address or hostname, optionally with ":port".
+  - platform: template
+    id: power_meter_host
+    name: "Energiemeter adres"
+    mode: text
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+    # A discovered hostname (63) with ".local" and a port must fit, or pairing would keep the old address.
+    max_length: 80
+    entity_category: config
+    on_value:
+      then:
+        - lambda: power_meter_address_changed();
+
+sensor:
+  # Power of the paired meter (all phases/channels together); unknown without a current reading.
+  - platform: template
+    id: power_meter_power
+    name: "Energiemeter vermogen"
+    device_class: power
+    state_class: measurement
+    unit_of_measurement: "W"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 10s
+    lambda: return id(power_meter_client).power();
+    web_server:
+      sorting_group_id: diagnostic
+
+  # Adds the meter; Extern and the estimate as in core (core/sensors.yaml).
+  - id: !extend power_usage
+    lambda: |-
+      float power = power_meter_source_power();
+      return std::isnan(power) ? id(estimated_power_usage).state : power;
