@@ -154,6 +154,8 @@ class PowerMeterClient : public Component {
   uint8_t discovery_round_{0};
   std::array<FoundMeter, DISCOVERY_LIMIT> found_;
   size_t found_count_{0};
+  bool host_lookup_stale_{false};  // the meter changed while its hostname was looked up
+  uint32_t last_host_lookup_ms_{0};
   std::function<void(const std::string &)> on_host_changed_;
 
 #ifdef USE_ESP32
@@ -163,7 +165,6 @@ class PowerMeterClient : public Component {
   // A results list per query, kept until all three are in so they can be merged in a fixed order.
   std::array<void *, 3> search_results_{};
   mdns_search_once_s *host_lookup_{nullptr};
-  uint32_t last_host_lookup_ms_{0};
 #endif
 #endif
 

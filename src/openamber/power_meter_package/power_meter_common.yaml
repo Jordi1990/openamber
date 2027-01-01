@@ -97,10 +97,7 @@ text:
     entity_category: config
     on_value:
       then:
-        - lambda: |-
-            if (!power_meter_boot_ready) return;
-            power_meter_apply();
-            power_meter_check_source();
+        - lambda: power_meter_address_changed();
 
 sensor:
   # Power of the paired meter (its chosen channel); unknown without a current reading.

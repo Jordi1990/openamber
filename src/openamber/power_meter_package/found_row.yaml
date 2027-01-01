@@ -2,14 +2,14 @@
 obj:
   id: power_meter_found_row_${index}
   width: 100%
-  height: 76
+  height: 72
   hidden: true
   bg_color: 0xFFFFFF
   bg_opa: 100%
   radius: 8
   border_color: 0xCBD5E1
   border_width: 1
-  pad_all: 10
+  pad_all: 8
   scrollable: false
   widgets:
     - label:

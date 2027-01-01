@@ -37,9 +37,32 @@ static bool power_meter_source_is_meter()
     return id(power_source_select).current_option() == "Energiemeter";
 }
 
+#ifdef USE_POWER_METER_DISCOVERY
+// True while pairing or the client itself (new IP after a DHCP change) stores the address: the mDNS name and
+// hostname stay, because they belong to the same meter.
+static bool power_meter_keep_identity = false;
+#endif
+
 // The chosen source is the meter but none is paired (any more): back to the estimate.
 static void power_meter_check_source()
 {
     if (power_meter_boot_ready && power_meter_source_is_meter() && !power_meter_paired())
         id(power_source_select).make_call().set_index(0).perform();
+}
+
+// A new address (power_meter_host). Entered by hand it can be another meter, so the mDNS name and hostname of the
+// paired one are cleared; otherwise the lookup after failed requests would put the old meter's address back.
+static void power_meter_address_changed()
+{
+    if (!power_meter_boot_ready)
+        return;
+#ifdef USE_POWER_METER_DISCOVERY
+    if (!power_meter_keep_identity && id(power_meter_host).state != id(power_meter_client).host())
+    {
+        id(power_meter_name).make_call().set_value("").perform();
+        id(power_meter_hostname).make_call().set_value("").perform();
+    }
+#endif
+    power_meter_apply();
+    power_meter_check_source();
 }

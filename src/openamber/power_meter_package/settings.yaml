@@ -1,6 +1,6 @@
 # Energiemeter page under Settings -> Connectiviteit: the paired meter with its reading and a search for
 # meters on the network (power_meter_ui.h fills it). It fits the screen without scrolling (scrolling is slow
-# on the display), so it shows at most DISCOVERY_LIMIT found meters. The Vermogensbron dropdown and the
+# on the display), so it shows at most three meters, the paired one included. The Vermogensbron dropdown and the
 # channel of the meter are under Algemeen -> Meetbronnen (ui/sensor_source_ui.h and the channel row below).
 lvgl:
   widgets:
@@ -55,14 +55,14 @@ lvgl:
                           - obj:
                               id: power_meter_paired_row
                               width: 100%
-                              height: 76
+                              height: 72
                               hidden: true
                               bg_color: 0xFFFFFF
                               bg_opa: 100%
                               radius: 8
                               border_color: 0xCBD5E1
                               border_width: 1
-                              pad_all: 10
+                              pad_all: 8
                               scrollable: false
                               widgets:
                                 - label:

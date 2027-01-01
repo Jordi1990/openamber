@@ -33,6 +33,14 @@ static const char *power_meter_display_name()
     return name.empty() ? id(power_meter_host).state.c_str() : name.c_str();
 }
 
+// Stores the address of the meter whose mDNS name and hostname are (or stay) stored.
+static void power_meter_store_address(const std::string &host)
+{
+    power_meter_keep_identity = true;
+    id(power_meter_host).make_call().set_value(host).perform();
+    power_meter_keep_identity = false;
+}
+
 // Pair found meter `index`, replacing a meter paired before.
 static void power_meter_pair(unsigned index)
 {
@@ -42,7 +50,7 @@ static void power_meter_pair(unsigned index)
     const FoundMeter meter = client.found()[index];
     id(power_meter_name).make_call().set_value(meter.name).perform();
     id(power_meter_hostname).make_call().set_value(meter.hostname).perform();
-    id(power_meter_host).make_call().set_value(meter.host).perform();
+    power_meter_store_address(meter.host);
     id(power_meter_type_select).make_call().set_index(size_t(meter.type)).perform();
     id(power_meter_channel_select).make_call().set_index(0).perform();
     power_meter_apply();
@@ -151,11 +159,12 @@ static void power_meter_update_page()
         power_meter_set_label(&id(power_meter_paired_label), text);
         power_meter_set_label(&id(power_meter_paired_icon), icon);
         lv_obj_set_style_text_color(&id(power_meter_paired_icon), lv_color_hex(color), LV_PART_MAIN);
-
     }
     power_meter_set_label(&id(power_meter_paired_title), paired ? oa_tr("Gekoppelde meter") : oa_tr("Nog geen meter gekoppeld"));
 
-    // Found meters that are not the paired one.
+    // Found meters that are not the paired one. Three rows fit the page without scrolling, so a paired meter takes
+    // the place of one.
+    const unsigned max_rows = paired ? 2 : 3;
     lv_obj_t *rows[] = {&id(power_meter_found_row_0), &id(power_meter_found_row_1), &id(power_meter_found_row_2)};
     lv_obj_t *labels[] = {&id(power_meter_found_label_0), &id(power_meter_found_label_1),
                           &id(power_meter_found_label_2)};
@@ -165,7 +174,7 @@ static void power_meter_update_page()
     {
         bool show = i < client.found_count();
         const FoundMeter &meter = client.found()[i];
-        if (show && paired && meter.host == id(power_meter_host).state)
+        if (count >= max_rows || (show && paired && meter.host == id(power_meter_host).state))
             show = false;
         power_meter_set_hidden(rows[i], !show);
         if (!show)

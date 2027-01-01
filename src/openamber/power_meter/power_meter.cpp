@@ -99,9 +99,16 @@ static bool parse_shelly_gen2(JsonObjectConst root, uint8_t channel, float &powe
       if (strncmp(key, kind.prefix, prefix_len) != 0)
         continue;
       int id = atoi(key + prefix_len);
+      JsonVariantConst value = pair.value()[kind.key];
+      if (value.isUnbound())
+        continue;  // no power measurement, e.g. a relay without one
       float p;
-      if (!read_number(pair.value()[kind.key], p))
+      if (!read_number(value, p)) {
+        // The meter reports null on a measurement error: a total without this channel would be too low.
+        if (channel == 0)
+          return false;
         continue;
+      }
       if (channel > 0 && id == channel - 1) {
         power = p;
         return true;
@@ -179,6 +186,11 @@ void PowerMeterClient::dump_config() {
 
 void PowerMeterClient::set_meter(MeterType type, const std::string &host, const std::string &hostname) {
 #ifdef USE_POWER_METER_DISCOVERY
+  if (hostname != this->hostname_ || host != this->host_) {
+    // A lookup still running is for the previous meter; its address must not replace the new one.
+    this->host_lookup_stale_ = true;
+    this->last_host_lookup_ms_ = 0;
+  }
   this->hostname_ = hostname;
 #endif
   if (type == this->type_ && host == this->host_)
@@ -402,11 +414,22 @@ static bool dechunk(std::string &body) {
     size_t line_end = body.find("\r\n", pos);
     if (line_end == std::string::npos)
       return false;
-    unsigned long size = strtoul(body.c_str() + pos, nullptr, 16);
+    // Hex digits only, up to a chunk extension (";...") or padding. strtoul would also take a sign, and a size
+    // near the maximum would wrap the position below, so the decoder could loop forever.
+    size_t size = 0;
+    size_t digits = 0;
+    for (; isxdigit(static_cast<unsigned char>(body[pos + digits])); digits++) {
+      size = size * 16 + parse_hex_char(body[pos + digits]);
+      if (size > body.size())
+        return false;
+    }
+    char after = body[pos + digits];
+    if (digits == 0 || (after != '\r' && after != ';' && after != ' ' && after != '\t'))
+      return false;
     pos = line_end + 2;
     if (size == 0)
       break;
-    if (pos + size > body.size())
+    if (size > body.size() - pos)
       return false;
     out.append(body, pos, size);
     pos += size + 2;
@@ -653,6 +676,7 @@ void PowerMeterClient::start_host_lookup_() {
   if (this->host_.find(".local") != std::string::npos)
     return;
   this->last_host_lookup_ms_ = millis();
+  this->host_lookup_stale_ = false;
   this->host_lookup_ = mdns_query_async_new(this->hostname_.c_str(), nullptr, nullptr, MDNS_TYPE_A, 3000, 1, nullptr);
 #endif
 }
@@ -669,6 +693,10 @@ void PowerMeterClient::poll_host_lookup_() {
   this->host_lookup_ = nullptr;
   if (results == nullptr)
     return;
+  if (this->host_lookup_stale_) {
+    mdns_query_results_free(results);
+    return;
+  }
   std::string ip;
   for (const mdns_ip_addr_t *a = results->addr; a != nullptr && ip.empty(); a = a->next) {
     if (a->addr.type != ESP_IPADDR_TYPE_V4)

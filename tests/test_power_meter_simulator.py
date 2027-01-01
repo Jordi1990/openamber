@@ -5,6 +5,12 @@ Three simulated meters answer with the JSON of the real ones: a Shelly Pro 3EM (
 over L1/L2/L3. power_usage ("Stroomverbruik") follows power_source_select ("Vermogensbron"): Geschat, Energiemeter
 or Extern, and falls back to the estimate without a value from the chosen source."""
 
+import contextlib
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+import threading
+import time
+
 import pytest
 
 FOUND_SHELLY_GEN2, FOUND_SHELLY_GEN1, FOUND_HOMEWIZARD = 0, 1, 2
@@ -141,30 +147,133 @@ def test_external_power_from_home_assistant(clean_system):
     assert openamber.get_widget("set_power_source_dd")["text"] == "Extern"
 
 
+def _open_sources_page(openamber):
+    """Opens Settings -> Algemeen -> Meetbronnen and lets the 1 s display update run."""
+    for widget in ("nav_home", "nav_settings", "stab_general", "general_stab_meetbronnen"):
+        openamber.click(widget)
+        openamber.step(ms=100)
+    openamber.advance_time(seconds=2, step_s=1)
+    assert openamber.is_visible("set_power_source_dd")
+
+
 def test_channel_on_sources_page_only_with_meter(meter_page):
     openamber = meter_page
-    openamber.step(ms=1100)
-    assert openamber.get_widget("power_meter_channel_row")["hidden"] is True
+    _open_sources_page(openamber)
+    assert openamber.is_hidden("power_meter_channel_row")
     _search_and_pair(openamber, FOUND_SHELLY_GEN2)
-    # Algemeen -> Meetbronnen
-    openamber.click("nav_home")
-    openamber.step(ms=100)
-    openamber.click("nav_settings")
-    openamber.step(ms=100)
-    openamber.click("stab_general")
-    openamber.step(ms=100)
-    openamber.click("general_stab_meetbronnen")
-    openamber.step(ms=1100)
+    _open_sources_page(openamber)
     assert openamber.get_widget("power_meter_channel_row")["hidden"] is False
     assert openamber.set_dropdown("power_meter_channel_dd", 1)
     openamber.advance_time(seconds=12, step_s=1)
     assert openamber.get_entity("power_meter_channel_select") == "L1 / kanaal 1"
     assert openamber.get_entity("power_meter_power") == pytest.approx(500, abs=1)
 
+    openamber.set_select("power_meter_type_select", "Geen")
+    openamber.advance_time(seconds=2, step_s=1)
+    assert openamber.is_visible("set_power_source_dd")
+    assert openamber.is_hidden("power_meter_channel_row")
 
-def test_search_keeps_found_list_on_one_screen(meter_page):
-    """The page does not scroll: at most three found meters, all visible."""
+
+def _assert_rows_on_page(openamber, rows):
+    bottom = openamber.get_widget("panel_wifi_page_power_meter")["y2"]
+    for row_id, button_id in rows:
+        row, button = openamber.get_widget(row_id), openamber.get_widget(button_id)
+        assert row["visible"] and row["y2"] <= bottom, row_id
+        assert row["y1"] <= button["y1"] and button["y2"] <= row["y2"], button_id
+
+
+@pytest.mark.parametrize("language", ["Nederlands", "English", "Deutsch"])
+def test_search_keeps_found_list_on_one_screen(meter_page, language):
+    """The page does not scroll: at most three meters, the paired one included, all within the page."""
     openamber = meter_page
-    _open_meter_page(openamber)
-    openamber.advance_time(seconds=11, step_s=1)
-    assert "3 " in openamber.get_label("power_meter_discovery_status_label")
+    openamber.set_select("display_language_select", language)
+    try:
+        _open_meter_page(openamber)
+        openamber.advance_time(seconds=11, step_s=1)
+        assert "3 " in openamber.get_label("power_meter_discovery_status_label")
+        found = [(f"power_meter_found_row_{i}", f"power_meter_found_pair_{i}") for i in range(3)]
+        _assert_rows_on_page(openamber, found)
+
+        # A paired meter that is not in the results takes the place of the last one.
+        openamber.set_text("Energiemeter adres", "127.0.0.1:9")
+        openamber.set_select("power_meter_type_select", "Shelly Gen2+")
+        openamber.advance_time(seconds=2, step_s=1)
+        _assert_rows_on_page(openamber, [("power_meter_paired_row", "power_meter_unpair_button")] + found[:2])
+        assert openamber.is_hidden(found[2][0])
+    finally:
+        openamber.set_select("display_language_select", "Nederlands")
+
+
+def test_address_entered_by_hand_drops_the_paired_meters_identity(meter_page):
+    """Otherwise the hostname lookup after failed requests would put the old meter's address back."""
+    openamber = meter_page
+    _search_and_pair(openamber, FOUND_SHELLY_GEN2)
+    assert openamber.get_entity("Energiemeter hostnaam") == "shellypro3em-mock"
+    openamber.set_text("Energiemeter adres", "192.168.1.52")
+    assert openamber.get_entity("Energiemeter hostnaam") == ""
+    assert openamber.get_entity("Energiemeter naam") == ""
+    # Pairing stores the identity of the new meter.
+    openamber.set_text("Energiemeter adres", "")
+    _search_and_pair(openamber, FOUND_HOMEWIZARD)
+    assert openamber.get_entity("Energiemeter hostnaam") == "homewizard-mock"
+    assert openamber.get_entity("Energiemeter adres") == "192.168.1.52"
+
+
+@contextlib.contextmanager
+def _http_meter(body, chunked=False):
+    """A meter on localhost that answers every request with `body`; yields its "host:port"."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            if chunked:
+                self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def _read_http_meter(openamber, body, channel="Totaal", chunked=False):
+    """Power read from a Shelly Gen2+ that answers with `body`, None without a valid value."""
+    with _http_meter(body, chunked) as address:
+        openamber.set_select("power_meter_channel_select", channel)
+        openamber.set_text("Energiemeter adres", address)
+        openamber.set_select("power_meter_type_select", "Shelly Gen2+")
+        # Real time for the sockets: the request runs over the network stack, not in virtual time.
+        deadline = time.time() + 1
+        while time.time() < deadline:
+            openamber.step()
+            time.sleep(0.02)
+        openamber.advance_time(seconds=11)
+        power = openamber.get_entity("power_meter_power")
+        openamber.set_select("power_meter_type_select", "Geen")
+        return power
+
+
+def test_shelly_total_needs_every_channel(clean_system):
+    """A channel with a measurement error (null) makes the total invalid, not too low."""
+    openamber = clean_system
+    good = json.dumps({"em1:0": {"act_power": 1000}, "em1:1": {"act_power": 200}, "switch:0": {"output": True}}).encode()
+    broken = json.dumps({"em1:0": {"act_power": 1000}, "em1:1": {"act_power": None}}).encode()
+    assert _read_http_meter(openamber, good) == pytest.approx(1200, abs=1)
+    assert _read_http_meter(openamber, broken) is None
+    assert _read_http_meter(openamber, broken, channel="L1 / kanaal 1") == pytest.approx(1000, abs=1)
+
+
+@pytest.mark.parametrize("size", [b"-6", b"+5", b"0x5", b"ffffffffffffffff", b"", b"zz"])
+def test_invalid_chunk_size_is_rejected(clean_system, size):
+    openamber = clean_system
+    assert _read_http_meter(openamber, b"1\r\n{\r\n" + size + b"\r\n}\r\n0\r\n\r\n", chunked=True) is None
+    body = b'{"em1:0":{"act_power":700}}'
+    valid = b"5;x=1\r\n" + body[:5] + b"\r\n%X\r\n" % len(body[5:]) + body[5:] + b"\r\n0\r\n\r\n"
+    assert _read_http_meter(openamber, valid, chunked=True) == pytest.approx(700, abs=1)
