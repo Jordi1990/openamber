@@ -8,6 +8,7 @@ packages:
  - !include openamber/ui/ui_package.yaml
  # Bluetooth runs on the ESP32-C6 co-processor (esp32_hosted).
  - !include openamber/ble/ble_package.yaml
+ - !include openamber/power_meter_package/power_meter_package.yaml
  
 network:
   priority:
@@ -16,6 +17,12 @@ network:
 
 wifi:
   use_psram: true
+
+# This board has two USB-C connectors. Use the one marked "USB TO UART" (CH343 on UART0, GPIO37/38), the
+# connector meant for flashing, so WiFi setup (improv_serial) works on the same cable. The ESP32-P4 default is
+# the other connector ("USB", USB_SERIAL_JTAG).
+logger:
+  hardware_uart: UART0
 
 ethernet:
   type: W5500
@@ -39,6 +46,9 @@ esp32:
       CONFIG_ESP_TASK_WDT_TIMEOUT_S: "60"
       CONFIG_SPIRAM_XIP_FROM_PSRAM: "y"
       CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM: y
+      # Packets waiting for the mDNS task (a pointer each). The energy meter search gets a burst of answers in a
+      # home with many Shellies, which overflows the default of 16.
+      CONFIG_MDNS_ACTION_QUEUE_LEN: "64"
     advanced:
       loop_task_stack_size: 10240
       enable_idf_experimental_features: true

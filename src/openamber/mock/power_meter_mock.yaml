@@ -1,0 +1,61 @@
+# Simulator only: the real power meter package (power_meter_package/power_meter_package.yaml) with three simulated
+# meters instead of the network. A search lists them (the host has no mDNS) and their requests are answered
+# by power_meter_mock.h with the JSON the real meter sends, so parsing, pairing and timeouts run
+# as on the device:
+#   shellypro3em-mock   Shelly Gen2+ (Pro3EM)  192.168.1.50   em:0 with phases A/B/C
+#   shellyem3-mock      Shelly Gen1 (3EM)      192.168.1.51   emeters[0..2]
+#   homewizard-mock     HomeWizard kWh meter   192.168.1.52   active_power_w / _l1_w .. _l3_w
+# All three report mock_power_meter_power, split 50/30/20 % over the phases; a value below 0 makes them
+# unreachable. 192.168.1.60 answers with mock_power_meter_raw_answer, so a test can send any HTTP answer.
+packages:
+  power_meter: !include ../power_meter_package/power_meter_package.yaml
+
+esphome:
+  includes:
+    - openamber/mock/power_meter_mock.h
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            id(power_meter_client).set_fetch_override(
+                [](esphome::power_meter::MeterType type, const std::string &host, const char *path, int &status,
+                   std::string &body) {
+                  return power_meter_mock_fetch(type, host, path, id(mock_power_meter_raw_answer).state,
+                                                id(mock_power_meter_power).state,
+                                                id(mock_power_meter_password).state, status, body);
+                });
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          if (id(power_meter_client).is_discovering()) power_meter_mock_discover(*id(power_meter_client));
+
+number:
+  - platform: template
+    id: mock_power_meter_power
+    name: "Mock energiemeter vermogen"
+    # Below 0 = the simulated meters do not answer.
+    optimistic: true
+    min_value: -1
+    max_value: 20000
+    step: 1
+    initial_value: 1000
+    unit_of_measurement: "W"
+
+switch:
+  - platform: template
+    id: mock_power_meter_password
+    name: "Mock energiemeter wachtwoord"
+    # On: the simulated meters answer 401 (a password is set).
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+
+text:
+  - platform: template
+    id: mock_power_meter_raw_answer
+    name: "Mock energiemeter antwoord"
+    # Whole HTTP answer (headers and body) of the simulated meter on 192.168.1.60.
+    mode: text
+    optimistic: true
+    max_length: 255

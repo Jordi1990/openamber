@@ -456,7 +456,6 @@ public:
     pump_controller_->Stop();
     TurnOffBackupHeater();
     StopDhwPump();
-    id(dhw_active).publish_state(false);
     // Safety stop: leave heating/cooling at once, also during a defrost. Drop an open defrost request first so it
     // does not write heating back after the standby.
     custom_defrost_->AbortRequest();
@@ -468,7 +467,6 @@ public:
   void PrepareHandOver() override
   {
     StopDhwPump();
-    id(dhw_active).publish_state(false);
   }
 
   /// @brief Takes over units that kept running while the ESP restarted, instead of stopping them.
@@ -485,7 +483,6 @@ public:
     rate_window_active_ = false;
     heating_rate_below_min_since_ms_ = 0;
     pump_controller_->AdoptRunningPump();
-    id(dhw_active).publish_state(true);
 
     if (compressor_running && compressor_commanded)
     {
@@ -561,7 +558,6 @@ public:
           break;
         }
 
-        id(dhw_active).publish_state(true);
         ResetThreeWayValveCheck();
         pump_controller_->Start();
         SetNextState(DHWState::WAIT_PUMP_RUNNING);
@@ -571,6 +567,7 @@ public:
       {
         if (pump_controller_->IsRunning())
         {
+          pump_controller_->LogIfFlowUnverifiedAtStart("DHW");
           pump_controller_->ClearStartWaitTimer();
           SetNextState(DHWState::PUMP_RUNNING);
         }
@@ -774,7 +771,6 @@ public:
           // pre-phase) while the compressor runs. 2118 then stays set until standby, which clears it.
           pump_controller_->ClearStopWaitTimer();
           SetWorkingMode(WORKING_MODE_STANDBY);
-          id(dhw_active).publish_state(false);
           SetNextState(DHWState::IDLE);
         }
         else 
@@ -782,12 +778,10 @@ public:
           const uint32_t timeout_ms = PUMP_STOP_TIMEOUT_S * 1000UL;
           if ((now - pump_controller_->GetStopWaitStartedTime()) >= timeout_ms)
           {
-            ESP_LOGE("amber", "DHW pump stop timeout reached after %lu seconds, forcing idle state.", (unsigned long) PUMP_STOP_TIMEOUT_S);
-            id(error_pump_stop_timeout).publish_state(true);
+            pump_controller_->RaiseSlowFlowSwitchDropOutWarning("DHW");
             pump_controller_->Stop();
             StopDhwPump();
             SetWorkingMode(WORKING_MODE_STANDBY);
-            id(dhw_active).publish_state(false);
             SetNextState(DHWState::IDLE);
           }
         }

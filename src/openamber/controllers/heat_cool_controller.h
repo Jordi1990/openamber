@@ -1023,6 +1023,7 @@ public:
       {
         if (pump_controller_->IsRunning())
         {
+          pump_controller_->LogIfFlowUnverifiedAtStart("Heat/cool");
           pump_controller_->ClearStartWaitTimer();
           SetNextState(HeatCoolState::PUMP_RUNNING);
         }
@@ -1289,8 +1290,7 @@ public:
           const uint32_t timeout_ms = PUMP_STOP_TIMEOUT_S * 1000UL;
           if ((now - pump_controller_->GetStopWaitStartedTime()) >= timeout_ms)
           {
-            ESP_LOGE("amber", "Heat/cool pump stop timeout reached after %lu seconds, forcing idle state.", (unsigned long) PUMP_STOP_TIMEOUT_S);
-            id(error_pump_stop_timeout).publish_state(true);
+            pump_controller_->RaiseSlowFlowSwitchDropOutWarning("Heat/cool");
             StopPumps();
             SetWorkingMode(WORKING_MODE_STANDBY);
             SetPidController(climate::CLIMATE_MODE_OFF);

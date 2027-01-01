@@ -57,9 +57,11 @@ sensor:
     sorting_group_id: diagnostic
   update_interval: 5s
 
+# Power use estimated from the outdoor unit's voltage and current plus the pump and heaters. It is the
+# default source of power_usage (Vermogensbron "Geschat") and its fallback when a meter gives no value.
 - platform: template
   id: estimated_power_usage
-  name: "Stroomverbruik"
+  name: "Stroomverbruik geschat"
   device_class: power
   state_class: measurement
   unit_of_measurement: "W"
@@ -89,6 +91,26 @@ sensor:
 
     return p;
   web_server: 
+    sorting_group_id: diagnostic
+
+# Power use from the chosen source (power_source_select, "Vermogensbron"): the estimate above, a
+# value from Home Assistant (Extern, external_power_usage) or, with the power meter package, a
+# paired energy meter. Without a value from the chosen source it falls back to the estimate. It keeps
+# the name the estimate had, so Home Assistant's history of "Stroomverbruik" continues. COP, energy
+# totals, analytics and EEBUS read this sensor.
+- platform: template
+  id: power_usage
+  name: "Stroomverbruik"
+  device_class: power
+  state_class: measurement
+  unit_of_measurement: "W"
+  accuracy_decimals: 0
+  update_interval: 10s
+  lambda: |-
+    if (id(power_source_select).current_option() == "Extern" && !std::isnan(id(external_power_usage).state))
+      return id(external_power_usage).state;
+    return id(estimated_power_usage).state;
+  web_server:
     sorting_group_id: diagnostic
 
 - platform: template
@@ -121,7 +143,7 @@ sensor:
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(heat_demand_active_sensor).state) return 0.0f;
-    return id(estimated_power_usage).state;
+    return id(power_usage).state;
 
 # Cooling-only power samples for EER/SEER energy tracking.
 - platform: template
@@ -154,7 +176,7 @@ sensor:
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (id(dhw_active).state) return 0.0f;
     if (!id(cool_demand_active_sensor).state) return 0.0f;
-    return id(estimated_power_usage).state;
+    return id(power_usage).state;
 
 # DHW-only power samples for COP energy tracking.
 - platform: template
@@ -185,7 +207,7 @@ sensor:
     if (!FlowSourceEnabled() || std::isnan(id(thermal_power).state)) return 0.0f;
     if (id(current_compressor_frequency).state <= 0 || id(defrost_running_sensor).state) return 0.0f;
     if (!id(dhw_active).state) return 0.0f;
-    return id(estimated_power_usage).state;
+    return id(power_usage).state;
 
 # Heat taken from the water by a defrost (kJ, negative while defrosting): reset by the custom defrost controller at
 # the start of a defrost and read at its end for the defrost event. thermal_power updates once a minute.

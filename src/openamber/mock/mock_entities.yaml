@@ -453,6 +453,7 @@ binary_sensor:
     id: internal_pump_active
     name: "Pomp P0 actief"
     lambda: |-
+      if (id(mock_flow_switch_stuck).state) return true;
       if (!id(pump_p0_relay_switch).state || id(mock_pump_flow_missing).state) return false;
       // mock_flow_switch_min_pwm: lowest duty cycle (%) at which the simulated flow switch makes.
       const float duty = (1000.0f - id(pump_control_pwm_number).state) / 10.0f;
@@ -988,6 +989,12 @@ switch:
       - switch.turn_off: mock_ota_error
     turn_off_action: []
   - platform: template
+    id: mock_flow_switch_stuck
+    # Simulator only: the flow switch (1212) keeps reporting flow, also after pump P0 has stopped.
+    optimistic: true
+    turn_on_action: []
+    turn_off_action: []
+  - platform: template
     id: mock_pump_flow_missing
     # Simulator only: the flow switch (1212) reports no flow, also while pump P0 is commanded on.
     optimistic: true
@@ -1107,6 +1114,19 @@ script:
     then: []
 
 text_sensor:
+  # Flow per step of the stored flow calibration, for the tests: the display only draws it in a chart.
+  - platform: template
+    id: mock_flow_cal_steps
+    name: "Mock flowkalibratie stappen"
+    update_interval: 1s
+    lambda: |-
+      char text[96] = "";
+      size_t length = 0;
+      for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++) {
+        length += snprintf(text + length, sizeof(text) - length, "%s%.0f%%: %.1f", i == 0 ? "" : " | ",
+                           FLOW_CAL_STEP_PWM[i], id(flow_cal_flow_lpm)[i]);
+      }
+      return std::string(text);
   - platform: template
     id: system_debug_device_info
     name: "Apparaatinfo"

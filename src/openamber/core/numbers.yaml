@@ -1644,6 +1644,28 @@ number:
     then:
       - component.update: effective_room_temperature
 
+# Value for the source "Extern" of power_source_select (Vermogensbron), filled from Home Assistant, for
+# example by an automation that copies the power of an energy meter integrated there. Not stored: until
+# Home Assistant sends a value after a reboot, power_usage uses the estimate.
+- platform: template
+  id: external_power_usage
+  name: "Stroomverbruik extern"
+  icon: mdi:meter-electric
+  device_class: power
+  unit_of_measurement: "W"
+  mode: box
+  min_value: 0
+  max_value: 30000
+  step: 1
+  initial_value: .nan
+  optimistic: true
+  entity_category: config
+  web_server:
+    sorting_group_id: general_settings
+  on_value:
+    then:
+      - component.update: power_usage
+
 - platform: template
   id: external_outdoor_humidity
   name: "Luchtvochtigheid buiten extern"

@@ -101,6 +101,11 @@ def openamber(openamber_proc):
         time.sleep(0.3)
     assert ready, "OpenAmber test bridge failed to respond to ping"
     time.sleep(0.5)
+    # Read before clean_system sets them, so a test can check what a new installation starts with.
+    client.boot_defaults = {
+        entity: client.get_entity(entity)
+        for entity in ("power_source_select", "flow_cal_power_source_select", "flow_cal_manual_power")
+    }
     yield client
     client.close()
 
@@ -110,6 +115,7 @@ def clean_system(openamber):
     """Reset system to clean idle state with fully completed initialization."""
     openamber.set_switch("mock_three_way_valve_feedback_missing", False)
     openamber.set_switch("mock_pump_flow_missing", False)
+    openamber.set_switch("mock_flow_switch_stuck", False)
     openamber.set_number("mock_flow_switch_min_pwm", 0)
     openamber.set_switch("heat_demand_switch", False)
     openamber.set_switch("outdoor_unit_optimizations_enabled", True)
@@ -139,6 +145,11 @@ def clean_system(openamber):
     openamber.set_select("outdoor_humidity_source_select", "Geen")
     openamber.set_number("mock_ble_1_temperature", 5.0)
     openamber.set_number("mock_ble_1_humidity", 85.0)
+    # Simulated energy meters (mock/power_meter_mock.yaml): no meter paired, the estimate as power source.
+    openamber.set_select("power_source_select", "Geschat")
+    openamber.set_select("power_meter_type_select", "Geen")
+    openamber.set_number("mock_power_meter_power", 1000)
+    openamber.set_switch("mock_power_meter_password", False)
     openamber.set_switch("mixing_valve_zone1_enabled", False)
     openamber.set_switch("mixing_valve_zone2_enabled", False)
     openamber.set_binary_sensor("external_heat_demand_wired", False)

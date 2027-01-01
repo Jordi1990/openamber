@@ -410,6 +410,8 @@ script:
             };
             root["zn"] = source_code(id(room_temperature_source_select));
             root["zo"] = source_code(id(outdoor_humidity_source_select));
+            // Vermogensbron: 0 = Geschat, 1 = energy meter (power meter package), 9 = Extern.
+            root["zq"] = source_code(id(power_source_select));
           }
 
 - id: send_telemetry_1
@@ -453,6 +455,8 @@ script:
 
           root["ug"] = id(fan_rpm_sensor).state;
           root["uh"] = id(estimated_power_usage).state;
+          // Power from the chosen Vermogensbron (equals uh with the default source "Geschat").
+          root["um"] = id(power_usage).state;
 
           root["ui"] = id(current_compressor_frequency).state;
           root["uj"] = id(compressor_setpoint_frequency).state;

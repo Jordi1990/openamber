@@ -46,6 +46,11 @@ globals:
     type: std::string
     restore_value: no
     initial_value: '""'
+  # Power of the backup element (W) the stored flow was calculated with (0: unknown).
+  - id: flow_cal_element_power_w
+    type: float
+    restore_value: yes
+    initial_value: '0.0f'
   # Lowest pump P0 PWM at which the flow switch made during the last flow calibration (NAN: not measured).
   - id: flow_cal_min_pwm_pct
     type: float
