@@ -1662,3 +1662,34 @@ number:
   on_value:
     then:
       - script.execute: update_outdoor_humidity_source
+
+# Automatic recovery (see error_recovery_enabled): wait time before an error is reset, and how often per error in
+# 24 h. After that the error stays active until it is reset by hand.
+- platform: template
+  id: error_recovery_delay
+  name: "Automatisch herstel wachttijd"
+  optimistic: True
+  unit_of_measurement: "min"
+  min_value: 5
+  max_value: 120
+  step: 5
+  mode: box
+  initial_value: 15
+  restore_value: True
+  entity_category: config
+  web_server:
+    sorting_group_id: error_codes
+
+- platform: template
+  id: error_recovery_max_attempts
+  name: "Automatisch herstel max per 24 uur"
+  optimistic: True
+  min_value: 1
+  max_value: 5
+  step: 1
+  mode: box
+  initial_value: 3
+  restore_value: True
+  entity_category: config
+  web_server:
+    sorting_group_id: error_codes

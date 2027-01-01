@@ -2742,3 +2742,31 @@
 - nl: "Nog geen flowkalibratie: start die via Service > Onderhoud"
   de: "Noch keine Durchflusskalibrierung: über Service > Wartung starten"
   en: "No flow calibration yet: start it via Service > Maintenance"
+- key: t_automatisch_herstel
+  nl: "Automatisch herstel"
+  de: "Automatischer Neustart"
+  en: "Automatic recovery"
+- key: t_automatisch_herstel_na_fout
+  nl: "Automatisch herstel na fout"
+  de: "Automatisch nach Fehler fortsetzen"
+  en: "Automatic recovery after error"
+- key: t_herstart_na_veilige_to_foutmelding
+  nl: "Reset veilige TO-fouten zelf (niet TO04, TO11)"
+  de: "Sichere TO-Fehler selbst zurücksetzen (außer TO04, TO11)"
+  en: "Reset safe TO errors itself (not TO04, TO11)"
+- key: t_wachttijd
+  nl: "Wachttijd"
+  de: "Wartezeit"
+  en: "Wait time"
+- key: t_tijd_tot_automatische_reset
+  nl: "Tijd dat de fout actief blijft voor de reset"
+  de: "Zeit, die der Fehler vor dem Zurücksetzen aktiv bleibt"
+  en: "Time the error stays active before the reset"
+- key: t_max_pogingen_per_24_uur
+  nl: "Max. pogingen per 24 uur"
+  de: "Max. Versuche pro 24 Stunden"
+  en: "Max. attempts per 24 hours"
+- key: t_daarna_handmatig_resetten
+  nl: "Per fout; daarna alleen handmatig resetten"
+  de: "Pro Fehler; danach nur manuell zurücksetzen"
+  en: "Per error; after that only a manual reset"

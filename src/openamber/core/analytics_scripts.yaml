@@ -400,6 +400,10 @@ script:
           root["zj"] = id(custom_defrost_min_runtime).state;
           root["zl"] = id(custom_defrost_ice_threshold).state;
           root["zm"] = id(custom_defrost_ice_max_tp).state;
+          // Automatic recovery after an error: enabled, wait time (min), max attempts per error per 24 h.
+          root["zq"] = id(error_recovery_enabled).state;
+          root["zr"] = id(error_recovery_delay).state;
+          root["zs"] = id(error_recovery_max_attempts).state;
           // Sensor sources as a fixed code, the same with and without packages: 0 = Tr / Geen, 1..n = the
           // options of a package in their order (BLE 1 to BLE 3), 9 = Extern.
           {

@@ -132,6 +132,11 @@ def clean_system(openamber):
     openamber.set_time("silent_mode_start_time", 23, 0, 0)
     openamber.set_time("silent_mode_end_time", 7, 0, 0)
     openamber.set_switch("legio_enabled_switch", True)
+    # Automatic recovery is on by default, but most tests expect an error to stay active until they reset it.
+    # test_error_recovery.py turns it on itself.
+    openamber.set_switch("error_recovery_enabled", False)
+    openamber.set_number("error_recovery_delay", 15)
+    openamber.set_number("error_recovery_max_attempts", 3)
     openamber.set_switch("reset_start_timeout_errors_switch", True)
     # Simulated BLE sensors (mock/ble_mock.yaml): Bluetooth off, sources back to their defaults.
     openamber.set_switch("ble_enabled_switch", False)

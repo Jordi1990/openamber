@@ -35,6 +35,7 @@ esphome:
     - openamber/controllers/routine_controller.h
     - openamber/controllers/deaeration_routine.h
     - openamber/controllers/flow_calibration_routine.h
+    - openamber/controllers/error_recovery.h
     - openamber/controllers/openamber_component.h
   on_boot:
     # "Flow sensor aanwezig" (switch) became "Debietbron" (select): carry an enabled sensor over once.
