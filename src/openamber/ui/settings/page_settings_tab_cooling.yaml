@@ -51,3 +51,19 @@ widgets:
             widgets:
               - label: { text: "\U000F050F", styles: menu_tile_icon_style }
               - label: { id: cooling_stab_setpoint_lbl, text: "${t_setpoint}", long_mode: WRAP, styles: menu_tile_label_style }
+
+        - obj:
+            id: cooling_stab_dauwpunt
+            styles: menu_tile_style
+            scrollable: false
+            pressed:
+              styles: menu_tile_pressed_style
+            disabled:
+              styles: menu_tile_disabled_style
+            on_click:
+              - lvgl.menu.set_page:
+                  id: settings_menu
+                  page: panel_cooling_page_dauwpunt
+            widgets:
+              - label: { text: "\U000F058C", styles: menu_tile_icon_style }
+              - label: { id: cooling_stab_dauwpunt_lbl, text: "${t_dauwpunt}", long_mode: WRAP, styles: menu_tile_label_style }

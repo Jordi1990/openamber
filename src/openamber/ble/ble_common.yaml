@@ -215,18 +215,13 @@ sensor:
         return id(external_room_temperature).state;
       return id(room_temperature).state;
 
-  - platform: template
-    name: "Effectieve luchtvochtigheid"
-    id: effective_room_humidity
-    unit_of_measurement: "%"
-    device_class: humidity
-    state_class: measurement
-    accuracy_decimals: 0
-    update_interval: 10s
+  - id: !extend effective_room_humidity
     lambda: |-
       if (ble_sensor_source_is_ble()) {
         return ble_sensor_reading_fresh() ? id(ble_hum_value) : NAN;
       }
+      if (id(room_temperature_source_select).current_option() == "Extern")
+        return id(external_room_humidity).state;
       return NAN;
 
   - platform: template
@@ -239,7 +234,3 @@ sensor:
     lambda: |-
       const auto &r = ble_sensor_source_reading();
       return r.valid ? uint32_t(millis() - r.received_ms) / 1000.0f : NAN;
-
-climate:
-  - id: !extend climate_controller
-    humidity_sensor: effective_room_humidity

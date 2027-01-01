@@ -411,6 +411,8 @@ script:
             root["zn"] = source_code(id(room_temperature_source_select));
             root["zo"] = source_code(id(outdoor_humidity_source_select));
           }
+          root["dpp"] = id(cooling_dew_point_protection).state;
+          root["dpm"] = id(cooling_dew_point_margin).state;
 
 - id: send_telemetry_1
   then:
@@ -529,6 +531,9 @@ script:
           root["yl"] = id(custom_defrost_interval_sensor).state;
           root["yn"] = id(outdoor_humidity).state;
           root["yp"] = id(custom_defrost_ice_load_sensor).state;
+          // Room humidity and dew point (null without humidity from the room temperature source).
+          root["dph"] = id(effective_room_humidity).state;
+          root["dpt"] = id(room_dew_point).state;
 
 # One message per defrost, sent by the custom defrost controller when 2118 drops. Not retained: it is an event.
 - id: send_defrost_event

@@ -60,6 +60,23 @@ switch:
   entity_category: config
   web_server:
     sorting_group_id: cooling_settings
+
+# Keeps the cooling supply above the room dew point, so cold floors, pipes and radiators stay dry. Without a dew
+# point (no humidity from the room temperature source) there is no cooling. Off by default: it needs a humidity
+# sensor, and fan coils with a condensate drain may run below the dew point.
+- platform: template
+  id: cooling_dew_point_protection
+  name: "Koelen dauwpuntbeveiliging"
+  icon: "mdi:water-alert"
+  optimistic: True
+  restore_mode: RESTORE_DEFAULT_OFF
+  entity_category: config
+  on_state:
+    then:
+      - component.update: cooling_min_supply_temperature
+  web_server:
+    sorting_group_id: cooling_settings
+
 - platform: template
   id: legio_enabled_switch
   name: "Legionellapreventie"

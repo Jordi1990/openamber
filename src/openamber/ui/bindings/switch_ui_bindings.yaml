@@ -38,6 +38,11 @@
     then:
       - script.execute: update_cooling_allowed_ui
 
+- id: !extend cooling_dew_point_protection
+  on_state:
+    then:
+      - script.execute: update_cooling_dew_point_ui
+
 # ── Settings page: Emergency mode toggle ──
 - id: !extend emergency_mode_enabled
   on_state:

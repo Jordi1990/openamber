@@ -72,6 +72,11 @@ static const uint32_t CONTROLLED_STOP_AUTO_RESUME_S = 30 * 60;
 // actual stop, which comes 20-30 s after the stop command, so this keeps some margin.
 static const uint32_t COMPRESSOR_MIN_OFF_S = 200;
 static const uint32_t COMPRESSOR_MIN_ON_S = 10 * 60;
+// Dew point protection while cooling: the setpoint stays at or above dew point + margin. A supply that undershoots
+// into the lower part of the margin (this fraction of it) for the delay stops the compressor, also within its minimum
+// on time. The upper part lets the supply swing around the setpoint without a stop.
+static const float COOLING_DEW_POINT_STOP_MARGIN_FRACTION = 0.5f;
+static const uint32_t COOLING_DEW_POINT_STOP_DELAY_S = 60;
 static const uint32_t COMPRESSOR_SOFT_START_DURATION_S = 3 * 60;
 static const uint32_t COMPRESSOR_START_TIMEOUT_S = 2 * 60;
 // A start that times out is retried after the minimum off time. Only this many failed starts in a row raise TO02,

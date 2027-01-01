@@ -9,6 +9,7 @@ esphome:
       then:
         - lambda: sensor_source_update_ui();
         - script.execute: update_custom_defrost_humidity_ui
+        - script.execute: update_cooling_dew_point_ui
 
 interval:
   # Records one history sample per minute, also while the graph page is closed, so the history is there when it

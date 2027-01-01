@@ -1338,6 +1338,47 @@
   nl: "Setpoint"
   de: "Sollwert"
   en: "Setpoint"
+- key: t_dauwpunt
+  nl: "Dauwpunt"
+  de: "Taupunkt"
+  en: "Dew point"
+- key: t_dauwpuntbeveiliging
+  nl: "Dauwpuntbeveiliging"
+  de: "Taupunktschutz"
+  en: "Dew point protection"
+- key: t_houdt_koelwater_boven_dauwpunt
+  nl: "Houdt het koelwater boven het dauwpunt van de ruimte"
+  de: "Hält das Kühlwasser über dem Taupunkt des Raums"
+  en: "Keeps the cooling water above the room dew point"
+- key: t_marge_boven_dauwpunt
+  nl: "Marge boven dauwpunt"
+  de: "Abstand zum Taupunkt"
+  en: "Margin above dew point"
+- key: t_afstand_aanvoer_tot_dauwpunt
+  nl: "Minimale afstand van de aanvoer tot het dauwpunt"
+  de: "Mindestabstand des Vorlaufs zum Taupunkt"
+  en: "Minimum distance from supply to dew point"
+- key: t_luchtvochtigheid_ruimte
+  nl: "Luchtvochtigheid ruimte"
+  de: "Luftfeuchtigkeit Raum"
+  en: "Room humidity"
+- key: t_van_de_ruimtetemperatuur_bron
+  nl: "Van de gekozen ruimtetemperatuur bron"
+  de: "Von der gewählten Quelle Raumtemperatur"
+  en: "From the chosen room temperature source"
+- key: t_dauwpunt_ruimte
+  nl: "Dauwpunt ruimte"
+  de: "Taupunkt Raum"
+  en: "Room dew point"
+- nl: "Minimale aanvoer bij koelen:"
+  de: "Minimaler Vorlauf beim Kühlen:"
+  en: "Minimum supply when cooling:"
+- nl: "Geen vochtmeting: koelen geblokkeerd"
+  de: "Keine Feuchtemessung: Kühlen gesperrt"
+  en: "No humidity reading: cooling blocked"
+- nl: "Beveiliging uit: geen ondergrens"
+  de: "Schutz aus: keine Untergrenze"
+  en: "Protection off: no lower limit"
 - key: t_koelen_toegestaan
   nl: "Koelen toegestaan"
   de: "Kühlen erlaubt"

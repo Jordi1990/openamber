@@ -523,6 +523,8 @@
         lv_obj_t *rows[] = {
           id(set_cool_power_row), id(set_comp_start_cool_row), id(set_comp_stop_cool_row),
           id(set_cool_mode_row), id(set_cool_setpoint_row), id(set_cool_manual_sp_row),
+          id(set_cool_dew_protection_row), id(set_cool_dew_margin_row), id(set_cool_room_humidity_row),
+          id(set_cool_dew_point_row),
         };
         for (lv_obj_t *row : rows) {
           lv_obj_set_style_opa(row, allowed ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
@@ -533,9 +535,50 @@
           id(set_comp_stop_cool_dec), id(set_comp_stop_cool_inc),
           id(set_cool_setpoint_dec), id(set_cool_setpoint_inc),
           id(set_cool_manual_sp_dec), id(set_cool_manual_sp_inc),
+          id(set_cool_dew_protection_switch_ui), id(set_cool_dew_margin_dec), id(set_cool_dew_margin_inc),
         };
         for (lv_obj_t *control : controls) {
           lvgl::LvglComponent::lv_obj_set_state_value(control, LV_STATE_DISABLED, !allowed);
+        }
+
+- id: update_cooling_dew_point_ui
+  mode: queued
+  max_runs: 2
+  then:
+    - lambda: |-
+        // Runs on every dew point update: only touch a label when its text changed.
+        auto set_text = [](lv_obj_t *label, const char *text) {
+          if (strcmp(lv_label_get_text(label), text) != 0) lv_label_set_text(label, text);
+        };
+        const bool enabled = id(cooling_dew_point_protection).state;
+        lvgl::LvglComponent::lv_obj_set_state_value(id(set_cool_dew_protection_switch_ui), LV_STATE_CHECKED, enabled);
+
+        char buf[64];
+        snprintf(buf, sizeof(buf), "%.1f°C", id(cooling_dew_point_margin).state);
+        set_text(id(set_cool_dew_margin_val), buf);
+
+        const float humidity = id(effective_room_humidity).state;
+        if (!std::isnan(humidity)) snprintf(buf, sizeof(buf), "%.0f%%", humidity);
+        set_text(id(set_cool_room_humidity_val), std::isnan(humidity) ? oa_tr("Geen meting") : buf);
+
+        const float dew_point = id(room_dew_point).state;
+        if (!std::isnan(dew_point)) snprintf(buf, sizeof(buf), "%.1f°C", dew_point);
+        set_text(id(set_cool_dew_point_val), std::isnan(dew_point) ? "-" : buf);
+
+        const bool blocked = enabled && std::isnan(dew_point);
+        if (blocked)
+          set_text(id(set_cool_dew_point_sub), oa_tr("Geen vochtmeting: koelen geblokkeerd"));
+        else if (!enabled)
+          set_text(id(set_cool_dew_point_sub), oa_tr("Beveiliging uit: geen ondergrens"));
+        else {
+          snprintf(buf, sizeof(buf), "%s %.1f°C", oa_tr("Minimale aanvoer bij koelen:"),
+                   id(cooling_min_supply_temperature).state);
+          set_text(id(set_cool_dew_point_sub), buf);
+        }
+        static int8_t shown_blocked = -1;
+        if (shown_blocked != (int8_t) blocked) {
+          shown_blocked = blocked;
+          lv_obj_set_style_text_color(id(set_cool_dew_point_sub), lv_color_hex(blocked ? 0xB45309 : 0x6B7280), LV_PART_MAIN);
         }
 
 - id: update_mixing_valves_ui

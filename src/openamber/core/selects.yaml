@@ -234,7 +234,8 @@ select:
       - script.execute: check_firmware_update_channel
 
 # Room temperature source of the thermostat (effective_room_temperature): Tr is the wired sensor, Extern
-# the number external_room_temperature (filled from Home Assistant). The options of packages
+# the number external_room_temperature (filled from Home Assistant). The room humidity
+# (effective_room_humidity) comes from the same source: external_room_humidity with Extern, none with Tr. The options of packages
 # (sensor_source_package_options) come in between. The choice is stored by index: Extern stays last, so
 # the package options keep the index they had before Extern existed.
 - platform: template
@@ -256,6 +257,7 @@ select:
               return option == "Tr" || option == "Extern";
           then:
             - component.update: effective_room_temperature
+            - component.update: effective_room_humidity
 
 # Outdoor humidity source of the custom defrost (outdoor_humidity): Geen leaves it empty, Extern uses
 # the number external_outdoor_humidity. Package options in between, like above.

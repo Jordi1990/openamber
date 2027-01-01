@@ -1,0 +1,6 @@
+# Menu Page: Koelen Dauwpunt
+# ------------------------------------------------------------
+id: panel_cooling_page_dauwpunt
+title: "${t_dauwpunt}"
+styles: setting_page_style
+widgets: !include page_settings_tab_cooling_dauwpunt_content.yaml
