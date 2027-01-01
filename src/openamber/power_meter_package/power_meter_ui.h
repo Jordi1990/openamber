@@ -203,11 +203,42 @@ static void power_meter_update_channel_row()
         lv_dropdown_set_selected(id(power_meter_channel_dd).obj, channel);
 }
 
+// Row "Stroomverbruik nu" on Algemeen -> Meetbronnen: the power in use now, so the effect of another source or
+// channel shows right away (power_usage itself follows every 10 s).
+static void power_meter_update_power_now()
+{
+    if (lv_obj_has_flag(&id(page_settings), LV_OBJ_FLAG_HIDDEN) ||
+        lv_menu_get_cur_main_page(&id(settings_menu)) != &id(panel_general_page_meetbronnen))
+        return;
+    bool is_meter = power_meter_source_is_meter();
+    bool is_external = id(power_source_select).current_option() == "Extern";
+    float power = power_meter_source_power();
+    // Right after a channel change the estimate would look like the value of that channel, so show none.
+    bool waiting = is_meter && std::isnan(power) && id(power_meter_client).status() == MeterStatus::WAITING;
+    const char *info;
+    if (!is_meter && !is_external)
+        info = oa_tr("Schatting van OpenAmber");
+    else if (!std::isnan(power))
+        info = is_meter ? oa_tr("Gemeten door de energiemeter") : oa_tr("Waarde uit Home Assistant");
+    else
+        info = waiting ? oa_tr("Wacht op eerste meting") : oa_tr("Geen actuele waarde van de bron: schatting");
+    if (std::isnan(power) && !waiting)
+        power = id(estimated_power_usage).state;
+    char text[16];
+    if (std::isnan(power))
+        snprintf(text, sizeof(text), "- W");
+    else
+        snprintf(text, sizeof(text), "%.0f W", power);
+    power_meter_set_label(&id(power_meter_now_value), text);
+    power_meter_set_label(&id(power_meter_now_info), info);
+}
+
 static void power_meter_update_ui()
 {
     if (!power_meter_boot_ready)
         return;
     power_meter_update_channel_row();
+    power_meter_update_power_now();
     // The paired meter may have changed: rename it in the Vermogensbron dropdown.
     sensor_source_update_ui();
     if (power_meter_page_visible())

@@ -535,4 +535,5 @@ substitutions:
   t_gevonden_meters: "Gefundene Zähler"
   t_vermogensbron: "Leistungsquelle"
   t_voor_stroomverbruik_en_cop: "Für Stromverbrauch und COP"
+  t_stroomverbruik_nu: "Stromverbrauch jetzt"
   t_meetbronnen: "Messquellen"

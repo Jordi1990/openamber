@@ -111,7 +111,8 @@ lvgl:
                           - !include { file: found_row.yaml, vars: { index: 1 } }
                           - !include { file: found_row.yaml, vars: { index: 2 } }
 
-    # Channel of the paired meter (power_meter_channel_select), on Algemeen -> Meetbronnen below Vermogensbron.
+    # Channel of the paired meter (power_meter_channel_select), and the power in use, on
+    # Algemeen -> Meetbronnen below Vermogensbron.
     - obj:
         id: !extend page_settings
         widgets:
@@ -149,3 +150,10 @@ lvgl:
                                           auto index = lv_dropdown_get_selected(id(power_meter_channel_dd)->obj);
                                           if (id(power_meter_channel_select).active_index().value_or(0) != index)
                                             id(power_meter_channel_select).make_call().set_index(index).perform();
+                          # Power in use now, filled by power_meter_update_power_now().
+                          - obj:
+                              styles: setting_row_style
+                              widgets:
+                                - label: { text: "${t_stroomverbruik_nu}", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
+                                - label: { id: power_meter_now_info, text: "", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
+                                - label: { id: power_meter_now_value, text: "", text_color: 0x1F2933, text_font: font_text_24, align: RIGHT_MID }

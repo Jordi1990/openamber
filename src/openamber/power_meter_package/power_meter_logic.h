@@ -43,6 +43,17 @@ static bool power_meter_source_is_meter()
 static bool power_meter_keep_identity = false;
 #endif
 
+// Power from the chosen source (Energiemeter or Extern); NAN when it has no current value or the source is Geschat,
+// then the estimate is used.
+static float power_meter_source_power()
+{
+    if (power_meter_source_is_meter())
+        return id(power_meter_client).power();
+    if (id(power_source_select).current_option() == "Extern")
+        return id(external_power_usage).state;
+    return NAN;
+}
+
 // The chosen source is the meter but none is paired (any more): back to the estimate.
 static void power_meter_check_source()
 {

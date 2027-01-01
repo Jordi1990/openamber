@@ -117,10 +117,5 @@ sensor:
   # Adds the meter; Extern and the estimate as in core (core/sensors.yaml).
   - id: !extend power_usage
     lambda: |-
-      if (power_meter_source_is_meter()) {
-        float meter = id(power_meter_client).power();
-        if (!std::isnan(meter)) return meter;
-      } else if (id(power_source_select).current_option() == "Extern" && !std::isnan(id(external_power_usage).state)) {
-        return id(external_power_usage).state;
-      }
-      return id(estimated_power_usage).state;
+      float power = power_meter_source_power();
+      return std::isnan(power) ? id(estimated_power_usage).state : power;

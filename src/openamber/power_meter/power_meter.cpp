@@ -213,6 +213,7 @@ void PowerMeterClient::set_channel(uint8_t channel) {
     return;
   this->channel_ = channel;
   // The stored value belongs to the other channel: read again right away.
+  this->last_result_ = MeterStatus::WAITING;
   this->has_reading_ = false;
   this->power_ = NAN;
   this->request_pending_ = true;

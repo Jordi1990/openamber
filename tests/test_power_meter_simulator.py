@@ -181,6 +181,33 @@ def test_channel_on_sources_page_only_with_meter_as_source(meter_page):
     assert openamber.is_hidden("power_meter_channel_row")
 
 
+def test_sources_page_shows_power_in_use(meter_page):
+    """The effect of another source or channel is visible on the page itself."""
+    openamber = meter_page
+    _search_and_pair(openamber, FOUND_SHELLY_GEN2)
+    _open_sources_page(openamber)
+    estimate = openamber.get_entity("estimated_power_usage")
+    assert openamber.get_label("power_meter_now_value") == f"{estimate:.0f} W"
+    assert openamber.get_label("power_meter_now_info") == "Schatting van OpenAmber"
+
+    openamber.set_select("power_source_select", "Energiemeter")
+    for index, expected in ((0, "1000 W"), (1, "500 W"), (2, "300 W"), (3, "200 W")):
+        openamber.set_dropdown("power_meter_channel_dd", index)
+        openamber.advance_time(seconds=2, step_s=1)
+        assert openamber.get_label("power_meter_now_value") == expected
+    assert openamber.get_label("power_meter_now_info") == "Gemeten door de energiemeter"
+
+    openamber.set_number("mock_power_meter_power", -1)
+    openamber.advance_time(seconds=75, step_s=1)
+    assert "schatting" in openamber.get_label("power_meter_now_info")
+
+    openamber.set_number("external_power_usage", 1500)
+    openamber.set_select("power_source_select", "Extern")
+    openamber.advance_time(seconds=2, step_s=1)
+    assert openamber.get_label("power_meter_now_value") == "1500 W"
+    assert openamber.get_label("power_meter_now_info") == "Waarde uit Home Assistant"
+
+
 def _assert_rows_on_page(openamber, rows):
     bottom = openamber.get_widget("panel_wifi_page_power_meter")["y2"]
     for row_id, button_id in rows:

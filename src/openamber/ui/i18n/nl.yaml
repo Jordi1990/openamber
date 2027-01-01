@@ -535,4 +535,5 @@ substitutions:
   t_gevonden_meters: "Gevonden meters"
   t_vermogensbron: "Vermogensbron"
   t_voor_stroomverbruik_en_cop: "Voor stroomverbruik en COP"
+  t_stroomverbruik_nu: "Stroomverbruik nu"
   t_meetbronnen: "Meetbronnen"
