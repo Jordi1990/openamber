@@ -26,10 +26,6 @@ esphome:
     - priority: -100
       then:
         - lambda: |-
-            // A changed IP of the meter (DHCP) is stored, so the next boot uses it too.
-            id(power_meter_client).set_on_host_changed([](const std::string &host) {
-              id(power_meter_host).make_call().set_value(host).perform();
-            });
             power_meter_boot_ready = true;
             power_meter_apply();
             power_meter_check_source();
@@ -105,36 +101,6 @@ text:
             if (!power_meter_boot_ready) return;
             power_meter_apply();
             power_meter_check_source();
-  # mDNS instance name of the paired meter, shown on the display and in the Vermogensbron dropdown.
-  - platform: template
-    id: power_meter_name
-    name: "Energiemeter naam"
-    mode: text
-    optimistic: true
-    restore_value: true
-    initial_value: ""
-    max_length: 64
-    internal: true
-  # mDNS hostname of the paired meter, to find it again when its IP address changes.
-  - platform: template
-    id: power_meter_hostname
-    name: "Energiemeter hostnaam"
-    mode: text
-    optimistic: true
-    restore_value: true
-    initial_value: ""
-    max_length: 64
-    internal: true
-
-button:
-  - platform: template
-    id: power_meter_discovery_button
-    name: "Energiemeters zoeken"
-    internal: true
-    on_press:
-      - lambda: |-
-          if (!power_meter_boot_ready) return;
-          id(power_meter_client).begin_discovery();
 
 sensor:
   # Power of the paired meter (its chosen channel); unknown without a current reading.

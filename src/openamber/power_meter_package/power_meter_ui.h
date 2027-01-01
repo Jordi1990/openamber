@@ -1,11 +1,63 @@
 #pragma once
 
 // The Energiemeter page (Settings -> Connectiviteit -> Energiemeter), the channel row on Algemeen ->
-// Meetbronnen and the meter's name in the Vermogensbron dropdown. Display builds only; the logic is in
-// power_meter_logic.h. All calls run in ESPHome's main loop.
+// Meetbronnen and the meter's name in the Vermogensbron dropdown, and pairing. Display builds only; the
+// logic is in power_meter_logic.h. All calls run in ESPHome's main loop.
 
 // Display text translation, defined in ui/i18n/oa_i18n.h (ui_language).
 static const char *oa_tr(const char *text);
+
+using esphome::power_meter::FoundMeter;
+using esphome::power_meter::MeterStatus;
+
+// "Shelly Gen2+" etc., for the labels.
+static const char *power_meter_type_name(MeterType type)
+{
+    switch (type)
+    {
+    case MeterType::SHELLY_GEN1:
+        return "Shelly Gen1";
+    case MeterType::SHELLY_GEN2:
+        return "Shelly Gen2+";
+    case MeterType::HOMEWIZARD:
+        return "HomeWizard";
+    default:
+        return "";
+    }
+}
+
+// Name of the paired meter: the stored mDNS name, else its address.
+static const char *power_meter_display_name()
+{
+    const std::string &name = id(power_meter_name).state;
+    return name.empty() ? id(power_meter_host).state.c_str() : name.c_str();
+}
+
+// Pair found meter `index`, replacing a meter paired before.
+static void power_meter_pair(unsigned index)
+{
+    auto &client = id(power_meter_client);
+    if (index >= client.found_count())
+        return;
+    const FoundMeter meter = client.found()[index];
+    id(power_meter_name).make_call().set_value(meter.name).perform();
+    id(power_meter_hostname).make_call().set_value(meter.hostname).perform();
+    id(power_meter_host).make_call().set_value(meter.host).perform();
+    id(power_meter_type_select).make_call().set_index(size_t(meter.type)).perform();
+    id(power_meter_channel_select).make_call().set_index(0).perform();
+    power_meter_apply();
+}
+
+static void power_meter_unpair()
+{
+    if (power_meter_source_is_meter())
+        id(power_source_select).make_call().set_index(0).perform();
+    id(power_meter_type_select).make_call().set_index(0).perform();
+    id(power_meter_host).make_call().set_value("").perform();
+    id(power_meter_name).make_call().set_value("").perform();
+    id(power_meter_hostname).make_call().set_value("").perform();
+    power_meter_apply();
+}
 
 // Names the "Energiemeter" option in the Vermogensbron dropdown (power_source_label_hook,
 // ui/sensor_source_ui.h). Only a paired meter can be chosen.

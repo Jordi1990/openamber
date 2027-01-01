@@ -3,6 +3,7 @@
 #include "esphome/components/socket/ipv4_resolve.h"
 #include "esphome/components/socket/socket.h"
 #include "esphome/core/component.h"
+#include "esphome/core/defines.h"
 
 #include <array>
 #include <cmath>
@@ -10,7 +11,7 @@
 #include <memory>
 #include <string>
 
-#ifdef USE_ESP32
+#if defined(USE_ESP32) && defined(USE_POWER_METER_DISCOVERY)
 struct mdns_search_once_s;
 #endif
 
@@ -34,6 +35,7 @@ enum class MeterStatus : uint8_t {
   BAD_RESPONSE,    // an answer without the expected power value
 };
 
+#ifdef USE_POWER_METER_DISCOVERY
 /// A meter found by a search.
 struct FoundMeter {
   MeterType type{MeterType::NONE};
@@ -47,6 +49,7 @@ struct FoundMeter {
 static constexpr size_t DISCOVERY_LIMIT = 3;
 /// A search sends its mDNS queries twice, so a meter that missed the first one still shows up.
 static constexpr uint32_t DISCOVERY_MS = 10000;
+#endif
 /// A reading counts as current this long; after that the power source falls back to the estimate.
 static constexpr uint32_t READING_TIMEOUT_MS = 60000;
 
@@ -74,6 +77,7 @@ class PowerMeterClient : public Component {
   /// Age of the last reading in ms, 0 without one.
   uint32_t reading_age_ms() const;
 
+#ifdef USE_POWER_METER_DISCOVERY
   /// Starts a search for meters on the network; earlier results are dropped.
   void begin_discovery();
   bool is_discovering() const { return this->discovering_; }
@@ -83,17 +87,18 @@ class PowerMeterClient : public Component {
   /// Adds a meter to the search results (mDNS, or the simulator's mock meters). Ignored when it is already
   /// listed or the list is full.
   void add_found(const FoundMeter &meter);
+  /// Called with the new address when the meter's hostname resolves to another IP than the stored one
+  /// (after a DHCP change), so the caller can store it.
+  void set_on_host_changed(std::function<void(const std::string &)> &&callback) {
+    this->on_host_changed_ = std::move(callback);
+  }
+#endif
 
   /// Simulator: answers a request instead of the network. Returns true with an HTTP status and body for
   /// the hosts it serves, false to use the network.
   using FetchOverride =
       std::function<bool(MeterType type, const std::string &host, const char *path, int &status, std::string &body)>;
   void set_fetch_override(FetchOverride &&fetch) { this->fetch_override_ = std::move(fetch); }
-  /// Called with the new address when the meter's hostname resolves to another IP than the stored one
-  /// (after a DHCP change), so the caller can store it.
-  void set_on_host_changed(std::function<void(const std::string &)> &&callback) {
-    this->on_host_changed_ = std::move(callback);
-  }
 
   /// HTTP path that returns the power of a meter type.
   static const char *path_for(MeterType type);
@@ -111,13 +116,14 @@ class PowerMeterClient : public Component {
   void handle_answer_(int status, const char *body, size_t len);
   void fail_(const char *what, int err);
   void close_();
+#ifdef USE_POWER_METER_DISCOVERY
   void poll_discovery_();
   void poll_host_lookup_();
   void start_host_lookup_();
+#endif
 
   MeterType type_{MeterType::NONE};
   std::string host_;      // as configured, "ip[:port]" or "name[:port]"
-  std::string hostname_;  // mDNS hostname, may be empty
   std::string connect_host_;  // host part of host_, kept stable while a lookup is pending
   uint16_t port_{80};
   uint8_t channel_{0};
@@ -141,13 +147,13 @@ class PowerMeterClient : public Component {
   MeterStatus last_result_{MeterStatus::NOT_CONFIGURED};
   uint8_t failures_{0};
 
+#ifdef USE_POWER_METER_DISCOVERY
+  std::string hostname_;  // mDNS hostname, may be empty
   bool discovering_{false};
   uint32_t discovery_started_ms_{0};
   uint8_t discovery_round_{0};
   std::array<FoundMeter, DISCOVERY_LIMIT> found_;
   size_t found_count_{0};
-
-  FetchOverride fetch_override_;
   std::function<void(const std::string &)> on_host_changed_;
 
 #ifdef USE_ESP32
@@ -159,6 +165,9 @@ class PowerMeterClient : public Component {
   mdns_search_once_s *host_lookup_{nullptr};
   uint32_t last_host_lookup_ms_{0};
 #endif
+#endif
+
+  FetchOverride fetch_override_;
 };
 
 }  // namespace esphome::power_meter

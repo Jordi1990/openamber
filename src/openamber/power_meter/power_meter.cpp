@@ -14,7 +14,7 @@
 #include <cstring>
 #include <strings.h>
 
-#ifdef USE_ESP32
+#if defined(USE_ESP32) && defined(USE_POWER_METER_DISCOVERY)
 #include "mdns.h"
 #endif
 
@@ -25,9 +25,11 @@ static const char *const TAG = "power_meter";
 // A Shelly.GetStatus answer is 2-4 kB; anything far beyond this is not a meter. The buffer only exists
 // during a request.
 static constexpr size_t MAX_RESPONSE = 16384;
+#ifdef USE_POWER_METER_DISCOVERY
 // After this many failed requests in a row the meter's hostname is looked up again (its IP may have changed).
 static constexpr uint8_t HOST_LOOKUP_AFTER_FAILURES = 3;
 static constexpr uint32_t HOST_LOOKUP_INTERVAL_MS = 60000;
+#endif
 
 // ── Answer parsing ──
 
@@ -176,7 +178,9 @@ void PowerMeterClient::dump_config() {
 }
 
 void PowerMeterClient::set_meter(MeterType type, const std::string &host, const std::string &hostname) {
+#ifdef USE_POWER_METER_DISCOVERY
   this->hostname_ = hostname;
+#endif
   if (type == this->type_ && host == this->host_)
     return;
   ESP_LOGI(TAG, "Meter: type %u, host '%s'", (unsigned) type, host.c_str());
@@ -221,8 +225,10 @@ uint32_t PowerMeterClient::reading_age_ms() const {
 // ── Polling ──
 
 void PowerMeterClient::loop() {
+#ifdef USE_POWER_METER_DISCOVERY
   this->poll_discovery_();
   this->poll_host_lookup_();
+#endif
   if (this->type_ == MeterType::NONE || this->host_.empty()) {
     this->close_();
     return;
@@ -477,8 +483,10 @@ void PowerMeterClient::fail_(const char *what, int err) {
   this->resolve_dirty_ = true;
   // A missed answer is not offline yet: the last reading stays current for READING_TIMEOUT_MS (status()).
   this->last_result_ = this->fresh() ? MeterStatus::OK : MeterStatus::OFFLINE;
+#ifdef USE_POWER_METER_DISCOVERY
   if (this->failures_ >= HOST_LOOKUP_AFTER_FAILURES)
     this->start_host_lookup_();
+#endif
 }
 
 void PowerMeterClient::close_() {
@@ -489,6 +497,7 @@ void PowerMeterClient::close_() {
   this->state_ = State::IDLE;
 }
 
+#ifdef USE_POWER_METER_DISCOVERY
 // ── Search (mDNS) ──
 
 unsigned PowerMeterClient::discovery_seconds() const {
@@ -684,5 +693,6 @@ void PowerMeterClient::poll_host_lookup_() {
     this->set_meter(this->type_, host, this->hostname_);
 #endif
 }
+#endif  // USE_POWER_METER_DISCOVERY
 
 }  // namespace esphome::power_meter
