@@ -5,6 +5,11 @@ globals:
     type: bool
     restore_value: no
     initial_value: 'false'
+  # Setpoint of the zone 1 heating curve before heat_curve_shift, for the preview on the display.
+  - id: heat_curve_unshifted_setpoint
+    type: float
+    restore_value: no
+    initial_value: 'NAN'
   - id: analytics_topic
     type: std::string
     restore_value: no

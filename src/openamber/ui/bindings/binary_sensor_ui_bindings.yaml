@@ -9,105 +9,57 @@
   on_state:
     then:
       - lambda: |-
-          lv_obj_set_style_bg_color(id(tile_defrost), [&]() -> lv_color_t {
-            if (x) return lv_color_hex(0xF5F8FC);
-            return lv_color_hex(0x919191);
-          }(), LV_PART_MAIN);
-          lv_label_set_text(id(tile_defrost_state), std::string([&]() -> std::string {
-            if (x) return oa_tr("AAN");
-            return oa_tr("UIT");
-          }()).c_str());
-          lv_obj_send_event(id(tile_defrost_state), lvgl::lv_update_event, nullptr);
+          openamber_home::page().mark_dirty();
           id(update_service_diag_summary_ui).execute();
 
 - id: !extend backup_heater_active_sensor
   on_state:
     then:
       - lambda: |-
-          lv_obj_set_style_bg_color(id(tile_backup_heater), [&]() -> lv_color_t {
-            if (x) return lv_color_hex(0xF5F8FC);
-            return lv_color_hex(0x919191);
-          }(), LV_PART_MAIN);
-          lv_label_set_text(id(tile_backup_state), std::string([&]() -> std::string {
-            if (x) return oa_tr("AAN");
-            return oa_tr("UIT");
-          }()).c_str());
-          lv_obj_send_event(id(tile_backup_state), lvgl::lv_update_event, nullptr);
+          openamber_home::page().mark_dirty();
 
 - id: !extend bottom_heater_active_sensor
   on_state:
     then:
       - lambda: |-
-          lv_obj_set_style_bg_color(id(tile_baseplate), [&]() -> lv_color_t {
-            if (x) return lv_color_hex(0xF5F8FC);
-            return lv_color_hex(0x919191);
-          }(), LV_PART_MAIN);
-          lv_label_set_text(id(tile_baseplate_state), std::string([&]() -> std::string {
-            if (x) return oa_tr("AAN");
-            return oa_tr("UIT");
-          }()).c_str());
-          lv_obj_send_event(id(tile_baseplate_state), lvgl::lv_update_event, nullptr);
+          openamber_home::page().mark_dirty();
           id(update_service_diag_summary_ui).execute();
 
 # ── Nav bar: Demand icons ──
 - id: !extend heat_demand_active_sensor
   on_state:
     then:
-      - lvgl.widget.update:
-          id: nav_status_heat_icon
-          hidden: !lambda 'return !x;'
+      - lambda: |-
+          openamber_home::page().mark_dirty();
+          openamber_home::set_visible(id(nav_status_heat_icon), x);
 
 - id: !extend cool_demand_active_sensor
   on_state:
     then:
       - lambda: |-
-          if (!x) {
-            lv_obj_add_flag(id(nav_status_cool_icon), LV_OBJ_FLAG_HIDDEN);
-          } else {
-            lv_obj_remove_flag(id(nav_status_cool_icon), LV_OBJ_FLAG_HIDDEN);
-          }
+          openamber_home::page().mark_dirty();
+          openamber_home::set_visible(id(nav_status_cool_icon), x);
           id(update_service_diag_summary_ui).execute();
 
 - id: !extend dhw_demand_active_sensor
   on_state:
     then:
-      - lvgl.widget.update:
-          id: nav_status_dhw_icon
-          hidden: !lambda 'return !x;'
+      - lambda: |-
+          openamber_home::page().mark_dirty();
+          openamber_home::set_visible(id(nav_status_dhw_icon), x);
 
-# ── Home page: DHW pump active → circulation animation ──
-- id: !extend dhw_pump_active_sensor
+# ── Home page: frost protection ──
+- id: !extend frost_protection_stage1_active
   on_state:
     then:
       - lambda: |-
-          if (!x) {
-            lv_obj_add_flag(id(dhw_circulation_spinner), LV_OBJ_FLAG_HIDDEN);
-          } else {
-            lv_obj_remove_flag(id(dhw_circulation_spinner), LV_OBJ_FLAG_HIDDEN);
-          }
-          if (!x) {
-            lv_obj_add_flag(id(dhw_flow_arrow_up), LV_OBJ_FLAG_HIDDEN);
-          } else {
-            lv_obj_remove_flag(id(dhw_flow_arrow_up), LV_OBJ_FLAG_HIDDEN);
-          }
-          if (!x) {
-            lv_obj_add_flag(id(dhw_flow_arrow_down), LV_OBJ_FLAG_HIDDEN);
-          } else {
-            lv_obj_remove_flag(id(dhw_flow_arrow_down), LV_OBJ_FLAG_HIDDEN);
-          }
-          lv_label_set_text(id(dhw_pump_state_label), std::string([&]() -> std::string {
-            if (x) return oa_tr("AAN");
-            return oa_tr("UIT");
-          }()).c_str());
-          lv_obj_send_event(id(dhw_pump_state_label), lvgl::lv_update_event, nullptr);
-          lv_obj_set_style_text_color(id(dhw_pump_icon), [&]() -> lv_color_t {
-            if (x) return lv_color_hex(0x22D3EE);
-            return lv_color_hex(0x919191);
-          }(), LV_PART_MAIN);
-          lv_obj_set_style_text_color(id(dhw_pump_state_label), [&]() -> lv_color_t {
-            if (x) return lv_color_hex(0x22D3EE);
-            return lv_color_hex(0x919191);
-          }(), LV_PART_MAIN);
+          openamber_home::page().mark_dirty();
+
+- id: !extend frost_protection_stage2_active
+  on_state:
+    then:
+      - lambda: |-
+          openamber_home::page().mark_dirty();
 
 - id: !extend sg_ready_a_active_sensor
   on_state:

@@ -190,6 +190,8 @@ def clean_system(openamber):
     openamber.set_sensor("outlet_temperature_tuo", 28.0)
     openamber.set_sensor("inlet_temperature_tui", 25.0)
     openamber.set_select("thermostat_mode_select", "Extern")
+    # A climate left in HEAT starts on a low room temperature, and then has a minimum run time into the next test.
+    openamber.set_climate("climate_controller", mode="OFF")
     openamber.set_select("heat_mode_select", "Stooklijn")
     openamber.set_select("cool_mode_select", "Intern setpoint")
     openamber.set_select("heat_cool_control_temperature_source_select", "CV-aanvoer (Tc)")

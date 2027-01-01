@@ -48,24 +48,16 @@ def test_external_outdoor_humidity_source(clean_system):
 
 
 def test_home_outdoor_humidity(clean_system):
-    """The home page shows the outdoor humidity below the outdoor temperature, only while it has a value."""
+    """The home page shows the outdoor humidity next to the outdoor temperature, only while it has a value."""
     openamber = clean_system
-    assert openamber.is_hidden("water_tc_outdoor_humidity_row")
+    assert openamber.is_hidden("header_outdoor_humidity")
 
     openamber.set_number("external_outdoor_humidity", 72)
     openamber.set_dropdown("set_custom_defrost_humidity_source_dd", 1)
     openamber.advance_time(seconds=5, step_s=1)
-    assert openamber.is_visible("water_tc_outdoor_humidity_row")
+    assert openamber.is_visible("header_outdoor_humidity")
     assert openamber.get_label("header_outdoor_humidity") == "72%"
-
-    # The taller panel stays below the delta T value and the humidity inside its column.
-    panel = openamber.get_widget("water_tc_panel")
-    delta = openamber.get_widget("water_delta_value")
-    column = openamber.get_widget("water_tc_outdoor_col")
-    humidity = openamber.get_widget("header_outdoor_humidity")
-    assert panel["y1"] > delta["y2"]
-    assert humidity["y2"] <= column["y2"]
 
     openamber.set_dropdown("set_custom_defrost_humidity_source_dd", 0)
     openamber.advance_time(seconds=5, step_s=1)
-    assert openamber.is_hidden("water_tc_outdoor_humidity_row")
+    assert openamber.is_hidden("header_outdoor_humidity")

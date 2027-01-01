@@ -2,6 +2,8 @@ esphome:
   includes:
     - openamber/ui/lv_color_inline.h
     - openamber/ui/graph_page.h
+    - openamber/ui/home_page.h
+    - openamber/ui/alert_page.h
     - openamber/ui/sensor_source_ui.h
   on_boot:
     # The source dropdowns, once LVGL is set up (sensor_source_ui.h).
@@ -15,7 +17,21 @@ interval:
   # opens. The page only redraws when it is visible; the sample itself is a few bytes in a ring buffer.
   - interval: 60s
     then:
-      - lambda: 'openamber_graph::page().on_interval();'
+      - lambda: |-
+          openamber_graph::page().on_interval();
+          openamber_home::page().on_sample();
+
+  # Redraws the home page once after a burst of changed sensors (home_page.h).
+  - interval: 100ms
+    then:
+      - lambda: 'openamber_home::page().loop();'
+
+  # Header clock, and the parts of the home page without an event of their own (remaining boost time).
+  - interval: 5s
+    then:
+      - lambda: |-
+          openamber_home::header().refresh_clock();
+          openamber_home::page().mark_dirty();
 
   # Live countdown of the maintenance routines on the service screen. Their status otherwise only refreshes when
   # the routine changes phase, and some phases take minutes. When the flow calibration ends, the Debietbron hint in

@@ -909,3 +909,14 @@
           text:
             format: "%.1f °C"
             args: ['x']
+
+# ── Heating curve compensation: badge on the home page ──
+- id: !extend heat_curve_shift
+  on_value:
+    then:
+      - lambda: 'openamber_home::page().mark_dirty();'
+
+- id: !extend heat_curve_z2_shift
+  on_value:
+    then:
+      - lambda: 'openamber_home::page().mark_dirty();'

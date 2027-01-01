@@ -28,6 +28,7 @@ class OpenAmberComponent : public PollingComponent {
   void write_mixing_valve_zone2_pid_value(float value) {}
   float get_mixing_valve_zone1_position() const { return 0.0f; }
   float get_mixing_valve_zone2_position() const { return 0.0f; }
+  uint32_t get_dhw_boost_remaining_s() const { return 0; }
   void reset_pump_interval() {}
   void request_custom_defrost() {}
 

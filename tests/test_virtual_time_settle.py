@@ -27,7 +27,7 @@ def test_backup_heater_prediction_settle_time_flow(clean_system):
     2. Before BACKUP_HEATER_PREDICTION_SETTLE_TIME_S (300s), prediction shutoff is suppressed.
     3. Advance virtual time past settle time (total > 300s).
     4. Controller shutoff condition triggers and heater turns OFF automatically.
-    5. UI badge updates to 'UIT' and switch widget unchecks.
+    5. UI badge updates to 'Uit' and switch widget unchecks.
     """
     openamber = clean_system
 
@@ -83,7 +83,7 @@ def test_backup_heater_prediction_settle_time_flow(clean_system):
     # Backup heater turns ON via controller (marking start of 300s settle time)
     assert openamber.get_entity("backup_heater_relay") is True, "Backup heater relay should turn ON via degmin"
     assert openamber.get_widget("service_backup_heater_relay_switch_ui").get("checked") is True, "Switch should be checked"
-    assert openamber.get_label("tile_backup_state") == "AAN", "Tile label should be 'AAN'"
+    assert openamber.get_label("tile_backup_state") == "Aan", "Tile label should be 'Aan'"
 
     # Unified stop margin: measured and predicted shutoff both use target + backup_heater_stop_delta.
     # Hold the water temperature below 35.0 + 2.0 = 37.0°C while it rises slowly (0.15°C/min),
@@ -107,7 +107,7 @@ def test_backup_heater_prediction_settle_time_flow(clean_system):
     # Settle time not elapsed yet (30s < 300s), prediction shutoff is suppressed and the
     # measured temperature is still below the 37.0°C stop threshold: backup heater must remain ON
     assert openamber.get_entity("backup_heater_relay") is True, "Backup heater should stay ON before settle time (300s)"
-    assert openamber.get_label("tile_backup_state") == "AAN", "Tile label should remain 'AAN'"
+    assert openamber.get_label("tile_backup_state") == "Aan", "Tile label should remain 'Aan'"
 
     # Advance virtual time by an additional 280 seconds (total 310s > 300s settle time)
     for _ in range(28):
@@ -119,7 +119,7 @@ def test_backup_heater_prediction_settle_time_flow(clean_system):
     # Settle time elapsed (> 300s): prediction shutoff triggers and turns OFF backup heater
     assert openamber.get_entity("backup_heater_relay") is False, "Controller must shut OFF backup heater via prediction shutoff"
     assert openamber.get_widget("service_backup_heater_relay_switch_ui").get("checked") is False, "Switch should be unchecked"
-    assert openamber.get_label("tile_backup_state") == "UIT", "Tile label should be 'UIT'"
+    assert openamber.get_label("tile_backup_state") == "Uit", "Tile label should be 'Uit'"
 
     # Cleanup
     assert openamber.set_binary_sensor("external_heat_demand_wired", False)

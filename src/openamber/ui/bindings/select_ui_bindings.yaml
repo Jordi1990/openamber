@@ -4,36 +4,12 @@
 # on_value callbacks that update LVGL widgets on change.
 # ══════════════════════════════════════════════════════════════
 
-# ── Home page: Working mode chip ──
+# ── Home page: active mode ──
 - id: !extend working_mode_switch
   on_value:
     then:
       - lambda: |-
-          lv_label_set_text(id(water_mode_text), oa_tr(std::string(id(working_mode_switch).current_option().c_str()).c_str()));
-          lv_obj_send_event(id(water_mode_text), lvgl::lv_update_event, nullptr);
-          lv_label_set_text(id(water_mode_icon), std::string([&]() -> std::string {
-            auto idx = id(working_mode_switch).active_index();
-            if (!idx.has_value()) return (std::string) "\U000F0906";
-            switch (idx.value()) {
-              case 0: return (std::string) "\U000F0906";
-              case 1: return (std::string) "\U000F0717";
-              case 2: return (std::string) "\U000F0238";
-              default: return (std::string) "\U000F0906";
-            }
-          }()).c_str());
-          lv_obj_send_event(id(water_mode_icon), lvgl::lv_update_event, nullptr);
-          lv_obj_set_style_bg_color(id(water_mode_chip), [&]() -> lv_color_t {
-            auto idx = id(working_mode_switch).active_index();
-            if (!idx.has_value()) return lv_color_hex(0xE5E7EB);
-            switch (idx.value()) {
-              case 0: return lv_color_hex(0xB0B3B8);
-              case 1: return lv_color_hex(0x0072CE);
-              case 2: return lv_color_hex(0xF97316);
-              default: return lv_color_hex(0xE5E7EB);
-            }
-          }(), LV_PART_MAIN);
-          id(update_water_mode_temperature_display).execute();
-          id(update_water_mode_efficiency_display).execute();
+          openamber_home::page().mark_dirty();
 
 # ── Settings: Thermostat dropdown ──
 - id: !extend thermostat_mode_select
@@ -53,6 +29,7 @@
           }
           id(update_thermostat_mode_ui).execute();
           id(update_home_thermostat_mode_ui).execute();
+          openamber_home::page().mark_dirty();
 
 # ── Settings: Heat mode dropdown + heat curve visibility ──
 - id: !extend heat_mode_select
@@ -353,5 +330,4 @@
     then:
       - lambda: |-
           id(update_flow_sensor_calibration_ui).execute();
-          id(update_home_pump_tile_state).execute();
-          id(update_water_mode_efficiency_display).execute();
+          openamber_home::page().mark_dirty();

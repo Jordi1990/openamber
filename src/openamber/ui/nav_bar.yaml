@@ -148,6 +148,7 @@ obj:
 
     - obj:
         id: nav_settings
+        scrollable: false  # the German label is wider than the button
         width: 170
         height: 100%
         bg_color: 0x1F3B68
