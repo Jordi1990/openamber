@@ -801,6 +801,28 @@ number:
   web_server: 
     sorting_group_id: cooling_settings
 
+# Distance the cooling supply keeps above the room dew point (cooling_dew_point_protection). It covers the sensor
+# tolerance and surfaces colder than the measured supply, so it cannot be 0.
+- platform: template
+  id: cooling_dew_point_margin
+  name: "Koelen dauwpuntmarge"
+  optimistic: true
+  min_value: 1
+  max_value: 5
+  step: 0.5
+  mode: box
+  unit_of_measurement: "°C"
+  device_class: temperature_delta
+  icon: "mdi:water-thermometer"
+  initial_value: 2
+  restore_value: true
+  entity_category: config
+  on_value:
+    then:
+      - component.update: cooling_min_supply_temperature
+  web_server:
+    sorting_group_id: cooling_settings
+
 - platform: template
   id: compressor_start_delta_cooling
   name: "Compressor start delta koelen"
@@ -1622,7 +1644,7 @@ number:
   web_server:
     sorting_group_id: custom_defrost
 
-# Values for the source "Extern" of room_temperature_source_select and outdoor_humidity_source_select,
+# Values for the source "Extern" of room_temperature_source_select (temperature and humidity) and outdoor_humidity_source_select,
 # filled from Home Assistant (number.set_value, for example in an automation). Not stored: unknown
 # after a reboot until Home Assistant sends a value.
 - platform: template
@@ -1643,6 +1665,25 @@ number:
   on_value:
     then:
       - component.update: effective_room_temperature
+
+- platform: template
+  id: external_room_humidity
+  name: "Luchtvochtigheid ruimte extern"
+  icon: mdi:water-percent
+  device_class: humidity
+  unit_of_measurement: "%"
+  mode: box
+  min_value: 0
+  max_value: 100
+  step: 1
+  initial_value: .nan
+  optimistic: true
+  entity_category: config
+  web_server:
+    sorting_group_id: temperature_sensors
+  on_value:
+    then:
+      - component.update: effective_room_humidity
 
 - platform: template
   id: external_outdoor_humidity

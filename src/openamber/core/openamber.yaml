@@ -91,6 +91,8 @@ logger:
   # Serial logging must stay enabled (baud_rate not 0): improv_serial shares the logger's port.
   logs:
     modbus: ERROR
+    # Warns on every update while the room temperature source has no humidity, which is normal (Tr).
+    dew_point.sensor: ERROR
 
 modbus:
  turnaround_time: 100ms

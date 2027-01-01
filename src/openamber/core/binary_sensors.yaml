@@ -225,6 +225,17 @@ binary_sensor:
     sorting_group_id: overview
 
 - platform: template
+  name: "Koelen geblokkeerd (geen dauwpunt)"
+  id: cooling_blocked_no_dew_point
+  device_class: problem
+  entity_category: diagnostic
+  lambda: |-
+    return id(cooling_allowed_switch).state && id(cooling_dew_point_protection).state &&
+           std::isnan(id(room_dew_point).state);
+  web_server:
+    sorting_group_id: cooling_settings
+
+- platform: template
   name: "Koudevraag"
   id: cool_demand_active_sensor
   device_class: running
@@ -232,6 +243,10 @@ binary_sensor:
     // Emergency mode runs on the backup heater only (compressor broken in winter): no cooling then.
     if (id(sg_ready_block_mode_active_sensor).state || id(error_active).state || id(heat_demand_active_sensor).state ||
         !id(cooling_allowed_switch).state || id(emergency_mode_enabled).state) {
+      return false;
+    }
+    // Dew point protection without a dew point cannot protect: no cooling.
+    if (id(cooling_blocked_no_dew_point).state) {
       return false;
     }
     if (id(thermostat_mode_select).current_option() == "Intern") {

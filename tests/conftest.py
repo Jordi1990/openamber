@@ -116,6 +116,8 @@ def clean_system(openamber):
     openamber.set_switch("heat_demand_zone_2_switch", False)
     openamber.set_switch("cool_demand_switch", False)
     openamber.set_switch("cooling_allowed_switch", True)
+    openamber.set_switch("cooling_dew_point_protection", False)
+    openamber.set_number("cooling_dew_point_margin", 2.0)
     openamber.set_switch("pump_p1_enabled", False)
     openamber.set_switch("pump_p1_relay_switch", False)
     openamber.set_switch("pump_p2_enabled", False)

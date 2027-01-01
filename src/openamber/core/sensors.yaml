@@ -449,14 +449,12 @@ sensor:
     float setpoint = 0.0;
     if (id(cool_demand_active_sensor).state)
     {
-      if (id(cool_mode_select).current_option() == "Extern setpoint")
-      {
-        return id(manual_setpoint).state;
-      }
-      else
-      {
-        return id(cooling_setpoint_number).state;
-      }
+      setpoint = id(cool_mode_select).current_option() == "Extern setpoint" ? id(manual_setpoint).state
+                                                                            : id(cooling_setpoint_number).state;
+      // Dew point protection: never cool the water below dew point + margin.
+      const float min_supply = id(cooling_min_supply_temperature).state;
+      if (!std::isnan(min_supply) && min_supply > setpoint) setpoint = min_supply;
+      return setpoint;
     }
 
     float sp_z1 = 0.0f;
@@ -809,6 +807,50 @@ sensor:
     if (id(room_temperature_source_select).current_option() == "Extern")
       return id(external_room_temperature).state;
     return id(room_temperature).state;
+
+# Room humidity from the same source as the room temperature, NAN when that source has none (the wired Tr
+# sensor). Packages with their own options replace the lambda like above.
+- platform: template
+  name: "Effectieve luchtvochtigheid"
+  id: effective_room_humidity
+  unit_of_measurement: "%"
+  device_class: humidity
+  state_class: measurement
+  accuracy_decimals: 0
+  update_interval: 10s
+  lambda: |-
+    if (id(room_temperature_source_select).current_option() == "Extern")
+      return id(external_room_humidity).state;
+    return NAN;
+
+- platform: dew_point
+  id: room_dew_point
+  name: "Dauwpunt ruimte"
+  temperature: effective_room_temperature
+  humidity: effective_room_humidity
+  accuracy_decimals: 1
+  on_value:
+    then:
+      - component.update: cooling_min_supply_temperature
+
+# Lowest allowed supply temperature while cooling (dew point + margin): the floor of the cooling setpoint. NAN
+# with the dew point protection off or without a dew point.
+- platform: template
+  id: cooling_min_supply_temperature
+  name: "Koelen minimale aanvoertemperatuur"
+  unit_of_measurement: "°C"
+  device_class: temperature
+  state_class: measurement
+  accuracy_decimals: 1
+  update_interval: never
+  lambda: |-
+    if (!id(cooling_dew_point_protection).state) return NAN;
+    return id(room_dew_point).state + id(cooling_dew_point_margin).state;
+  on_value:
+    then:
+      - component.update: current_setpoint
+  web_server:
+    sorting_group_id: cooling_settings
 
 # Follow the wired sensor right away.
 - id: !extend room_temperature

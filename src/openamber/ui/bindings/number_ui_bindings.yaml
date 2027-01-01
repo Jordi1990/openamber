@@ -900,3 +900,8 @@
           text:
             format: "%.1f °C"
             args: ['x']
+
+- id: !extend cooling_dew_point_margin
+  on_value:
+    then:
+      - script.execute: update_cooling_dew_point_ui

@@ -72,6 +72,8 @@ private:
   bool secondary_pumps_running_ = false;
   // Since when a zone supply is above its maximum while heating (0: not above), for error TO11.
   uint32_t max_supply_exceeded_since_ms_ = 0;
+  // Since when the supply is too close to the room dew point while cooling (0: not).
+  uint32_t dew_point_undershoot_since_ms_ = 0;
 
   /// @brief Supply temperature of a zone: the mixed supply (Tv1/Tv2) with a mixing valve, otherwise Tc for zone 1.
   /// Zone 2 only has its own supply with a mixing valve (zone 2 heat demand needs one): NAN without.
@@ -710,6 +712,7 @@ public:
     pump_flow_missing_since_ms_ = 0;
     water_delta_t_exceeded_since_ms_ = 0;
     max_supply_exceeded_since_ms_ = 0;
+    dew_point_undershoot_since_ms_ = 0;
     pump_controller_->AdoptRunningPump();
     const bool cooling = IsWorkingMode(WORKING_MODE_COOLING);
 
@@ -894,6 +897,36 @@ public:
     }
 
     return false;
+  }
+
+  /// @brief Dew point protection: true when the supply stayed too close to the room dew point while cooling. This is a
+  /// normal stop, not an error: cooling starts again once the water is above the setpoint + start delta.
+  bool IsDewPointStopNeeded()
+  {
+    const float min_supply = id(cooling_min_supply_temperature).state;  // NAN: protection off or no dew point
+    const float limit = min_supply - id(cooling_dew_point_margin).state * (1.0f - COOLING_DEW_POINT_STOP_MARGIN_FRACTION);
+    // A stop would break off an oil return cycle; the water only gets warmer during it.
+    if (!IsWorkingMode(WORKING_MODE_COOLING) || !(GetControlTemperature() < limit) ||
+        id(defrost_active_sensor).state || id(oil_return_cycle_active).state)
+    {
+      dew_point_undershoot_since_ms_ = 0;
+      return false;
+    }
+    const uint32_t now = App.get_loop_component_start_time();
+    if (dew_point_undershoot_since_ms_ == 0)
+    {
+      dew_point_undershoot_since_ms_ = now | 1;
+      return false;
+    }
+    return HasElapsedMs(dew_point_undershoot_since_ms_, COOLING_DEW_POINT_STOP_DELAY_S * 1000UL, now);
+  }
+
+  void StopForDewPoint()
+  {
+    ESP_LOGW("amber", "Stopping compressor: cooling supply %.1f°C too close to the room dew point %.1f°C.",
+             GetControlTemperature(), id(room_dew_point).state);
+    dew_point_undershoot_since_ms_ = 0;
+    Stop();
   }
 
   void Stop()
@@ -1162,6 +1195,12 @@ public:
           break;
         }
 
+        if (IsDewPointStopNeeded())
+        {
+          StopForDewPoint();
+          break;
+        }
+
         if (compressor_controller_->HasPassedSoftStartDuration())
         {
           SetNextState(HeatCoolState::COMPRESSOR_RUNNING);
@@ -1195,6 +1234,13 @@ public:
         // Forced defrost requested (custom defrost): keep the compressor running until 2118 rises.
         if (custom_defrost_->IsRequestActive())
         {
+          break;
+        }
+
+        // Condensation does not wait for the minimum on time.
+        if (IsDewPointStopNeeded())
+        {
+          StopForDewPoint();
           break;
         }
 
