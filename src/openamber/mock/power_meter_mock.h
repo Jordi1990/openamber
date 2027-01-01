@@ -22,8 +22,21 @@ static const PowerMeterMock POWER_METER_MOCKS[] = {
     {esphome::power_meter::MeterType::HOMEWIZARD, "homewizard-mock", "kWh meter 3-phase", "192.168.1.52"},
 };
 
+// Other Shellies in the network, also ones that measure power. The search must not list them.
+static const char *const POWER_METER_MOCK_OTHER_SHELLIES[] = {"shellydimmerg3-mock", "shelly1pmminig3-mock",
+                                                              "shellyplugsg3-mock", "shellyprodm1pm-mock"};
+
 static void power_meter_mock_discover(esphome::power_meter::PowerMeterClient &client)
 {
+    for (const char *name : POWER_METER_MOCK_OTHER_SHELLIES)
+    {
+        esphome::power_meter::FoundMeter other;
+        other.type = esphome::power_meter::MeterType::SHELLY_GEN2;
+        other.name = name;
+        other.hostname = name;
+        other.host = std::string(name) + ".local";
+        client.add_found(other);
+    }
     for (const auto &mock : POWER_METER_MOCKS)
     {
         esphome::power_meter::FoundMeter meter;

@@ -48,12 +48,14 @@ def test_estimate_is_default_source(clean_system):
 
 
 def test_search_lists_meters_and_pairing_reads_power(meter_page):
+    """The mock network also has Shelly dimmers, relays and plugs, which are found first and must not be listed."""
     openamber = meter_page
     _open_meter_page(openamber)
     openamber.advance_time(seconds=3, step_s=1)
     for i in range(3):
         assert openamber.is_visible(f"power_meter_found_row_{i}")
-    assert "shellypro3em-mock" in openamber.get_label("power_meter_found_label_0")
+    for i, name in enumerate(("shellypro3em-mock", "shellyem3-mock", "homewizard-mock")):
+        assert name in openamber.get_label(f"power_meter_found_label_{i}")
     assert "Shelly Gen2+" in openamber.get_label("power_meter_found_label_0")
     assert openamber.is_hidden("power_meter_paired_row")
 

@@ -528,8 +528,26 @@ unsigned PowerMeterClient::discovery_seconds() const {
   return this->discovering_ && elapsed < DISCOVERY_MS ? (DISCOVERY_MS - elapsed + 999) / 1000 : 0;
 }
 
+// A Shelly's mDNS name is its model and MAC address, e.g. "shellypro3em-c8f09e8a1b2c". The energy meters are the EM
+// models ("shellyem", "shellyem3", "shellyproem50", "shelly3em63g3", "shellyemminig4", ...) and the PM Mini. Not just
+// "pm": that is also in relays and dimmers with power metering ("shelly1pmminig3", "shellyprodm1pm").
+static bool is_shelly_energy_meter(const std::string &name) {
+  std::string model = name.substr(0, name.find('-'));
+  for (char &c : model)
+    c = char(tolower(static_cast<unsigned char>(c)));
+  if (model.compare(0, 6, "shelly") != 0)
+    return false;
+  return model.find("em", 6) != std::string::npos || model.compare(6, 6, "pmmini") == 0 ||
+         model.compare(6, 10, "pluspmmini") == 0;
+}
+
 void PowerMeterClient::add_found(const FoundMeter &meter) {
   if (meter.type == MeterType::NONE || meter.host.empty())
+    return;
+  // Homes can have dozens of Shelly relays, dimmers and plugs, which would fill the list before the meter is in it.
+  // One of those can still be used by entering its address in Home Assistant.
+  if (meter.type != MeterType::HOMEWIZARD && !is_shelly_energy_meter(meter.name) &&
+      !is_shelly_energy_meter(meter.hostname))
     return;
   for (size_t i = 0; i < this->found_count_; i++) {
     if (this->found_[i].host == meter.host || (!meter.name.empty() && this->found_[i].name == meter.name))
@@ -542,6 +560,9 @@ void PowerMeterClient::add_found(const FoundMeter &meter) {
 
 #ifdef USE_ESP32
 static const char *const SEARCH_SERVICES[3] = {"_shelly", "_hwenergy", "_http"};
+// A query ends at this many answers. _shelly and _http also get answers from every other Shelly and web server, so
+// leave room for those; the answers are freed as soon as the round is done.
+static constexpr size_t SEARCH_MAX_RESULTS[3] = {40, 16, 40};
 
 static const char *txt_value(const mdns_result_t *r, const char *key) {
   for (size_t i = 0; i < r->txt_count; i++) {
@@ -590,7 +611,8 @@ void PowerMeterClient::poll_discovery_() {
   if (!pending && this->discovery_round_ < 2 && elapsed >= this->discovery_round_ * (DISCOVERY_MS / 2)) {
     this->discovery_round_++;
     for (size_t i = 0; i < 3; i++) {
-      this->searches_[i] = mdns_query_async_new(nullptr, SEARCH_SERVICES[i], "_tcp", MDNS_TYPE_PTR, 3000, 16, nullptr);
+      this->searches_[i] = mdns_query_async_new(nullptr, SEARCH_SERVICES[i], "_tcp", MDNS_TYPE_PTR, 3000,
+                                                 SEARCH_MAX_RESULTS[i], nullptr);
       this->searches_done_[i] = this->searches_[i] == nullptr;
       this->search_results_[i] = nullptr;
     }

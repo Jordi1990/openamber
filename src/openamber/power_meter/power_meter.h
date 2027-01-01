@@ -84,8 +84,8 @@ class PowerMeterClient : public Component {
   unsigned discovery_seconds() const;
   const std::array<FoundMeter, DISCOVERY_LIMIT> &found() const { return this->found_; }
   size_t found_count() const { return this->found_count_; }
-  /// Adds a meter to the search results (mDNS, or the simulator's mock meters). Ignored when it is already
-  /// listed or the list is full.
+  /// Adds a meter to the search results (mDNS, or the simulator's mock meters). Ignored when it is a Shelly that is
+  /// not an energy meter (relay, dimmer, plug), when it is already listed or when the list is full.
   void add_found(const FoundMeter &meter);
   /// Called with the new address when the meter's hostname resolves to another IP than the stored one
   /// (after a DHCP change), so the caller can store it.
