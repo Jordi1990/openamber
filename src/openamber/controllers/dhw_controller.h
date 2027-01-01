@@ -567,6 +567,7 @@ public:
       {
         if (pump_controller_->IsRunning())
         {
+          pump_controller_->LogIfFlowUnverifiedAtStart("DHW");
           pump_controller_->ClearStartWaitTimer();
           SetNextState(DHWState::PUMP_RUNNING);
         }
@@ -777,8 +778,7 @@ public:
           const uint32_t timeout_ms = PUMP_STOP_TIMEOUT_S * 1000UL;
           if ((now - pump_controller_->GetStopWaitStartedTime()) >= timeout_ms)
           {
-            ESP_LOGE("amber", "DHW pump stop timeout reached after %lu seconds, forcing idle state.", (unsigned long) PUMP_STOP_TIMEOUT_S);
-            id(error_pump_stop_timeout).publish_state(true);
+            pump_controller_->RaiseSlowFlowSwitchDropOutWarning("DHW");
             pump_controller_->Stop();
             StopDhwPump();
             SetWorkingMode(WORKING_MODE_STANDBY);
