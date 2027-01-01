@@ -333,7 +333,7 @@ substitutions:
   t_scherm_uit_na: "Scherm uit na"
   t_taal: "Taal"
   t_stooklijn_zone_1: "Stooklijn Zone 1"
-  t_stooklijn_aanpassen: "Stooklijn aanpassen"
+  t_stooklijncompensatie: "Stooklijncompensatie"
   t_terug_naar_normaal: "Terug naar normaal"
   t_toepassen: "Toepassen"
   t_stooklijn_zone_2: "Stooklijn Zone 2"

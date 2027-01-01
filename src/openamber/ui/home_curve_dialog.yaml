@@ -30,7 +30,7 @@ obj:
         text_color: 0x1F2933
         text_font: font_text_20
         widgets:
-          - label: { text: "${t_stooklijn_aanpassen}", align: TOP_MID, y: 24, text_font: font_text_24 }
+          - label: { text: "${t_stooklijncompensatie}", align: TOP_MID, y: 24, text_font: font_text_24 }
           - label: { id: home_curve_dec, text: "\U000F0374", styles: home_step_style, align: TOP_MID, x: -140, y: 92, on_click: [ lambda: 'openamber_home::page().step_curve_dialog(-1.0f);' ] }
           - label: { id: home_curve_value, text: "", align: TOP_MID, y: 82, text_font: font_value_huge }
           - label: { id: home_curve_target, text: "", align: TOP_MID, y: 144, styles: home_muted_style }

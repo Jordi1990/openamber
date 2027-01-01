@@ -333,7 +333,7 @@ substitutions:
   t_scherm_uit_na: "Screen off after"
   t_taal: "Language"
   t_stooklijn_zone_1: "Heating curve zone 1"
-  t_stooklijn_aanpassen: "Adjust heating curve"
+  t_stooklijncompensatie: "Heating curve compensation"
   t_terug_naar_normaal: "Back to normal"
   t_toepassen: "Apply"
   t_stooklijn_zone_2: "Heating curve zone 2"

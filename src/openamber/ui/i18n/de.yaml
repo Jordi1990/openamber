@@ -333,7 +333,7 @@ substitutions:
   t_scherm_uit_na: "Bildschirm aus nach"
   t_taal: "Sprache"
   t_stooklijn_zone_1: "Heizkurve Zone 1"
-  t_stooklijn_aanpassen: "Heizkurve anpassen"
+  t_stooklijncompensatie: "Heizkurven-Korrektur"
   t_terug_naar_normaal: "Zurück auf normal"
   t_toepassen: "Übernehmen"
   t_stooklijn_zone_2: "Heizkurve Zone 2"
