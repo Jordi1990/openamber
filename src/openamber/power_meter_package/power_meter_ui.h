@@ -1,6 +1,6 @@
 #pragma once
 
-// The Energiemeter page (Settings -> Connectiviteit -> Energiemeter), the channel row on Algemeen ->
+// The Energiemeter page (Settings -> Connectiviteit -> Energiemeter), the power in use on Algemeen ->
 // Meetbronnen and the meter's name in the Vermogensbron dropdown, and pairing. Display builds only; the
 // logic is in power_meter_logic.h. All calls run in ESPHome's main loop.
 
@@ -52,7 +52,6 @@ static void power_meter_pair(unsigned index)
     id(power_meter_hostname).make_call().set_value(meter.hostname).perform();
     power_meter_store_address(meter.host);
     id(power_meter_type_select).make_call().set_index(size_t(meter.type)).perform();
-    id(power_meter_channel_select).make_call().set_index(0).perform();
     power_meter_apply();
 }
 
@@ -145,7 +144,7 @@ static void power_meter_update_page()
             break;
         case MeterStatus::BAD_RESPONSE:
             snprintf(text, sizeof(text), "%s%s\n%s", power_meter_display_name(), role,
-                     oa_tr("Geen vermogen in het antwoord: controleer type en kanaal"));
+                     oa_tr("Geen vermogen in het antwoord: controleer het type"));
             break;
         case MeterStatus::OFFLINE:
             snprintf(text, sizeof(text), "%s%s\n%s   |   %s", power_meter_display_name(), role, details,
@@ -193,18 +192,8 @@ static void power_meter_update_page()
     power_meter_set_label(&id(power_meter_discovery_status_label), text);
 }
 
-// Channel row on Algemeen -> Meetbronnen: only while the meter is the power source, other sources have no channel.
-static void power_meter_update_channel_row()
-{
-    bool in_use = power_meter_source_is_meter() && power_meter_paired();
-    power_meter_set_hidden(&id(power_meter_channel_row), !in_use);
-    unsigned channel = id(power_meter_channel_select).active_index().value_or(0);
-    if (in_use && lv_dropdown_get_selected(id(power_meter_channel_dd).obj) != channel)
-        lv_dropdown_set_selected(id(power_meter_channel_dd).obj, channel);
-}
-
-// Row "Stroomverbruik nu" on Algemeen -> Meetbronnen: the power in use now, so the effect of another source or
-// channel shows right away (power_usage itself follows every 10 s).
+// Row "Stroomverbruik nu" on Algemeen -> Meetbronnen: the power in use now, so the effect of another source
+// shows right away (power_usage itself follows every 10 s).
 static void power_meter_update_power_now()
 {
     if (lv_obj_has_flag(&id(page_settings), LV_OBJ_FLAG_HIDDEN) ||
@@ -213,7 +202,7 @@ static void power_meter_update_power_now()
     bool is_meter = power_meter_source_is_meter();
     bool is_external = id(power_source_select).current_option() == "Extern";
     float power = power_meter_source_power();
-    // Right after a channel change the estimate would look like the value of that channel, so show none.
+    // Until the first answer of a meter the estimate would look like its measurement, so show none.
     bool waiting = is_meter && std::isnan(power) && id(power_meter_client).status() == MeterStatus::WAITING;
     const char *info;
     if (!is_meter && !is_external)
@@ -237,7 +226,6 @@ static void power_meter_update_ui()
 {
     if (!power_meter_boot_ready)
         return;
-    power_meter_update_channel_row();
     power_meter_update_power_now();
     // The paired meter may have changed: rename it in the Vermogensbron dropdown.
     sensor_source_update_ui();

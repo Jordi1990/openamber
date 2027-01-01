@@ -54,29 +54,6 @@ select:
             power_meter_apply();
             power_meter_check_source();
 
-  # Which value of the meter is the heat pump: the total of all phases/channels, or one of them (a
-  # meter that also measures other groups, or a phase that only feeds the heat pump).
-  - platform: template
-    id: power_meter_channel_select
-    name: "Energiemeter kanaal"
-    optimistic: true
-    options:
-      - "Totaal"
-      - "L1 / kanaal 1"
-      - "L2 / kanaal 2"
-      - "L3 / kanaal 3"
-    initial_option: "Totaal"
-    restore_value: true
-    icon: mdi:sine-wave
-    entity_category: config
-    web_server:
-      sorting_group_id: general_settings
-    on_value:
-      then:
-        - lambda: |-
-            if (!power_meter_boot_ready) return;
-            power_meter_apply();
-
   - id: !extend power_source_select
     on_value:
       then:
@@ -100,7 +77,7 @@ text:
         - lambda: power_meter_address_changed();
 
 sensor:
-  # Power of the paired meter (its chosen channel); unknown without a current reading.
+  # Power of the paired meter (all phases/channels together); unknown without a current reading.
   - platform: template
     id: power_meter_power
     name: "Energiemeter vermogen"

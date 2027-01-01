@@ -5,11 +5,7 @@ Three simulated meters answer with the JSON of the real ones: a Shelly Pro 3EM (
 over L1/L2/L3. power_usage ("Stroomverbruik") follows power_source_select ("Vermogensbron"): Geschat, Energiemeter
 or Extern, and falls back to the estimate without a value from the chosen source."""
 
-import contextlib
-from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
-import threading
-import time
 
 import pytest
 
@@ -81,15 +77,11 @@ def test_search_lists_meters_and_pairing_reads_power(meter_page):
     "index, type_option",
     [(FOUND_SHELLY_GEN2, "Shelly Gen2+"), (FOUND_SHELLY_GEN1, "Shelly Gen1"), (FOUND_HOMEWIZARD, "HomeWizard")],
 )
-def test_channels_per_meter_type(meter_page, index, type_option):
+def test_total_per_meter_type(meter_page, index, type_option):
     openamber = meter_page
     _search_and_pair(openamber, index)
     assert openamber.get_entity("power_meter_type_select") == type_option
     assert openamber.get_entity("power_meter_power") == pytest.approx(1000, abs=1)
-    for channel, expected in (("L1 / kanaal 1", 500), ("L2 / kanaal 2", 300), ("L3 / kanaal 3", 200)):
-        openamber.set_select("power_meter_channel_select", channel)
-        openamber.advance_time(seconds=12, step_s=1)
-        assert openamber.get_entity("power_meter_power") == pytest.approx(expected, abs=1), channel
 
 
 def test_meter_offline_falls_back_to_estimate(meter_page):
@@ -158,31 +150,8 @@ def _open_sources_page(openamber):
     assert openamber.is_visible("set_power_source_dd")
 
 
-def test_channel_on_sources_page_only_with_meter_as_source(meter_page):
-    openamber = meter_page
-    _open_sources_page(openamber)
-    assert openamber.is_hidden("power_meter_channel_row")
-    _search_and_pair(openamber, FOUND_SHELLY_GEN2)
-    _open_sources_page(openamber)
-    # Paired, but the source is still Geschat.
-    assert openamber.is_hidden("power_meter_channel_row")
-    openamber.set_select("power_source_select", "Extern")
-    assert openamber.is_hidden("power_meter_channel_row")
-    openamber.set_select("power_source_select", "Energiemeter")
-    assert openamber.is_visible("power_meter_channel_row")
-    assert openamber.set_dropdown("power_meter_channel_dd", 1)
-    openamber.advance_time(seconds=12, step_s=1)
-    assert openamber.get_entity("power_meter_channel_select") == "L1 / kanaal 1"
-    assert openamber.get_entity("power_meter_power") == pytest.approx(500, abs=1)
-
-    openamber.set_select("power_meter_type_select", "Geen")
-    openamber.advance_time(seconds=2, step_s=1)
-    assert openamber.is_visible("set_power_source_dd")
-    assert openamber.is_hidden("power_meter_channel_row")
-
-
 def test_sources_page_shows_power_in_use(meter_page):
-    """The effect of another source or channel is visible on the page itself."""
+    """The effect of another source is visible on the page itself."""
     openamber = meter_page
     _search_and_pair(openamber, FOUND_SHELLY_GEN2)
     _open_sources_page(openamber)
@@ -191,10 +160,8 @@ def test_sources_page_shows_power_in_use(meter_page):
     assert openamber.get_label("power_meter_now_info") == "Schatting van OpenAmber"
 
     openamber.set_select("power_source_select", "Energiemeter")
-    for index, expected in ((0, "1000 W"), (1, "500 W"), (2, "300 W"), (3, "200 W")):
-        openamber.set_dropdown("power_meter_channel_dd", index)
-        openamber.advance_time(seconds=2, step_s=1)
-        assert openamber.get_label("power_meter_now_value") == expected
+    openamber.advance_time(seconds=2, step_s=1)
+    assert openamber.get_label("power_meter_now_value") == "1000 W"
     assert openamber.get_label("power_meter_now_info") == "Gemeten door de energiemeter"
 
     openamber.set_number("mock_power_meter_power", -1)
@@ -253,61 +220,52 @@ def test_address_entered_by_hand_drops_the_paired_meters_identity(meter_page):
     assert openamber.get_entity("Energiemeter adres") == "192.168.1.52"
 
 
-@contextlib.contextmanager
-def _http_meter(body, chunked=False):
-    """A meter on localhost that answers every request with `body`; yields its "host:port"."""
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            self.send_response(200)
-            if chunked:
-                self.send_header("Transfer-Encoding", "chunked")
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *args):
-            pass
-
-    server = HTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        yield f"127.0.0.1:{server.server_port}"
-    finally:
-        server.shutdown()
-        server.server_close()
-
-
-def _read_http_meter(openamber, body, channel="Totaal", chunked=False):
+def _read_raw_meter(openamber, body, headers=""):
     """Power read from a Shelly Gen2+ that answers with `body`, None without a valid value."""
-    with _http_meter(body, chunked) as address:
-        openamber.set_select("power_meter_channel_select", channel)
-        openamber.set_text("Energiemeter adres", address)
-        openamber.set_select("power_meter_type_select", "Shelly Gen2+")
-        # Real time for the sockets: the request runs over the network stack, not in virtual time.
-        deadline = time.time() + 1
-        while time.time() < deadline:
-            openamber.step()
-            time.sleep(0.02)
-        openamber.advance_time(seconds=11)
-        power = openamber.get_entity("power_meter_power")
-        openamber.set_select("power_meter_type_select", "Geen")
-        return power
+    answer = f"HTTP/1.0 200 OK\r\n{headers}\r\n{body}"
+    openamber.set_text("Mock energiemeter antwoord", answer)
+    assert openamber.get_entity("Mock energiemeter antwoord") == answer
+    openamber.set_text("Energiemeter adres", "192.168.1.60")
+    openamber.set_select("power_meter_type_select", "Shelly Gen2+")
+    openamber.advance_time(seconds=12, step_s=1)
+    power = openamber.get_entity("power_meter_power")
+    openamber.set_select("power_meter_type_select", "Geen")
+    return power
 
 
 def test_shelly_total_needs_every_channel(clean_system):
     """A channel with a measurement error (null) makes the total invalid, not too low."""
     openamber = clean_system
-    good = json.dumps({"em1:0": {"act_power": 1000}, "em1:1": {"act_power": 200}, "switch:0": {"output": True}}).encode()
-    broken = json.dumps({"em1:0": {"act_power": 1000}, "em1:1": {"act_power": None}}).encode()
-    assert _read_http_meter(openamber, good) == pytest.approx(1200, abs=1)
-    assert _read_http_meter(openamber, broken) is None
-    assert _read_http_meter(openamber, broken, channel="L1 / kanaal 1") == pytest.approx(1000, abs=1)
+    good = json.dumps({"em1:0": {"act_power": 1000}, "em1:1": {"act_power": 200}, "switch:0": {"output": True}})
+    broken = json.dumps({"em1:0": {"act_power": 1000}, "em1:1": {"act_power": None}})
+    assert _read_raw_meter(openamber, good) == pytest.approx(1200, abs=1)
+    assert _read_raw_meter(openamber, broken) is None
 
 
-@pytest.mark.parametrize("size", [b"-6", b"+5", b"0x5", b"ffffffffffffffff", b"", b"zz"])
-def test_invalid_chunk_size_is_rejected(clean_system, size):
-    openamber = clean_system
-    assert _read_http_meter(openamber, b"1\r\n{\r\n" + size + b"\r\n}\r\n0\r\n\r\n", chunked=True) is None
-    body = b'{"em1:0":{"act_power":700}}'
-    valid = b"5;x=1\r\n" + body[:5] + b"\r\n%X\r\n" % len(body[5:]) + body[5:] + b"\r\n0\r\n\r\n"
-    assert _read_http_meter(openamber, valid, chunked=True) == pytest.approx(700, abs=1)
+METER_JSON = '{"em1:0":{"act_power":700}}'
+CHUNKED = "Transfer-Encoding: chunked\r\n"
+
+
+def _chunk(size, data):
+    return f"{size}\r\n{data}\r\n"
+
+
+def test_chunked_answer_is_read(clean_system):
+    rest = METER_JSON[5:]
+    body = _chunk("5;x=1", METER_JSON[:5]) + _chunk(f"{len(rest):X}", rest) + _chunk("0", "")
+    assert _read_raw_meter(clean_system, body, headers=CHUNKED) == pytest.approx(700, abs=1)
+
+
+@pytest.mark.parametrize("size", ["+5", "0x5"])
+def test_malformed_chunk_size_is_rejected(clean_system, size):
+    """Read as 5 these would give the 700 W of the JSON."""
+    rest = METER_JSON[5:]
+    body = _chunk(size, METER_JSON[:5]) + _chunk(f"{len(rest):X}", rest) + _chunk("0", "")
+    assert _read_raw_meter(clean_system, body, headers=CHUNKED) is None
+
+
+@pytest.mark.parametrize("size", ["-6", "ffffffffffffffff", "", "zz"])
+def test_invalid_last_chunk_size_is_rejected(clean_system, size):
+    """The JSON before it is complete, so taking the size for the closing 0 would give 700 W."""
+    body = _chunk(f"{len(METER_JSON):X}", METER_JSON) + _chunk(size, "")
+    assert _read_raw_meter(clean_system, body, headers=CHUNKED) is None

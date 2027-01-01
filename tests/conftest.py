@@ -143,7 +143,6 @@ def clean_system(openamber):
     # Simulated energy meters (mock/power_meter_mock.yaml): no meter paired, the estimate as power source.
     openamber.set_select("power_source_select", "Geschat")
     openamber.set_select("power_meter_type_select", "Geen")
-    openamber.set_select("power_meter_channel_select", "Totaal")
     openamber.set_number("mock_power_meter_power", 1000)
     openamber.set_switch("mock_power_meter_password", False)
     openamber.set_switch("mixing_valve_zone1_enabled", False)

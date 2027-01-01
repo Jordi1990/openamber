@@ -1,4 +1,4 @@
-# Display part of the power meter package: the Energiemeter page (settings.yaml), the channel row on
+# Display part of the power meter package: the Energiemeter page (settings.yaml), the power in use on
 # Algemeen -> Meetbronnen and the meter's name in the Vermogensbron dropdown (power_meter_ui.h).
 # Needs power_meter_common.yaml and the display UI.
 packages:
@@ -30,7 +30,7 @@ interval:
       - lambda: power_meter_update_ui();
 
 select:
-  # Show or hide the channel row right away instead of at the next interval.
+  # Show the power of the new source right away instead of at the next interval.
   - id: !extend power_source_select
     on_value:
       then:

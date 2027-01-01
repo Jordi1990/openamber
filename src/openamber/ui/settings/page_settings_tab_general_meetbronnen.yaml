@@ -1,5 +1,5 @@
 # Menu Page: Meetbronnen (where the power use comes from). Packages add rows to
-# set_general_meetbronnen_rows (the power meter package: the channel of the meter). At most four rows,
+# set_general_meetbronnen_rows (the power meter package: the power in use). At most four rows,
 # so the page never scrolls.
 # ------------------------------------------------------------
 id: panel_general_page_meetbronnen

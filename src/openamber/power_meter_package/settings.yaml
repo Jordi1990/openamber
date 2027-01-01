@@ -1,7 +1,7 @@
 # Energiemeter page under Settings -> Connectiviteit: the paired meter with its reading and a search for
 # meters on the network (power_meter_ui.h fills it). It fits the screen without scrolling (scrolling is slow
-# on the display), so it shows at most three meters, the paired one included. The Vermogensbron dropdown and the
-# channel of the meter are under Algemeen -> Meetbronnen (ui/sensor_source_ui.h and the channel row below).
+# on the display), so it shows at most three meters, the paired one included. The Vermogensbron dropdown
+# is under Algemeen -> Meetbronnen (ui/sensor_source_ui.h).
 lvgl:
   widgets:
     - obj:
@@ -111,8 +111,7 @@ lvgl:
                           - !include { file: found_row.yaml, vars: { index: 1 } }
                           - !include { file: found_row.yaml, vars: { index: 2 } }
 
-    # Channel of the paired meter (power_meter_channel_select), and the power in use, on
-    # Algemeen -> Meetbronnen below Vermogensbron.
+    # The power in use, on Algemeen -> Meetbronnen below Vermogensbron.
     - obj:
         id: !extend page_settings
         widgets:
@@ -124,32 +123,6 @@ lvgl:
                     - obj:
                         id: !extend set_general_meetbronnen_rows
                         widgets:
-                          - obj:
-                              id: power_meter_channel_row
-                              styles: setting_row_style
-                              hidden: true
-                              widgets:
-                                - label: { text: "${t_kanaal_energiemeter}", text_color: 0x1F2933, text_font: font_text_24, align: TOP_LEFT }
-                                - label: { text: "${t_totaal_of_de_fase_waarop_de_warmtepomp_zit}", text_color: 0x6B7280, text_font: font_text_20, align: TOP_LEFT, y: 32 }
-                                - dropdown:
-                                    id: power_meter_channel_dd
-                                    width: 360
-                                    height: 40
-                                    align: TOP_RIGHT
-                                    y: -4
-                                    symbol: "\U000F0140"
-                                    options:
-                                      - "${t_totaal}"
-                                      - "${t_l1_kanaal_1}"
-                                      - "${t_l2_kanaal_2}"
-                                      - "${t_l3_kanaal_3}"
-                                    text_font: font_text_20
-                                    dropdown_list: { text_font: font_text_20 }
-                                    on_change:
-                                      - lambda: |-
-                                          auto index = lv_dropdown_get_selected(id(power_meter_channel_dd)->obj);
-                                          if (id(power_meter_channel_select).active_index().value_or(0) != index)
-                                            id(power_meter_channel_select).make_call().set_index(index).perform();
                           # Power in use now, filled by power_meter_update_power_now().
                           - obj:
                               styles: setting_row_style

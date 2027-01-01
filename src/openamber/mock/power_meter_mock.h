@@ -49,9 +49,18 @@ static void power_meter_mock_discover(esphome::power_meter::PowerMeterClient &cl
     }
 }
 
+// Host of a simulated meter that answers with the raw HTTP answer in mock_power_meter_raw_answer.
+static const char *const POWER_METER_MOCK_RAW_HOST = "192.168.1.60";
+
 static bool power_meter_mock_fetch(esphome::power_meter::MeterType type, const std::string &host, const char *path,
-                                   float power, bool password, int &status, std::string &body)
+                                   const std::string &raw_answer, float power, bool password, int &status, std::string &body)
 {
+    if (host == POWER_METER_MOCK_RAW_HOST)
+    {
+        status = esphome::power_meter::PowerMeterClient::FETCH_RAW;
+        body = raw_answer;
+        return true;
+    }
     const PowerMeterMock *mock = nullptr;
     for (const auto &m : POWER_METER_MOCKS)
     {

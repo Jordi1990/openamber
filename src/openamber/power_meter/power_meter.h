@@ -62,8 +62,6 @@ class PowerMeterClient : public Component {
 
   /// Meter to poll. NONE or an empty host stops polling. A change starts over with a fresh request.
   void set_meter(MeterType type, const std::string &host, const std::string &hostname);
-  /// 0 = total of all phases/channels, 1..3 = phase L1..L3 or channel 1..3.
-  void set_channel(uint8_t channel);
   void set_poll_interval(uint32_t ms) { this->poll_interval_ms_ = ms; }
 
   MeterType type() const { return this->type_; }
@@ -95,15 +93,17 @@ class PowerMeterClient : public Component {
 #endif
 
   /// Simulator: answers a request instead of the network. Returns true with an HTTP status and body for
-  /// the hosts it serves, false to use the network.
+  /// the hosts it serves, false to use the network. Status 0 is a meter that does not answer, FETCH_RAW a body that
+  /// holds the whole HTTP answer including its headers.
+  static constexpr int FETCH_RAW = -1;
   using FetchOverride =
       std::function<bool(MeterType type, const std::string &host, const char *path, int &status, std::string &body)>;
   void set_fetch_override(FetchOverride &&fetch) { this->fetch_override_ = std::move(fetch); }
 
   /// HTTP path that returns the power of a meter type.
   static const char *path_for(MeterType type);
-  /// Power in W of `channel` from a meter's JSON answer. False when the answer has no such value.
-  static bool parse_power(MeterType type, uint8_t channel, const char *body, size_t len, float &power);
+  /// Power in W of all phases/channels together from a meter's JSON answer. False when the answer has no such value.
+  static bool parse_power(MeterType type, const char *body, size_t len, float &power);
 
  protected:
   enum class State : uint8_t { IDLE, RESOLVING, CONNECTING, READING };
@@ -126,7 +126,6 @@ class PowerMeterClient : public Component {
   std::string host_;      // as configured, "ip[:port]" or "name[:port]"
   std::string connect_host_;  // host part of host_, kept stable while a lookup is pending
   uint16_t port_{80};
-  uint8_t channel_{0};
   uint32_t poll_interval_ms_{5000};
   uint32_t request_timeout_ms_{4000};
 

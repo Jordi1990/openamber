@@ -2757,30 +2757,6 @@
 - nl: "Gekoppelde meter"
   de: "Gekoppelter Zähler"
   en: "Paired meter"
-- key: t_kanaal_energiemeter
-  nl: "Kanaal energiemeter"
-  de: "Kanal Energiezähler"
-  en: "Energy meter channel"
-- key: t_totaal_of_de_fase_waarop_de_warmtepomp_zit
-  nl: "Totaal, of de fase waarop de warmtepomp zit"
-  de: "Summe, oder die Phase der Wärmepumpe"
-  en: "Total, or the phase the heat pump is on"
-- key: t_totaal
-  nl: "Totaal"
-  de: "Summe"
-  en: "Total"
-- key: t_l1_kanaal_1
-  nl: "L1 / kanaal 1"
-  de: "L1 / Kanal 1"
-  en: "L1 / channel 1"
-- key: t_l2_kanaal_2
-  nl: "L2 / kanaal 2"
-  de: "L2 / Kanal 2"
-  en: "L2 / channel 2"
-- key: t_l3_kanaal_3
-  nl: "L3 / kanaal 3"
-  de: "L3 / Kanal 3"
-  en: "L3 / channel 3"
 - key: t_gevonden_meters
   nl: "Gevonden meters"
   de: "Gefundene Zähler"
@@ -2821,9 +2797,9 @@
 - nl: "Meter vraagt een wachtwoord: zet het wachtwoord uit"
   de: "Zähler verlangt ein Passwort: Passwort ausschalten"
   en: "Meter asks for a password: turn the password off"
-- nl: "Geen vermogen in het antwoord: controleer type en kanaal"
-  de: "Keine Leistung in der Antwort: Typ und Kanal prüfen"
-  en: "No power in the answer: check type and channel"
+- nl: "Geen vermogen in het antwoord: controleer het type"
+  de: "Keine Leistung in der Antwort: Typ prüfen"
+  en: "No power in the answer: check the type"
 - nl: "Niet bereikbaar"
   de: "Nicht erreichbar"
   en: "Not reachable"

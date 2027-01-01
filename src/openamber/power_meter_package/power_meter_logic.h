@@ -19,7 +19,7 @@ static bool power_meter_paired()
     return power_meter_selected_type() != MeterType::NONE && !id(power_meter_host).state.empty();
 }
 
-// Passes the stored meter and channel to the component.
+// Passes the stored meter to the component.
 static void power_meter_apply()
 {
     auto &client = id(power_meter_client);
@@ -29,7 +29,6 @@ static void power_meter_apply()
     const std::string hostname;
 #endif
     client.set_meter(power_meter_selected_type(), id(power_meter_host).state, hostname);
-    client.set_channel(uint8_t(id(power_meter_channel_select).active_index().value_or(0)));
 }
 
 static bool power_meter_source_is_meter()
