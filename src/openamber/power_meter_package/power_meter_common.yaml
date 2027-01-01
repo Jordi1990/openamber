@@ -70,7 +70,8 @@ text:
     optimistic: true
     restore_value: true
     initial_value: ""
-    max_length: 64
+    # A discovered hostname (63) with ".local" and a port must fit, or pairing would keep the old address.
+    max_length: 80
     entity_category: config
     on_value:
       then:

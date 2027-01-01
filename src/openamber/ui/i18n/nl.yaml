@@ -504,6 +504,7 @@ substitutions:
   t_ijsteller_telt_alleen_onder_deze_tp: "IJsteller telt alleen als Tp hieronder komt"
   t_ijsteller: "IJsteller"
   t_ijsaangroei_sinds_de_laatste_defrost: "IJsaangroei sinds de laatste defrost"
+  t_handmatig: "Handmatig"
   t_gekoppelde_bluetooth_sensor: "Bluetooth-sensor of extern"
   t_buitenvochtigheid: "Buitenvochtigheid"
   t_huidige_meting_van_de_ble_sensor: "Huidige meting van de gekozen sensor"

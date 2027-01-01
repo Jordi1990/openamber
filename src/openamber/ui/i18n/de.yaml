@@ -504,6 +504,7 @@ substitutions:
   t_ijsteller_telt_alleen_onder_deze_tp: "Eiszähler zählt nur, wenn Tp darunter liegt"
   t_ijsteller: "Eiszähler"
   t_ijsaangroei_sinds_de_laatste_defrost: "Eisansatz seit dem letzten Abtauen"
+  t_handmatig: "Manuell"
   t_gekoppelde_bluetooth_sensor: "Bluetooth-Sensor oder extern"
   t_buitenvochtigheid: "Außenfeuchte"
   t_huidige_meting_van_de_ble_sensor: "Aktueller Messwert des gewählten Sensors"

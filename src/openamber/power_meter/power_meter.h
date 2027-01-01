@@ -121,6 +121,8 @@ class PowerMeterClient : public Component {
   void finish_response_();
   void handle_answer_(int status, const char *body, size_t len);
   void fail_(const char *what, int err);
+  void reject_(MeterStatus status);
+  void free_response_() { std::string().swap(this->response_); }
   void close_();
 #ifdef USE_POWER_METER_DISCOVERY
   void poll_discovery_();
@@ -141,6 +143,8 @@ class PowerMeterClient : public Component {
   bool request_pending_{true};  // poll right away instead of waiting a full interval
   bool resolve_dirty_{false};   // the host changed: drop the stored address before the next lookup
   socket::Ipv4Resolve resolve_;
+  bool lookup_running_{false};  // started, and its result has not come in yet
+  uint32_t lookup_started_ms_{0};
   std::unique_ptr<socket::Socket> sock_;
   std::string request_;
   size_t request_offset_{0};

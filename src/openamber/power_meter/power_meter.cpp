@@ -25,6 +25,8 @@ static const char *const TAG = "power_meter";
 // A Shelly.GetStatus answer is 2-4 kB; anything far beyond this is not a meter. The buffer only exists
 // during a request.
 static constexpr size_t MAX_RESPONSE = 16384;
+// A lookup that gave no result for this long is given up by the DNS client, so it cannot give one any more.
+static constexpr uint32_t LOOKUP_ABANDONED_MS = 30000;
 #ifdef USE_POWER_METER_DISCOVERY
 // After this many failed requests in a row the meter's hostname is looked up again (its IP may have changed).
 static constexpr uint8_t HOST_LOOKUP_AFTER_FAILURES = 3;
@@ -60,6 +62,12 @@ static bool parse_shelly_gen1(JsonObjectConst root, float &power, float (&channe
   JsonArrayConst list = root["emeters"].as<JsonArrayConst>();
   if (list.isNull() || list.size() == 0)
     list = root["meters"].as<JsonArrayConst>();
+  // The meter marks a channel that does not measure; its power, and so the total, is then wrong. meters[] has no
+  // such mark.
+  for (JsonVariantConst meter : list) {
+    if (meter["is_valid"].is<bool>() && !meter["is_valid"].as<bool>())
+      return false;
+  }
   for (size_t i = 0; i < CHANNELS && i < list.size(); i++)
     read_number(list[i]["power"], channels[i]);
   if (read_number(root["total_power"], power))
@@ -136,6 +144,7 @@ static void build_filter(MeterType type, JsonDocument &filter) {
     case MeterType::SHELLY_GEN1:
       filter["total_power"] = true;
       filter["emeters"][0]["power"] = true;
+      filter["emeters"][0]["is_valid"] = true;
       filter["meters"][0]["power"] = true;
       break;
     case MeterType::SHELLY_GEN2:
@@ -197,6 +206,7 @@ void PowerMeterClient::set_meter(MeterType type, const std::string &host, const 
     return;
   ESP_LOGI(TAG, "Meter: type %u, host '%s'", (unsigned) type, host.c_str());
   this->close_();
+  this->free_response_();
   this->type_ = type;
   this->host_ = host;
   this->has_reading_ = false;
@@ -294,7 +304,13 @@ void PowerMeterClient::start_request_() {
     host.resize(colon);
   }
   if (this->resolve_dirty_ || host != this->connect_host_ || port != this->port_) {
-    // A lookup still pending for the old host may land after forget(); wait until it has.
+    // A lookup still running for the old host would store its address as that of the new one: first let it end.
+    if (this->lookup_running_ && !this->resolve_.ready() && !this->resolve_.consume_failure() &&
+        millis() - this->lookup_started_ms_ < LOOKUP_ABANDONED_MS) {
+      this->request_pending_ = true;
+      return;
+    }
+    this->lookup_running_ = false;
     this->resolve_.forget();
     if (this->resolve_.ready())
       return;
@@ -317,15 +333,21 @@ void PowerMeterClient::start_request_() {
 
 void PowerMeterClient::poll_resolving_() {
   if (this->resolve_.consume_failure()) {
+    this->lookup_running_ = false;
     this->fail_("Host lookup failed", 0);
     return;
   }
   this->resolve_.start(this->connect_host_.c_str(), this->port_, TAG);
   if (!this->resolve_.ready()) {
+    if (!this->lookup_running_) {
+      this->lookup_running_ = true;
+      this->lookup_started_ms_ = millis();
+    }
     if (millis() - this->state_start_ms_ > this->request_timeout_ms_)
       this->fail_("Host lookup timed out", ETIMEDOUT);
     return;
   }
+  this->lookup_running_ = false;
   struct sockaddr_storage dest;
   socklen_t dest_len =
       this->resolve_.to_sockaddr(reinterpret_cast<struct sockaddr *>(&dest), sizeof(dest), this->port_);
@@ -383,8 +405,9 @@ void PowerMeterClient::poll_reading_() {
       if (n > 0) {
         if (this->response_.size() + n > MAX_RESPONSE) {
           this->close_();
-          this->last_result_ = MeterStatus::BAD_RESPONSE;
+          this->free_response_();
           ESP_LOGW(TAG, "Answer of %s too large", this->host_.c_str());
+          this->reject_(MeterStatus::BAD_RESPONSE);
           return;
         }
         this->response_.append(reinterpret_cast<const char *>(buf), n);
@@ -440,12 +463,14 @@ static bool dechunk(std::string &body) {
 
 void PowerMeterClient::finish_response_() {
   this->close_();
-  std::string &r = this->response_;
+  // Moved out, so the memory is released on every way out.
+  std::string r = std::move(this->response_);
+  this->free_response_();
   size_t header_end = r.find("\r\n\r\n");
   int status = 0;
   if (header_end == std::string::npos || sscanf(r.c_str(), "HTTP/%*d.%*d %d", &status) != 1) {
-    this->last_result_ = MeterStatus::BAD_RESPONSE;
     ESP_LOGW(TAG, "No HTTP answer from %s", this->host_.c_str());
+    this->reject_(MeterStatus::BAD_RESPONSE);
     return;
   }
   bool chunked = false;
@@ -461,12 +486,11 @@ void PowerMeterClient::finish_response_() {
   }
   r.erase(0, header_end + 4);
   if (chunked && !dechunk(r)) {
-    this->last_result_ = MeterStatus::BAD_RESPONSE;
     ESP_LOGW(TAG, "Bad chunked answer from %s", this->host_.c_str());
+    this->reject_(MeterStatus::BAD_RESPONSE);
     return;
   }
   this->handle_answer_(status, r.data(), r.size());
-  std::string().swap(this->response_);
 }
 
 void PowerMeterClient::handle_answer_(int status, const char *body, size_t len) {
@@ -474,8 +498,7 @@ void PowerMeterClient::handle_answer_(int status, const char *body, size_t len) 
   if (status == 401) {
     if (this->last_result_ != MeterStatus::AUTH_REQUIRED)
       ESP_LOGW(TAG, "%s asks for a password; only meters without one are supported", this->host_.c_str());
-    this->last_result_ = MeterStatus::AUTH_REQUIRED;
-    this->failures_ = 0;
+    this->reject_(MeterStatus::AUTH_REQUIRED);
     return;
   }
   float power;
@@ -483,8 +506,7 @@ void PowerMeterClient::handle_answer_(int status, const char *body, size_t len) 
   if (status != 200 || !parse_power(this->type_, body, len, power, channels)) {
     if (this->last_result_ != MeterStatus::BAD_RESPONSE)
       ESP_LOGW(TAG, "No power value in the answer of %s (HTTP %d)", this->host_.c_str(), status);
-    this->last_result_ = MeterStatus::BAD_RESPONSE;
-    this->failures_ = 0;
+    this->reject_(MeterStatus::BAD_RESPONSE);
     return;
   }
   // A reversed current clamp gives a negative value; the heat pump never feeds power back.
@@ -499,8 +521,22 @@ void PowerMeterClient::handle_answer_(int status, const char *body, size_t len) 
   this->failures_ = 0;
 }
 
+// An answer without a usable value. It can come from another device that got the meter's old IP address, so it counts
+// as a failure for finding the meter again.
+void PowerMeterClient::reject_(MeterStatus status) {
+  this->last_result_ = status;
+  this->resolve_dirty_ = true;
+  if (this->failures_ < 255)
+    this->failures_++;
+#ifdef USE_POWER_METER_DISCOVERY
+  if (this->failures_ >= HOST_LOOKUP_AFTER_FAILURES)
+    this->start_host_lookup_();
+#endif
+}
+
 void PowerMeterClient::fail_(const char *what, int err) {
   this->close_();
+  this->free_response_();
   if (this->failures_ < 255)
     this->failures_++;
   if (this->last_result_ != MeterStatus::OFFLINE && this->failures_ >= 2)

@@ -382,6 +382,24 @@ def test_element_power_from_meter_channel(element_power):
     assert result.endswith("Element 2800 W"), result
 
 
+def test_replaced_meter_is_not_measured_further(element_power):
+    """Another meter during the run: its power minus the baseline of the first one is not the element."""
+    openamber = element_power
+    openamber.set_select("power_meter_type_select", "Shelly Gen2+")
+    openamber.set_text("Energiemeter adres", "192.168.1.50")
+    openamber.set_select("flow_cal_power_source_select", "Energiemeter")
+
+    def meter(element_on):
+        if element_on:
+            openamber.set_text("Energiemeter adres", "192.168.1.51")
+            openamber.set_select("power_meter_type_select", "Shelly Gen1")
+        openamber.set_number("mock_power_meter_power", 3300 if element_on else 100)
+
+    result = _run_with_element_power(openamber, 2600, meter)
+    assert result.startswith("Elementvermogen niet gemeten"), result
+    assert result.endswith("Element 2600 W"), result
+
+
 def test_external_element_power(element_power):
     openamber = element_power
     openamber.set_select("flow_cal_power_source_select", "Extern")
@@ -435,9 +453,10 @@ def test_element_power_rows(element_power):
             openamber.set_dropdown("flow_cal_channel_dd", index)
             openamber.step(ms=100)
             assert openamber.get_label("flow_cal_power_info") == f"Nu gemeten: {expected} W", meter_type
-    # The power source for COP still uses the total.
+    # The power used for COP still is the total, not the channel chosen here (L3, 200 W).
+    openamber.set_select("power_source_select", "Energiemeter")
     openamber.advance_time(seconds=11, step_s=1)
-    assert openamber.get_entity("power_meter_power") == pytest.approx(1000, abs=1)
+    assert openamber.get_entity("power_usage") == pytest.approx(1000, abs=1)
     for language in ("Deutsch", "English", "Nederlands"):
         openamber.set_select("display_language_select", language)
         openamber.advance_time(seconds=2, step_s=1)

@@ -11,9 +11,11 @@ enum class FlowCalPower : uint8_t
     EXTERNAL = 2,
 };
 
-// Source and channel of the running calibration: a change during the run would mix two meters in one result.
+// Source, channel and meter of the running calibration: a change during the run would mix two measurements in one
+// result.
 static FlowCalPower flow_cal_run_source = FlowCalPower::MANUAL;
 static uint8_t flow_cal_run_channel = 0;
+static uint32_t flow_cal_run_meter = 0;
 static SensorSourceDropdown flow_cal_power_dropdown;
 
 // The meter is read every 5 s; an older value can still be from before the element switched.
@@ -46,8 +48,14 @@ static float flow_cal_entered_power()
     return id(flow_cal_manual_power).state;
 }
 
+static uint32_t flow_cal_meter_identity()
+{
+    return esphome::fnv1_hash(id(power_meter_client).host()) ^ uint32_t(id(power_meter_client).type());
+}
+
 static bool flow_cal_power_run_started()
 {
+    flow_cal_run_meter = flow_cal_meter_identity();
     flow_cal_run_source = flow_cal_power_selected();
     flow_cal_run_channel = flow_cal_selected_channel();
     return flow_cal_run_source != FlowCalPower::MANUAL;
@@ -55,6 +63,8 @@ static bool flow_cal_power_run_started()
 
 static float flow_cal_run_power()
 {
+    if (flow_cal_run_source == FlowCalPower::METER && flow_cal_run_meter != flow_cal_meter_identity())
+        return NAN;
     return flow_cal_read_power(flow_cal_run_source, flow_cal_run_channel);
 }
 

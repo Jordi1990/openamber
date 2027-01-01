@@ -34,15 +34,17 @@ static void sensor_source_fill_dropdown(esphome::select::Select &select, lv_obj_
 {
     if (dd == nullptr)
         return;
-    std::string options;
+    // No heap: this also runs periodically.
+    char options[SENSOR_SOURCE_MAX_OPTIONS * 65];
+    size_t length = 0;
+    options[0] = '\0';
     unsigned count = 0, selected = 0;
     size_t active = select.active_index().value_or(0);
     auto add = [&](size_t index, const char *label) {
         if (count >= SENSOR_SOURCE_MAX_OPTIONS)
             return;
-        if (count > 0)
-            options += "\n";
-        options += label;
+        int written = snprintf(options + length, sizeof(options) - length, "%s%s", count > 0 ? "\n" : "", label);
+        length = std::min(sizeof(options) - 1, length + size_t(std::max(written, 0)));
         if (index == active)
             selected = count;
         dropdown.indexes[count++] = int(index);
@@ -63,8 +65,8 @@ static void sensor_source_fill_dropdown(esphome::select::Select &select, lv_obj_
     }
     if (external.has_value())
         add(*external, oa_tr("Extern"));
-    if (options != lv_dropdown_get_options(dd))
-        lv_dropdown_set_options(dd, options.c_str());
+    if (strcmp(options, lv_dropdown_get_options(dd)) != 0)
+        lv_dropdown_set_options(dd, options);
     if (lv_dropdown_get_selected(dd) != selected)
         lv_dropdown_set_selected(dd, selected);
 }

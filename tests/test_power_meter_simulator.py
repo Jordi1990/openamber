@@ -39,6 +39,8 @@ def _search_and_pair(openamber, index):
 
 def test_estimate_is_default_source(clean_system):
     openamber = clean_system
+    assert openamber.boot_defaults == {
+        "power_source_select": "Geschat", "flow_cal_power_source_select": "Handmatig", "flow_cal_manual_power": 2600}
     openamber.advance_time(seconds=65, step_s=5)
     assert openamber.get_entity("power_usage") == pytest.approx(openamber.get_entity("estimated_power_usage"), abs=1)
 
@@ -220,13 +222,13 @@ def test_address_entered_by_hand_drops_the_paired_meters_identity(meter_page):
     assert openamber.get_entity("Energiemeter adres") == "192.168.1.52"
 
 
-def _read_raw_meter(openamber, body, headers=""):
-    """Power read from a Shelly Gen2+ that answers with `body`, None without a valid value."""
+def _read_raw_meter(openamber, body, headers="", meter_type="Shelly Gen2+"):
+    """Power read from a meter that answers with `body`, None without a valid value."""
     answer = f"HTTP/1.0 200 OK\r\n{headers}\r\n{body}"
     openamber.set_text("Mock energiemeter antwoord", answer)
     assert openamber.get_entity("Mock energiemeter antwoord") == answer
     openamber.set_text("Energiemeter adres", "192.168.1.60")
-    openamber.set_select("power_meter_type_select", "Shelly Gen2+")
+    openamber.set_select("power_meter_type_select", meter_type)
     openamber.advance_time(seconds=12, step_s=1)
     power = openamber.get_entity("power_meter_power")
     openamber.set_select("power_meter_type_select", "Geen")
@@ -240,6 +242,21 @@ def test_shelly_total_needs_every_channel(clean_system):
     broken = json.dumps({"em1:0": {"act_power": 1000}, "em1:1": {"act_power": None}})
     assert _read_raw_meter(openamber, good) == pytest.approx(1200, abs=1)
     assert _read_raw_meter(openamber, broken) is None
+
+
+def test_gen1_channel_marked_invalid_is_rejected(clean_system):
+    def status(valid):
+        return json.dumps({"emeters": [{"power": 700, "is_valid": True}, {"power": 0, "is_valid": valid}], "total_power": 700})
+
+    assert _read_raw_meter(clean_system, status(True), meter_type="Shelly Gen1") == pytest.approx(700, abs=1)
+    assert _read_raw_meter(clean_system, status(False), meter_type="Shelly Gen1") is None
+
+
+def test_address_fits_longest_hostname(clean_system):
+    address = "s" * 63 + ".local:8080"
+    clean_system.set_text("Energiemeter adres", address)
+    assert clean_system.get_entity("Energiemeter adres") == address
+    clean_system.set_text("Energiemeter adres", "")
 
 
 METER_JSON = '{"em1:0":{"act_power":700}}'

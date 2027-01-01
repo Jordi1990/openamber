@@ -101,6 +101,11 @@ def openamber(openamber_proc):
         time.sleep(0.3)
     assert ready, "OpenAmber test bridge failed to respond to ping"
     time.sleep(0.5)
+    # Read before clean_system sets them, so a test can check what a new installation starts with.
+    client.boot_defaults = {
+        entity: client.get_entity(entity)
+        for entity in ("power_source_select", "flow_cal_power_source_select", "flow_cal_manual_power")
+    }
     yield client
     client.close()
 

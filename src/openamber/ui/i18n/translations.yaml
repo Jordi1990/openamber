@@ -2590,7 +2590,8 @@
   nl: "Aangevraagd"
   de: "Angefordert"
   en: "Requested"
-- use: state
+- key: t_handmatig
+  use: state
   nl: "Handmatig"
   de: "Manuell"
   en: "Manual"

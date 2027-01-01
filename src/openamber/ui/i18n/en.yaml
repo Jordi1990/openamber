@@ -504,6 +504,7 @@ substitutions:
   t_ijsteller_telt_alleen_onder_deze_tp: "Ice counter only counts with Tp below this"
   t_ijsteller: "Ice counter"
   t_ijsaangroei_sinds_de_laatste_defrost: "Ice growth since the last defrost"
+  t_handmatig: "Manual"
   t_gekoppelde_bluetooth_sensor: "Bluetooth sensor or external"
   t_buitenvochtigheid: "Outdoor humidity"
   t_huidige_meting_van_de_ble_sensor: "Current reading of the selected sensor"
