@@ -29,6 +29,13 @@ interval:
     then:
       - lambda: power_meter_update_ui();
 
+select:
+  # Show or hide the channel row right away instead of at the next interval.
+  - id: !extend power_source_select
+    on_value:
+      then:
+        - lambda: power_meter_update_ui();
+
 text:
   # mDNS instance name of the paired meter, shown on the display and in the Vermogensbron dropdown.
   - platform: template

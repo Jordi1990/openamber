@@ -158,13 +158,18 @@ def _open_sources_page(openamber):
     assert openamber.is_visible("set_power_source_dd")
 
 
-def test_channel_on_sources_page_only_with_meter(meter_page):
+def test_channel_on_sources_page_only_with_meter_as_source(meter_page):
     openamber = meter_page
     _open_sources_page(openamber)
     assert openamber.is_hidden("power_meter_channel_row")
     _search_and_pair(openamber, FOUND_SHELLY_GEN2)
     _open_sources_page(openamber)
-    assert openamber.get_widget("power_meter_channel_row")["hidden"] is False
+    # Paired, but the source is still Geschat.
+    assert openamber.is_hidden("power_meter_channel_row")
+    openamber.set_select("power_source_select", "Extern")
+    assert openamber.is_hidden("power_meter_channel_row")
+    openamber.set_select("power_source_select", "Energiemeter")
+    assert openamber.is_visible("power_meter_channel_row")
     assert openamber.set_dropdown("power_meter_channel_dd", 1)
     openamber.advance_time(seconds=12, step_s=1)
     assert openamber.get_entity("power_meter_channel_select") == "L1 / kanaal 1"

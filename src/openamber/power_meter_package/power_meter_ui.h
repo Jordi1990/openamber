@@ -193,13 +193,13 @@ static void power_meter_update_page()
     power_meter_set_label(&id(power_meter_discovery_status_label), text);
 }
 
-// Channel row on Algemeen -> Meetbronnen: only with a paired meter.
+// Channel row on Algemeen -> Meetbronnen: only while the meter is the power source, other sources have no channel.
 static void power_meter_update_channel_row()
 {
-    bool paired = power_meter_paired();
-    power_meter_set_hidden(&id(power_meter_channel_row), !paired);
+    bool in_use = power_meter_source_is_meter() && power_meter_paired();
+    power_meter_set_hidden(&id(power_meter_channel_row), !in_use);
     unsigned channel = id(power_meter_channel_select).active_index().value_or(0);
-    if (paired && lv_dropdown_get_selected(id(power_meter_channel_dd).obj) != channel)
+    if (in_use && lv_dropdown_get_selected(id(power_meter_channel_dd).obj) != channel)
         lv_dropdown_set_selected(id(power_meter_channel_dd).obj, channel);
 }
 
