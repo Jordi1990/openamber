@@ -205,6 +205,7 @@ def test_hardware_mocks_correspond_to_physical_modbus_or_subsystems():
         "eebus_status_sensor",
         "mock_compressor_frequency_override",
         "graph_redraw_time",
+        "mock_flow_cal_steps",
         "mock_three_way_valve_feedback_missing",
         "mock_pump_flow_missing",
         "mock_flow_switch_stuck",
