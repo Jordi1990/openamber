@@ -212,6 +212,23 @@ lvgl:
       text_font: font_mdi_24
       text_align: CENTER
       pad_top: 12
+    - id: home_badge_style
+      height: 32
+      radius: 16
+      bg_opa: 100%
+      pad_left: 10
+      pad_right: 10
+      pad_top: 4
+      text_font: font_text_20
+    - id: home_dialog_button_style
+      y: 222
+      width: 271
+      height: 54
+      radius: 12
+      bg_opa: 100%
+      border_width: 2
+      border_opa: 100%
+      pad_all: 0
     - id: header_circle_style
       width: 44
       height: 44
@@ -239,4 +256,5 @@ lvgl:
     - !include page_settings.yaml
     - !include page_graph.yaml
     - !include nav_bar.yaml
+    - !include home_curve_dialog.yaml
     - !include idle_screen_overlay.yaml

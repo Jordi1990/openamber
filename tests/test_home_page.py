@@ -8,6 +8,7 @@ Covers:
 5. Without hot water the room setpoint (internal thermostat) or the graph takes its place.
 6. The header has one alert with text; an error next to it shrinks to an icon. The clock shows the local time.
 7. Texts composed in C++ follow the display language.
+8. Heating curve compensation: badge next to the target, and the dialog that sets the same number as Home Assistant.
 """
 
 import pytest
@@ -40,6 +41,8 @@ def home(clean_system):
     _refresh(openamber)
     yield openamber
     openamber.set_switch("heat_demand_switch", False)
+    openamber.set_number("heat_curve_shift", 0)
+    openamber.set_select("heat_mode_select", "Stooklijn")
     openamber.set_switch("cool_demand_switch", False)
     openamber.set_switch("dhw_boost_switch", False)
     openamber.set_binary_sensor("defrost_active_sensor", False)
@@ -201,3 +204,61 @@ def test_composed_texts_follow_the_language(home, language, mode, target, boost)
     home.set_switch("dhw_boost_switch", True)
     _refresh(home)
     assert boost in home.get_label("dhw_boost_btn_label")
+
+
+def test_curve_compensation_badge_follows_the_number(home):
+    assert home.is_hidden("home_curve_badge")
+    assert home.is_visible("home_curve_btn")
+
+    # As Home Assistant does it.
+    home.set_number("heat_curve_shift", -2.5)
+    _refresh(home)
+    assert home.is_visible("home_curve_badge")
+    assert home.get_label("home_curve_badge") == "-2.5°"
+
+    # On the large card the badge stays inside the card, clear of the target.
+    home.set_switch("heat_demand_switch", True)
+    home.advance_time(seconds=10, step_s=2)
+    _refresh(home)
+    badge, target, card = (home.get_widget(w) for w in ("home_curve_badge", "water_aanvoer_target_value", "home_heat_card"))
+    assert target["x2"] < badge["x1"] and badge["x2"] < card["x2"]
+
+    # Without the heating curve there is nothing to shift.
+    home.set_select("heat_mode_select", "Extern setpoint")
+    _refresh(home)
+    assert home.is_hidden("home_curve_badge")
+    assert home.is_hidden("home_curve_btn")
+
+
+def test_curve_compensation_dialog(home):
+    before = home.get_entity("heat_curve_calculated_setpoint")
+    home.click("home_curve_btn")
+    assert home.is_visible("home_curve_dialog")
+    assert home.get_label("home_curve_value") == "0°"
+    for _ in range(3):
+        home.click("home_curve_inc")
+    assert home.get_label("home_curve_value") == "+3°"
+    assert home.get_entity("heat_curve_shift") == 0, "only Toepassen changes the curve"
+
+    home.click("home_curve_apply")
+    home.advance_time(seconds=6, step_s=1)
+    _refresh(home)
+    assert home.is_hidden("home_curve_dialog")
+    assert home.get_entity("heat_curve_shift") == 3
+    assert home.get_entity("heat_curve_calculated_setpoint") == pytest.approx(before + 3, abs=0.1)
+    assert home.get_label("home_curve_badge") == "+3°"
+
+    # Closing it with a tap next to the dialog changes nothing; the limits are those of the number.
+    home.click("home_curve_btn")
+    for _ in range(12):
+        home.click("home_curve_inc")
+    assert home.get_label("home_curve_value") == "+10°"
+    home.click("home_curve_dialog")
+    assert home.is_hidden("home_curve_dialog")
+    assert home.get_entity("heat_curve_shift") == 3
+
+    home.click("home_curve_btn")
+    home.click("home_curve_reset")
+    _refresh(home)
+    assert home.get_entity("heat_curve_shift") == 0
+    assert home.is_hidden("home_curve_badge")

@@ -1,0 +1,59 @@
+# Heating curve compensation: opened from the heating card on the home page. Sets the same number as Home Assistant
+# ("Stooklijn verschuiving zone 1"). The chosen value is only sent with "Toepassen" (home_page.h).
+obj:
+  id: home_curve_dialog
+  hidden: true
+  x: 0
+  y: 0
+  width: 100%
+  height: 100%
+  bg_color: 0x092441
+  bg_opa: 55%
+  radius: 0
+  border_width: 0
+  pad_all: 0
+  scrollable: false
+  on_click:
+    - lambda: 'openamber_home::page().close_curve_dialog();'
+  widgets:
+    - obj:
+        align: CENTER
+        width: 600
+        height: 300
+        bg_color: 0xFFFFFF
+        bg_opa: 100%
+        radius: 18
+        border_width: 0
+        pad_all: 0
+        scrollable: false
+        clickable: true
+        text_color: 0x1F2933
+        text_font: font_text_20
+        widgets:
+          - label: { text: "${t_stooklijn_aanpassen}", align: TOP_MID, y: 24, text_font: font_text_24 }
+          - label: { id: home_curve_dec, text: "\U000F0374", styles: home_step_style, align: TOP_MID, x: -140, y: 92, on_click: [ lambda: 'openamber_home::page().step_curve_dialog(-1.0f);' ] }
+          - label: { id: home_curve_value, text: "", align: TOP_MID, y: 82, text_font: font_value_huge }
+          - label: { id: home_curve_target, text: "", align: TOP_MID, y: 144, styles: home_muted_style }
+          - label: { id: home_curve_inc, text: "\U000F0415", styles: home_step_style, align: TOP_MID, x: 140, y: 92, on_click: [ lambda: 'openamber_home::page().step_curve_dialog(1.0f);' ] }
+          - obj:
+              id: home_curve_reset
+              styles: home_dialog_button_style
+              x: 24
+              border_color: 0xD5DEE9
+              bg_color: 0xFFFFFF
+              scrollable: false
+              on_click:
+                - lambda: 'openamber_home::page().apply_curve_dialog(0.0f);'
+              widgets:
+                - label: { text: "${t_terug_naar_normaal}", align: CENTER }
+          - obj:
+              id: home_curve_apply
+              styles: home_dialog_button_style
+              x: 305
+              border_color: 0xEA580C
+              bg_color: 0xEA580C
+              scrollable: false
+              on_click:
+                - lambda: 'openamber_home::page().apply_curve_dialog();'
+              widgets:
+                - label: { text: "${t_toepassen}", align: CENTER, text_color: 0xFFFFFF }

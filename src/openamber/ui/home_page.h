@@ -86,11 +86,14 @@ inline void set_target(lv_obj_t *label, float value) {
   set_text(label, buf);
 }
 
-inline int text_width(lv_obj_t *label) {
+inline int text_width(lv_obj_t *label, const lv_font_t *font) {
   lv_point_t size;
-  lv_text_get_size(&size, lv_label_get_text(label), lv_obj_get_style_text_font(label, LV_PART_MAIN), 0, 0,
-                   LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  lv_text_get_size(&size, lv_label_get_text(label), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
   return size.x;
+}
+
+inline int text_width(lv_obj_t *label) {
+  return text_width(label, lv_obj_get_style_text_font(label, LV_PART_MAIN));
 }
 
 inline float target_room_temperature() {
@@ -222,6 +225,32 @@ class Page {
     this->update_tiles_();
   }
 
+  // ── Dialog for the heating curve compensation (zone 1) ──
+
+  void open_curve_dialog() {
+    this->curve_choice_ = id(heat_curve_shift).state;
+    this->show_curve_choice_();
+    set_visible(&id(home_curve_dialog), true);
+  }
+
+  void close_curve_dialog() { set_visible(&id(home_curve_dialog), false); }
+
+  void step_curve_dialog(float step) {
+    const auto &traits = id(heat_curve_shift).traits;
+    this->curve_choice_ =
+        std::min(std::max(this->curve_choice_ + step, traits.get_min_value()), traits.get_max_value());
+    this->show_curve_choice_();
+  }
+
+  void apply_curve_dialog() { this->apply_curve_dialog(this->curve_choice_); }
+
+  void apply_curve_dialog(float shift) {
+    auto call = id(heat_curve_shift).make_call();
+    call.set_value(shift);
+    call.perform();
+    this->close_curve_dialog();
+  }
+
   /// The function the heat pump works for now. NONE: no demand, stopped, an error, or only frost protection.
   static Mode read_mode() {
     const std::string &main = id(state_machine_state_main).state;
@@ -247,6 +276,7 @@ class Page {
   static constexpr int SMALL_W = 314;
   static constexpr int EQUAL_W = 467;
   static constexpr int LARGE_TEXT_X = 264;
+  static constexpr int LARGE_RIGHT = 606;
   static constexpr int GRAPH_MINUTES = 6 * 60;
   static constexpr int GRAPH_POINTS = 60;
   static constexpr int GRAPH_X = 48;
@@ -364,6 +394,7 @@ class Page {
     set_font_(&id(water_tc_value), large ? id(font_value_huge).get_lv_font() : id(font_value_big).get_lv_font());
     set_font_(&id(water_aanvoer_target_value), large ? id(font_text_24).get_lv_font() : id(font_text_20).get_lv_font());
     set_visible(&id(home_heat_paused), small);
+    place_(&id(home_curve_btn), large ? 562 : small ? 258 : 411, large ? 24 : 14);
     lv_obj_set_y(&id(home_flow_group), 84 + (large ? 158 : this->boost_shown_ ? 82 : 108));
   }
 
@@ -532,6 +563,83 @@ class Page {
       place_temperature_(&id(water_tc_value), &id(water_aanvoer_target_value), false, 142, 96);
     else
       place_temperature_(&id(water_tc_value), &id(water_aanvoer_target_value), false, 212, 120);
+    this->update_curve_(large);
+  }
+
+  // ── Heating curve compensation ──
+
+  static bool curve_mode_() { return id(heat_mode_select).current_option() == "Stooklijn"; }
+
+  /// Shift of the zone that current_setpoint follows, so the badge belongs to the target next to it.
+  static float shown_shift_() {
+    const bool demand_1 = id(heat_demand_active_sensor_zone_1).state;
+    const bool demand_2 = id(heat_demand_active_sensor_zone_2).state;
+    const bool valve_1 = id(mixing_valve_zone1_enabled).state;
+    const bool valve_2 = id(mixing_valve_zone2_enabled).state;
+    const float setpoint_1 = curve_mode_() ? id(heat_curve_calculated_setpoint).state : id(manual_setpoint).state;
+    const bool both = (demand_1 && demand_2) || (!demand_1 && !demand_2 && valve_1 && valve_2);
+    const bool zone_2 = both                     ? id(heat_curve_z2_calculated_setpoint).state > setpoint_1
+                        : demand_1 || demand_2 ? demand_2
+                                                 : valve_2;
+    if (zone_2)
+      return id(heat_curve_z2_shift).state;
+    return curve_mode_() ? id(heat_curve_shift).state : 0.0f;
+  }
+
+  /// "+3°" or "-2.5°".
+  static void set_shift_(lv_obj_t *label, float shift) {
+    char buf[16];
+    const bool whole = std::fabs(shift - std::round(shift)) < 0.05f;
+    snprintf(buf, sizeof(buf), shift == 0.0f ? "%.0f°" : whole ? "%+.0f°" : "%+.1f°", shift);
+    set_text(label, buf);
+  }
+
+  void update_curve_(bool large) {
+    const bool heating = this->mode_ != Mode::COOLING;
+    lv_obj_t *button = &id(home_curve_btn);
+    set_visible(button, heating && curve_mode_());
+    const bool adjusted = id(heat_curve_shift).state != 0.0f;
+    set_bg_color(button, adjusted ? 0xFFEDD5 : 0xE3EEFA);
+    set_text_color(button, adjusted ? 0xC2410C : COLOR_NAVY);
+
+    lv_obj_t *badge = &id(home_curve_badge);
+    lv_obj_t *target = &id(water_aanvoer_target_value);
+    const float shift = heating ? shown_shift_() : 0.0f;
+    const bool visible = shift != 0.0f && !std::isnan(shift);
+    set_visible(badge, visible);
+    const lv_font_t *large_font = id(font_text_24).get_lv_font();
+    if (!visible) {
+      if (large)
+        set_font_(target, large_font);
+      return;
+    }
+    set_shift_(badge, shift);
+    set_bg_color(badge, shift > 0 ? 0xFFEDD5 : 0xE3EEFA);
+    set_text_color(badge, shift > 0 ? 0xC2410C : COLOR_NAVY);
+
+    // Next to the target. Long values: a smaller target on the large card, below the target on the small one.
+    const int x = lv_obj_get_style_x(target, LV_PART_MAIN), y = lv_obj_get_style_y(target, LV_PART_MAIN);
+    const int badge_w = text_width(badge) + 20;
+    const int right = large ? LARGE_RIGHT : this->mode_ == Mode::DHW ? SMALL_W - 10 : EQUAL_W - 10;
+    if (large) {
+      const bool fits = x + text_width(target, large_font) + 10 + badge_w <= right;
+      set_font_(target, fits ? large_font : id(font_text_20).get_lv_font());
+    }
+    const int badge_x = x + text_width(target) + 10;
+    if (large || badge_x + badge_w <= right)
+      place_(badge, badge_x, y - (large ? 1 : 4));
+    else
+      place_(badge, x, y + 30);
+  }
+
+  void show_curve_choice_() const {
+    set_shift_(&id(home_curve_value), this->curve_choice_);
+    set_text_color(&id(home_curve_value), this->curve_choice_ > 0   ? COLOR_HEATING
+                                          : this->curve_choice_ < 0 ? COLOR_DHW
+                                                                    : COLOR_TEXT);
+    // Same limits as heat_curve_calculated_setpoint.
+    set_target(&id(home_curve_target),
+               std::min(std::max(id(heat_curve_unshifted_setpoint) + this->curve_choice_, 15.0f), 45.0f));
   }
 
   void update_dhw_card_() {
@@ -775,6 +883,7 @@ class Page {
   int tank_h_{0}, tank_y_{0}, tank_pos_{-1};
   int loop_size_{0};
   uint8_t pipe_colors_{0};
+  float curve_choice_{0.0f};
   lv_point_precise_t *graph_points_{nullptr};
   // Upper and lower grid line, setpoint, Tc.
   lv_obj_t *graph_lines_[4]{};

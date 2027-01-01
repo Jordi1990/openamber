@@ -71,6 +71,9 @@ obj:
                 - obj: { id: home_loop, bg_color: 0xF5F8FC, bg_opa: 100%, border_color: 0xD7E0EA, border_opa: 100%, pad_all: 0, scrollable: false, clickable: false }
                 - label: { id: water_tc_value, text: "-°C", text_font: font_value_big }
                 - label: { id: water_aanvoer_target_value, text: "", styles: home_muted_style }
+                # Heating curve compensation: badge while it is active, and the button for the dialog
+                - label: { id: home_curve_badge, text: "", styles: home_badge_style, hidden: true, on_click: [ lambda: 'openamber_home::page().open_curve_dialog();' ] }
+                - label: { id: home_curve_btn, text: "\U000F062E", styles: home_card_icon_style, hidden: true, on_click: [ lambda: 'openamber_home::page().open_curve_dialog();' ] }
                 - label: { id: home_heat_paused, text: "${t_gepauzeerd}", styles: home_muted_style, hidden: true, x: 16, y: 213 }
 
           # ── Hot water: tank that fills with the temperature, line at the setpoint ──

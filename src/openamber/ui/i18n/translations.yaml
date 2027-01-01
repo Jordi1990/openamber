@@ -1778,6 +1778,18 @@
   nl: "Stooklijn Zone 1"
   de: "Heizkurve Zone 1"
   en: "Heating curve zone 1"
+- key: t_stooklijn_aanpassen
+  nl: "Stooklijn aanpassen"
+  de: "Heizkurve anpassen"
+  en: "Adjust heating curve"
+- key: t_terug_naar_normaal
+  nl: "Terug naar normaal"
+  de: "Zurück auf normal"
+  en: "Back to normal"
+- key: t_toepassen
+  nl: "Toepassen"
+  de: "Übernehmen"
+  en: "Apply"
 - key: t_stooklijn_zone_2
   nl: "Stooklijn Zone 2"
   de: "Heizkurve Zone 2"

@@ -180,4 +180,4 @@
   id: font_value_huge
   size: 48
   bpp: 4
-  glyphs: "0123456789.-°C"
+  glyphs: "0123456789.+-°C"
