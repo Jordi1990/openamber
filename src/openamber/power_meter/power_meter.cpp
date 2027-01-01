@@ -54,10 +54,14 @@ static bool read_number(JsonVariantConst value, float &out) {
 }
 
 // Gen1: emeters[] (3EM, EM) or meters[] (1PM, Plug S), each with "power". total_power on the 3EM.
-static bool parse_shelly_gen1(JsonObjectConst root, float &power) {
+static constexpr size_t CHANNELS = PowerMeterClient::CHANNELS;
+
+static bool parse_shelly_gen1(JsonObjectConst root, float &power, float (&channels)[CHANNELS]) {
   JsonArrayConst list = root["emeters"].as<JsonArrayConst>();
   if (list.isNull() || list.size() == 0)
     list = root["meters"].as<JsonArrayConst>();
+  for (size_t i = 0; i < CHANNELS && i < list.size(); i++)
+    read_number(list[i]["power"], channels[i]);
   if (read_number(root["total_power"], power))
     return true;
   if (list.isNull() || list.size() == 0)
@@ -75,15 +79,19 @@ static bool parse_shelly_gen1(JsonObjectConst root, float &power) {
 
 // Gen2+: "em:0" (three-phase: total_act_power), or per channel "em1:N" (act_power), "pm1:N" or "switch:N"
 // (apower), which are added up.
-static bool parse_shelly_gen2(JsonObjectConst root, float &power) {
+static bool parse_shelly_gen2(JsonObjectConst root, float &power, float (&channels)[CHANNELS]) {
   JsonObjectConst em = root["em:0"].as<JsonObjectConst>();
-  if (!em.isNull())
+  if (!em.isNull()) {
+    static const char *const PHASES[CHANNELS] = {"a_act_power", "b_act_power", "c_act_power"};
+    for (size_t i = 0; i < CHANNELS; i++)
+      read_number(em[PHASES[i]], channels[i]);
     return read_number(em["total_act_power"], power);
+  }
   static const struct {
     const char *prefix;
     const char *key;
-  } CHANNELS[] = {{"em1:", "act_power"}, {"pm1:", "apower"}, {"switch:", "apower"}};
-  for (const auto &kind : CHANNELS) {
+  } KINDS[] = {{"em1:", "act_power"}, {"pm1:", "apower"}, {"switch:", "apower"}};
+  for (const auto &kind : KINDS) {
     float sum = 0;
     bool any = false;
     for (JsonPairConst pair : root) {
@@ -98,6 +106,9 @@ static bool parse_shelly_gen2(JsonObjectConst root, float &power) {
       // The meter reports null on a measurement error: a total without this channel would be too low.
       if (!read_number(value, p))
         return false;
+      int id = atoi(key + prefix_len);
+      if (id >= 0 && id < int(CHANNELS))
+        channels[id] = p;
       sum += p;
       any = true;
     }
@@ -109,8 +120,14 @@ static bool parse_shelly_gen2(JsonObjectConst root, float &power) {
   return false;
 }
 
-// HomeWizard API v1: active_power_w, the total of all phases.
-static bool parse_homewizard(JsonObjectConst root, float &power) { return read_number(root["active_power_w"], power); }
+// HomeWizard API v1: active_power_w, the total of all phases, and active_power_l1_w .. _l3_w.
+static const char *const HOMEWIZARD_PHASES[CHANNELS] = {"active_power_l1_w", "active_power_l2_w", "active_power_l3_w"};
+
+static bool parse_homewizard(JsonObjectConst root, float &power, float (&channels)[CHANNELS]) {
+  for (size_t i = 0; i < CHANNELS; i++)
+    read_number(root[HOMEWIZARD_PHASES[i]], channels[i]);
+  return read_number(root["active_power_w"], power);
+}
 
 // Only the power fields of an answer are kept while parsing, so a few kB of status JSON (WiFi, cloud, energy
 // counters) costs a few hundred bytes of heap instead of a full document.
@@ -122,18 +139,23 @@ static void build_filter(MeterType type, JsonDocument &filter) {
       filter["meters"][0]["power"] = true;
       break;
     case MeterType::SHELLY_GEN2:
-      for (const char *key : {"total_act_power", "act_power", "apower"})
+      for (const char *key : {"total_act_power", "a_act_power", "b_act_power", "c_act_power", "act_power", "apower"})
         filter["*"][key] = true;
       break;
     case MeterType::HOMEWIZARD:
       filter["active_power_w"] = true;
+      for (const char *key : HOMEWIZARD_PHASES)
+        filter[key] = true;
       break;
     default:
       break;
   }
 }
 
-bool PowerMeterClient::parse_power(MeterType type, const char *body, size_t len, float &power) {
+bool PowerMeterClient::parse_power(MeterType type, const char *body, size_t len, float &power,
+                                   float (&channels)[CHANNELS]) {
+  for (float &channel : channels)
+    channel = NAN;
   JsonDocument filter;
   build_filter(type, filter);
   JsonDocument doc;
@@ -144,11 +166,11 @@ bool PowerMeterClient::parse_power(MeterType type, const char *body, size_t len,
     return false;
   switch (type) {
     case MeterType::SHELLY_GEN1:
-      return parse_shelly_gen1(root, power);
+      return parse_shelly_gen1(root, power, channels);
     case MeterType::SHELLY_GEN2:
-      return parse_shelly_gen2(root, power);
+      return parse_shelly_gen2(root, power, channels);
     case MeterType::HOMEWIZARD:
-      return parse_homewizard(root, power);
+      return parse_homewizard(root, power, channels);
     default:
       return false;
   }
@@ -184,6 +206,12 @@ void PowerMeterClient::set_meter(MeterType type, const std::string &host, const 
   this->last_result_ = MeterStatus::WAITING;
   this->request_pending_ = true;
   this->resolve_dirty_ = true;
+}
+
+float PowerMeterClient::channel_power(uint8_t channel) const {
+  if (channel == 0)
+    return this->power();
+  return channel <= CHANNELS && this->fresh() ? this->channel_power_[channel - 1] : NAN;
 }
 
 MeterStatus PowerMeterClient::status() const {
@@ -451,7 +479,8 @@ void PowerMeterClient::handle_answer_(int status, const char *body, size_t len) 
     return;
   }
   float power;
-  if (status != 200 || !parse_power(this->type_, body, len, power)) {
+  float channels[CHANNELS];
+  if (status != 200 || !parse_power(this->type_, body, len, power, channels)) {
     if (this->last_result_ != MeterStatus::BAD_RESPONSE)
       ESP_LOGW(TAG, "No power value in the answer of %s (HTTP %d)", this->host_.c_str(), status);
     this->last_result_ = MeterStatus::BAD_RESPONSE;
@@ -460,6 +489,8 @@ void PowerMeterClient::handle_answer_(int status, const char *body, size_t len) 
   }
   // A reversed current clamp gives a negative value; the heat pump never feeds power back.
   this->power_ = fabsf(power);
+  for (size_t i = 0; i < CHANNELS; i++)
+    this->channel_power_[i] = fabsf(channels[i]);
   this->received_ms_ = millis();
   this->has_reading_ = true;
   if (this->last_result_ != MeterStatus::OK)

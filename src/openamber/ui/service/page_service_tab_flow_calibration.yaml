@@ -1,4 +1,5 @@
-# Menu Page: Flowkalibratie
+# Menu Page: Flowkalibratie. To fit without scrolling it shows the settings while idle and the progress while
+# running (update_service_flow_calibration_ui); the explanation makes room for the settings once there is a result.
 # ------------------------------------------------------------
 id: service_flow_calibration_page
 title: "${t_flowkalibratie}"
@@ -48,8 +49,22 @@ widgets:
             long_mode: WRAP
             align: TOP_LEFT
 
+        # Power of the element; rows from power_meter_package/flow_calibration_power.yaml.
+        - obj:
+            id: service_flow_cal_power_rows
+            width: 100%
+            height: SIZE_CONTENT
+            bg_opa: 0%
+            border_width: 0
+            pad_all: 0
+            layout:
+              type: FLEX
+              flex_flow: COLUMN
+              pad_row: 8
+
         - obj:
             id: service_flow_cal_status_box
+            hidden: true
             styles: setting_row_style
             height: 84
             scrollbar_mode: "OFF"

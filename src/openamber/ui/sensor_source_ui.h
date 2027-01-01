@@ -14,6 +14,9 @@ using SensorSourceLabelHook = bool (*)(const char *option, char *label, size_t s
 static SensorSourceLabelHook sensor_source_label_hook = nullptr;
 static SensorSourceLabelHook power_source_label_hook = nullptr;
 
+// Refreshes the rows for the power of the element on Service -> Flowkalibratie (the power meter package).
+static void (*flow_cal_power_update_hook)() = nullptr;
+
 static const size_t SENSOR_SOURCE_MAX_OPTIONS = 8;
 
 struct SensorSourceDropdown

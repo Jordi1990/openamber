@@ -36,6 +36,19 @@ inline float FlowCalibrationPidMinPwm(float min_pwm)
   return std::max(FLOW_CAL_PID_MIN_PWM_FLOOR_PCT, std::min(100.0f, target));
 }
 
+/// @brief Where the calibration gets the power of the backup element from. Set by builds that let the user choose
+/// (flow_calibration_power.h); without it the fixed BACKUP_HEATER_POWER_W is used.
+struct FlowCalibrationPowerSource
+{
+  /// Entered power of the element in W. Also used when a measurement fails.
+  float (*manual)();
+  /// Called at the start of a run. True when the power is measured; the source then stays the same for the whole run.
+  bool (*start)();
+  /// Power measured now in W, NAN without a current value. May include other loads (see MeasuredElementPower).
+  float (*read)();
+};
+inline const FlowCalibrationPowerSource *flow_cal_power_source = nullptr;
+
 enum class FlowCalibrationState
 {
   IDLE,
@@ -56,6 +69,8 @@ enum class FlowCalibrationState
 ///   1. Pump only: Tuo - Tui per step (sensor offset plus heat lost in the idle condenser).
 ///   2. Element on: Tuo - Tui per step. The rise over step 1 is the element power divided by rho * c * flow.
 ///   3. Element off, the pump runs on for a short while to carry the element's heat away.
+/// The element power is entered or measured. Measured, it is also the rise over the pump-only step, so the pump and
+/// other constant loads on the same meter do not count.
 /// The result is a flow per PWM step (L/min).
 class FlowCalibrationRoutine : public RoutineController<FlowCalibrationState>
 {
@@ -74,6 +89,12 @@ private:
   float offset_dt_[FLOW_CAL_STEP_COUNT];
   float heater_dt_[FLOW_CAL_STEP_COUNT];
   float flow_lpm_[FLOW_CAL_STEP_COUNT];
+  // Measured power per step (W), pump only and with the element on; NAN when the power is not measured.
+  float offset_power_w_[FLOW_CAL_STEP_COUNT];
+  float heater_power_w_[FLOW_CAL_STEP_COUNT];
+  float power_sum_ = 0.0f;
+  uint32_t power_count_ = 0;
+  bool power_measured_ = false;
   float search_pwm_ = 0.0f;
   uint32_t search_started_ms_ = 0;
   uint32_t no_flow_since_ms_ = 0;
@@ -188,6 +209,8 @@ private:
     phase_started_ms_ = App.get_loop_component_start_time();
     sample_sum_ = 0.0f;
     sample_count_ = 0;
+    power_sum_ = 0.0f;
+    power_count_ = 0;
     last_sample_ms_ = 0;
     SetNextState(state);
   }
@@ -217,6 +240,41 @@ private:
     {
       voltage_sum_ += voltage;
       voltage_count_++;
+    }
+    const float power = power_measured_ ? flow_cal_power_source->read() : NAN;
+    if (std::isfinite(power))
+    {
+      power_sum_ += power;
+      power_count_++;
+    }
+  }
+
+  float PowerAverage() const
+  {
+    return power_count_ < FLOW_CAL_MIN_SAMPLES ? NAN : power_sum_ / power_count_;
+  }
+
+  static float ManualPower()
+  {
+    return flow_cal_power_source != nullptr ? flow_cal_power_source->manual() : BACKUP_HEATER_POWER_W;
+  }
+
+  /// Measured power of the element at a step: the rise over the pump-only step. NAN without a usable measurement.
+  float MeasuredElementPower(uint32_t step) const
+  {
+    const float power = heater_power_w_[step] - offset_power_w_[step];
+    return std::isfinite(power) && power >= FLOW_CAL_MIN_ELEMENT_POWER_W ? power : NAN;
+  }
+
+  void ClearSteps()
+  {
+    for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++)
+    {
+      offset_dt_[i] = NAN;
+      heater_dt_[i] = NAN;
+      flow_lpm_[i] = NAN;
+      offset_power_w_[i] = NAN;
+      heater_power_w_[i] = NAN;
     }
   }
 
@@ -267,7 +325,19 @@ private:
     SetHeater(false);
     StopPumps();
 
-    const float power_w = BACKUP_HEATER_POWER_W;
+    // A step without a usable power measurement uses the average of the other steps, or else the entered power.
+    float measured_sum = 0.0f;
+    uint32_t measured_steps = 0;
+    for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++)
+    {
+      const float measured = MeasuredElementPower(i);
+      if (std::isfinite(measured))
+      {
+        measured_sum += measured;
+        measured_steps++;
+      }
+    }
+    const float power_w = measured_steps > 0 ? measured_sum / measured_steps : ManualPower();
     uint32_t valid_steps = 0;
     for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++)
     {
@@ -275,7 +345,8 @@ private:
       const float rise = heater_dt_[i] - offset_dt_[i];
       if (std::isfinite(rise) && rise >= FLOW_CAL_MIN_HEATER_DELTA_T_K)
       {
-        flow_lpm_[i] = power_w / (FLOW_CAL_W_PER_LPM_K * rise);
+        const float measured = MeasuredElementPower(i);
+        flow_lpm_[i] = (std::isfinite(measured) ? measured : power_w) / (FLOW_CAL_W_PER_LPM_K * rise);
         valid_steps++;
       }
       ESP_LOGI("amber", "FLOW_CAL: PWM %.0f%%: dT pump only %.3f K, element on %.3f K, rise %.3f K -> %.2f L/min",
@@ -284,7 +355,8 @@ private:
     ApplyMinimumPwm();
 
     const float avg_voltage = voltage_count_ > 0 ? voltage_sum_ / voltage_count_ : NAN;
-    ESP_LOGI("amber", "FLOW_CAL: element %.0f W; outdoor unit voltage avg %.1f V", power_w, avg_voltage);
+    ESP_LOGI("amber", "FLOW_CAL: element %.0f W (%u steps measured); outdoor unit voltage avg %.1f V", power_w,
+             (unsigned) measured_steps, avg_voltage);
 
     if (valid_steps == 0)
     {
@@ -298,7 +370,16 @@ private:
     {
       id(flow_cal_flow_lpm)[i] = std::isfinite(flow_lpm_[i]) ? flow_lpm_[i] : 0.0f;
     }
-    id(flow_cal_last_error) = "";
+    id(flow_cal_element_power_w) = power_w;
+    if (power_measured_ && measured_steps == 0)
+    {
+      id(flow_cal_last_error) = "Elementvermogen niet gemeten: handmatige waarde gebruikt";
+      ESP_LOGW("amber", "FLOW_CAL: no usable power measurement of the element, used the entered %.0f W", power_w);
+    }
+    else
+    {
+      id(flow_cal_last_error) = "";
+    }
     id(flow_cal_save_script).execute();
   }
 
@@ -367,12 +448,7 @@ public:
   FlowCalibrationRoutine()
     : RoutineController(FlowCalibrationState::IDLE, FlowCalibrationState::WAIT_FOR_STATE_SWITCH)
   {
-    for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++)
-    {
-      offset_dt_[i] = NAN;
-      heater_dt_[i] = NAN;
-      flow_lpm_[i] = NAN;
-    }
+    ClearSteps();
   }
 
   /// Phase for the status line. `tr` translates the text templates for the display; without it the text is Dutch,
@@ -503,12 +579,8 @@ public:
     if (!IsIdle()) return;
     StartRoutine();
     id(flow_cal_last_error) = "";
-    for (uint32_t i = 0; i < FLOW_CAL_STEP_COUNT; i++)
-    {
-      offset_dt_[i] = NAN;
-      heater_dt_[i] = NAN;
-      flow_lpm_[i] = NAN;
-    }
+    ClearSteps();
+    power_measured_ = flow_cal_power_source != nullptr && flow_cal_power_source->start();
     min_pwm_found_ = NAN;
     search_pwm_ = 0.0f;
     no_flow_since_ms_ = 0;
@@ -518,8 +590,8 @@ public:
     voltage_count_ = 0;
     step_ = 0;
     routine_start_time_ms_ = App.get_loop_component_start_time();
-    ESP_LOGI("amber", "FLOW_CAL: starting (about %lu min, element %.0f W)",
-             (unsigned long) (GetTotalDurationS() / 60), BACKUP_HEATER_POWER_W);
+    ESP_LOGI("amber", "FLOW_CAL: starting (about %lu min, element %s, entered %.0f W)",
+             (unsigned long) (GetTotalDurationS() / 60), power_measured_ ? "measured" : "not measured", ManualPower());
     SetHeater(false);
     StartPumps();
     SetPwmDutyCycle(FLOW_CAL_STEP_PWM[0]);
@@ -688,6 +760,7 @@ public:
         }
         // A step without flow gets no offset, so the element never runs at that pump speed.
         offset_dt_[step_] = flow ? SampleAverage() : NAN;
+        offset_power_w_[step_] = PowerAverage();
         ESP_LOGI("amber", "FLOW_CAL: PWM %.0f%% pump only: Tuo-Tui %.3f K (%u samples)",
                  FLOW_CAL_STEP_PWM[step_], offset_dt_[step_], (unsigned) sample_count_);
         // Steps below the minimum PWM have no flow: skip them.
@@ -759,6 +832,7 @@ public:
           break;
         }
         heater_dt_[step_] = heater_interrupted_ ? NAN : SampleAverage();
+        heater_power_w_[step_] = heater_interrupted_ ? NAN : PowerAverage();
         if (heater_interrupted_)
         {
           ESP_LOGW("amber", "FLOW_CAL: PWM %.0f%%: the element was off during the measurement, step discarded",
@@ -857,6 +931,15 @@ inline std::string FlowCalibrationResultText(const char *(*tr)(const char *) = n
     char buf[64];
     snprintf(buf, sizeof(buf), "%sMin. PWM %.0f%% (P0 PID min. %.0f%%)", text.empty() ? "" : "\n", min_pwm,
              FlowCalibrationPidMinPwm(min_pwm));
+    text += buf;
+  }
+  // Power of the element the flow was calculated with.
+  const float element_power = id(flow_cal_element_power_w);
+  if (FlowCalibrationAvailable() && element_power > 0.0f)
+  {
+    char buf[40];
+    snprintf(buf, sizeof(buf), "%s%s %.0f W", std::isfinite(min_pwm) ? " | " : "\n",
+             tr != nullptr ? tr("Element") : "Element", element_power);
     text += buf;
   }
   return text.empty() ? std::string("-") : text;

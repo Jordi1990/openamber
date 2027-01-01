@@ -3,3 +3,4 @@
 packages:
   common: !include power_meter_common.yaml
   ui: !include power_meter_ui.yaml
+  flow_calibration: !include flow_calibration_power.yaml

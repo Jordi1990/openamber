@@ -28,6 +28,7 @@ interval:
   - interval: 1s
     then:
       - lambda: power_meter_update_ui();
+      - lambda: flow_cal_power_update_ui();
 
 select:
   # Show the power of the new source right away instead of at the next interval.

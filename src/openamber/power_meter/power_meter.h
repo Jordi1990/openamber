@@ -72,6 +72,9 @@ class PowerMeterClient : public Component {
   /// Power in W, NAN without a current reading.
   float power() const { return this->fresh() ? this->power_ : NAN; }
   bool fresh() const;
+  /// Power in W of one phase (L1..L3) or channel, 1..3; 0 is the total. NAN without a current reading or when the
+  /// meter has no such channel.
+  float channel_power(uint8_t channel) const;
   /// Age of the last reading in ms, 0 without one.
   uint32_t reading_age_ms() const;
 
@@ -102,8 +105,11 @@ class PowerMeterClient : public Component {
 
   /// HTTP path that returns the power of a meter type.
   static const char *path_for(MeterType type);
-  /// Power in W of all phases/channels together from a meter's JSON answer. False when the answer has no such value.
-  static bool parse_power(MeterType type, const char *body, size_t len, float &power);
+  /// Phases or channels of which the power is kept separately.
+  static constexpr size_t CHANNELS = 3;
+  /// Power in W of all phases/channels together from a meter's JSON answer, and of each of the first three (NAN when
+  /// the answer has none). False when the answer has no total.
+  static bool parse_power(MeterType type, const char *body, size_t len, float &power, float (&channels)[CHANNELS]);
 
  protected:
   enum class State : uint8_t { IDLE, RESOLVING, CONNECTING, READING };
@@ -141,6 +147,7 @@ class PowerMeterClient : public Component {
   std::string response_;
 
   float power_{NAN};
+  float channel_power_[CHANNELS]{NAN, NAN, NAN};
   uint32_t received_ms_{0};
   bool has_reading_{false};
   MeterStatus last_result_{MeterStatus::NOT_CONFIGURED};

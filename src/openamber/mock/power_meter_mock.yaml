@@ -1,4 +1,4 @@
-# Simulator only: the real power meter package (power_meter_package/power_meter_common.yaml) with three simulated
+# Simulator only: the real power meter package (power_meter_package/power_meter_package.yaml) with three simulated
 # meters instead of the network. A search lists them (the host has no mDNS) and their requests are answered
 # by power_meter_mock.h with the JSON the real meter sends, so parsing, pairing and timeouts run
 # as on the device:
@@ -8,8 +8,7 @@
 # All three report mock_power_meter_power, split 50/30/20 % over the phases; a value below 0 makes them
 # unreachable. 192.168.1.60 answers with mock_power_meter_raw_answer, so a test can send any HTTP answer.
 packages:
-  power_meter: !include ../power_meter_package/power_meter_common.yaml
-  power_meter_ui: !include ../power_meter_package/power_meter_ui.yaml
+  power_meter: !include ../power_meter_package/power_meter_package.yaml
 
 esphome:
   includes:
